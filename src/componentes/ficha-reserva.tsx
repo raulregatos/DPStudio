@@ -2,13 +2,14 @@ import { DateTime } from "luxon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { diasAbiertos } from "@/dominio/disponibilidad";
-import { dinero, duracionMin, fechaHora, fechaLarga, hora, precioSesion } from "@/dominio/formato";
+import { dinero, duracionMin, fechaHora, precioSesion } from "@/dominio/formato";
 import { DIAS_PARA_MARCAR_AUSENCIA, ESTADOS_PENDIENTES } from "@/dominio/tipos";
 import { pideAsistencia } from "@/dominio/transiciones";
 import { conflictosManuales } from "@/servicios/agenda";
 import { enlaceChat, enlacePerfil, textoCausa, textoSenal, type Reserva } from "@/servicios/avisos";
 import { leerAjustes, type Ajustes, type Ctx } from "@/servicios/contexto";
 import { antecedentes, caducarVencidas, leerHistorial, leerReserva } from "@/servicios/reservas";
+import { Cuando } from "./cuando";
 import { Desplegable, Formulario, type AccionFormulario } from "./formulario";
 import { PistaReserva } from "./pista-reserva";
 
@@ -103,15 +104,13 @@ export async function FichaReserva({
       <h1 className="mt-2">
         {c.nombre}, {r.tipoNombre.toLowerCase()}
       </h1>
-      <p className="mt-3 max-w-[60ch] text-lg">{situacion(r, a)}</p>
+      <p className="mt-4 max-w-[60ch] text-lg text-tenue">{situacion(r, a)}</p>
     </div>
   );
   const cuando = (
-    <section className="grid grid-cols-1 gap-3">
-      <p className="text-lg font-semibold">
-        {fechaLarga(r.inicio, z)}, de {hora(r.inicio, z)} a {hora(r.fin, z)}
-      </p>
-      <PistaReserva reserva={r} reglas={a.reglas} />
+    <section className="panel grid grid-cols-1 gap-4">
+      <Cuando inicio={r.inicio} fin={r.fin} zona={z} />
+      <PistaReserva reserva={r} reglas={a.reglas} alto="bajo" />
     </section>
   );
   const alPanel = (
@@ -153,12 +152,12 @@ export async function FichaReserva({
       {cuando}
 
       {otros.length > 0 && (
-        <p className="border-l-4 border-rec pl-3 font-medium text-rec">
+        <p className="aviso">
           Tienes {otros.map((o) => `«${o.titulo}»`).join(", ")} en el calendario a esa hora. Si sigues, se solaparán.
         </p>
       )}
       {!directo && r.desajuste && activa && (
-        <section className="grid gap-3 border-l-4 border-rec pl-4">
+        <section className="panel grid gap-3 !border-rec/50">
           <h2>{r.desajuste === "borrado" ? "Has borrado este evento del calendario" : "Has movido este evento en el calendario"}</h2>
           <p className="max-w-[60ch]">
             La reserva sigue igual y el cliente no sabe nada. Devuelve el evento a su sitio, o usa las opciones de abajo
@@ -168,8 +167,8 @@ export async function FichaReserva({
         </section>
       )}
 
-      <section className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-        <div className="empty:hidden sm:col-span-2">
+      <section className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+        <div className="col-span-full empty:hidden">
           {r.descripcion && <p className="max-w-[65ch] whitespace-pre-line">«{r.descripcion}»</p>}
           {r.referenciaUrl && (
             <a className="enlace mt-1 inline-block break-all" href={r.referenciaUrl} target="_blank" rel="noreferrer nofollow">
@@ -178,7 +177,7 @@ export async function FichaReserva({
           )}
         </div>
         <div>
-          <p className="font-semibold">Antes contigo</p>
+          <p className="text-tenue">Antes contigo</p>
           <p>
             {previas.realizadas + previas.ausencias + previas.tardias === 0
               ? "Es su primera vez."
@@ -189,8 +188,14 @@ export async function FichaReserva({
                 ].filter(Boolean).join(", ")}
           </p>
         </div>
-        <div>
-          <p className="font-semibold">Contacto</p>
+        {precio !== null && (
+          <div>
+            <p className="text-tenue">Precio orientativo</p>
+            <p>{dinero(precio)}</p>
+          </div>
+        )}
+        <div className="max-sm:col-span-full">
+          <p className="text-tenue">Contacto</p>
           <p className="break-words">
             <a className="enlace" href={enlacePerfil(c.instagram)} target="_blank" rel="noreferrer">
               @{c.instagram}
@@ -201,12 +206,6 @@ export async function FichaReserva({
             </a>
           </p>
         </div>
-        {precio !== null && (
-          <div>
-            <p className="font-semibold">Precio orientativo</p>
-            <p>{dinero(precio)}</p>
-          </div>
-        )}
       </section>
 
       <section className="grid grid-cols-1 gap-4">

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Desplegable, Mensaje } from "@/componentes/formulario";
+import { Cuando } from "@/componentes/cuando";
 import { Pista } from "@/componentes/pista";
 import { franjaDelDia } from "@/dominio/disponibilidad";
 import { dinero, duracionMin, fechaLarga, hora } from "@/dominio/formato";
@@ -80,12 +81,13 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
     />
   );
   const resumen = ini && fin && (
-    <p>
-      <strong>
-        {elegido?.nombre}, {fechaLarga(ini, zona)}, de {hora(ini, zona)} a {hora(fin, zona)}
-      </strong>
-      {elegido?.precioHora != null && <>. Precio orientativo: {dinero((elegido.precioHora * minutos) / 60)}</>}
-    </p>
+    <div>
+      <Cuando inicio={ini} fin={fin} zona={zona} />
+      <p className="text-tenue">
+        {elegido?.nombre}
+        {elegido?.precioHora != null && <>. Precio orientativo: {dinero((elegido.precioHora * minutos) / 60)}</>}
+      </p>
+    </div>
   );
 
   const pedirCodigo = (despues?: () => void) =>
@@ -120,104 +122,111 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
 
   if (paso === "hueco") {
     return (
-      <div className="mt-8 grid grid-cols-1 gap-8">
+      <div className="panel mt-8 grid grid-cols-1 gap-8 sm:mt-12 lg:grid-cols-[17rem_1fr] lg:gap-12">
         <h2 ref={titulo} tabIndex={-1} className="sr-only">
           Elige la sesión
         </h2>
-        <fieldset>
-          <legend className="mb-2 font-semibold">Qué quieres hacer</legend>
-          <div className="grid grid-cols-2 gap-2">
-            {tipos.map((t) => (
-              <label key={t.id} className="opcion flex-col px-3 py-2">
-                <input type="radio" name="tipo" className="sr-only" checked={tipo === t.id} onChange={() => setTipo(t.id)} />
-                <span>{t.nombre}</span>
-                {t.precioHora !== null && <span className="text-sm font-normal">{dinero(t.precioHora)} la hora</span>}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <div role="group" aria-labelledby="duracion">
-          <p id="duracion" className="mb-2 font-semibold">
-            Cuánto tiempo
-          </p>
-          <div className="flex items-center gap-3">
-            <button type="button" className="opcion size-12 text-2xl" aria-label="Una hora menos" disabled={minutos - 60 < minimo} onClick={() => setMinutos(minutos - 60)}>
-              −
-            </button>
-            <output className="min-w-20 text-center text-2xl font-bold [font-stretch:118%]">{duracionMin(minutos)}</output>
-            <button type="button" className="opcion size-12 text-2xl" aria-label="Una hora más" disabled={minutos + 60 > maximo} onClick={() => setMinutos(minutos + 60)}>
-              +
-            </button>
-          </div>
-        </div>
-
-        <div role="group" aria-labelledby="dia">
-          <p id="dia" className="mb-2 font-semibold">
-            Qué día
-          </p>
-          {dias === null ? (
-            <p className="text-tenue">Cargando huecos…</p>
-          ) : dias.every((d) => d.inicios.length === 0) ? (
-            !error && <p>No queda ningún hueco de {duracionMin(minutos)}. Prueba con menos tiempo.</p>
-          ) : (
-            <div className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pt-1 pb-3">
-              {dias.map((d) => {
-                const f = new Date(`${d.fecha}T12:00:00Z`);
-                const parte = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es-ES", { ...o, timeZone: "UTC" }).format(f);
-                return (
-                  <button
-                    key={d.fecha}
-                    type="button"
-                    className="opcion min-w-14 shrink-0 snap-start flex-col py-1.5"
-                    aria-pressed={fecha === d.fecha}
-                    aria-label={fechaLarga(f, "UTC")}
-                    disabled={d.inicios.length === 0}
-                    onClick={() => {
-                      setFecha(d.fecha);
-                      setInicio(null);
-                    }}
-                  >
-                    <span className="text-sm">{parte({ weekday: "short" })}</span>
-                    <span className="text-lg leading-tight font-bold">{parte({ day: "numeric" })}</span>
-                    <span className="text-sm">{parte({ month: "short" })}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {inicios.length > 0 && (
-          <div role="group" aria-labelledby="hora" className="grid grid-cols-1 gap-3">
-            <p id="hora" className="font-semibold">
-              A qué hora empiezas
-            </p>
-            {pista}
-            <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-              {inicios.map((i) => (
-                <button key={i} type="button" className="opcion" aria-pressed={inicio === i} onClick={() => setInicio(i)}>
-                  {hora(new Date(i), zona)}
-                </button>
+        <div className="grid grid-cols-1 content-start gap-8">
+          <fieldset>
+            <legend className="mb-2 font-semibold">Qué quieres hacer</legend>
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+              {tipos.map((t) => (
+                <label key={t.id} className="opcion flex-col px-3 py-2">
+                  <input type="radio" name="tipo" className="sr-only" checked={tipo === t.id} onChange={() => setTipo(t.id)} />
+                  <span>{t.nombre}</span>
+                  {t.precioHora !== null && <span className="text-base font-normal text-tenue">{dinero(t.precioHora)} la hora</span>}
+                </label>
               ))}
             </div>
-          </div>
-        )}
+          </fieldset>
 
-        <div className="grid gap-4">
-          <div aria-live="polite">{resumen}</div>
-          <Mensaje respuesta={error ? { error } : null} />
-          <button type="button" className="boton w-full sm:w-fit" disabled={!inicio} onClick={() => ir("datos")}>
-            Continuar
-          </button>
+          <div role="group" aria-labelledby="duracion">
+            <p id="duracion" className="mb-2 font-semibold">
+              Cuánto tiempo
+            </p>
+            <div className="flex items-center gap-3">
+              <button type="button" className="opcion size-12 text-2xl" aria-label="Una hora menos" disabled={minutos - 60 < minimo} onClick={() => setMinutos(minutos - 60)}>
+                −
+              </button>
+              <output className="min-w-20 text-center text-2xl font-semibold tracking-tight">{duracionMin(minutos)}</output>
+              <button type="button" className="opcion size-12 text-2xl" aria-label="Una hora más" disabled={minutos + 60 > maximo} onClick={() => setMinutos(minutos + 60)}>
+                +
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+        <div className="grid grid-cols-1 content-start gap-8">
+          <div role="group" aria-labelledby="dia">
+            <p id="dia" className="mb-2 font-semibold">
+              Qué día
+            </p>
+            {dias === null ? (
+              <p className="text-tenue">Cargando huecos…</p>
+            ) : dias.every((d) => d.inicios.length === 0) ? (
+              !error && <p>No queda ningún hueco de {duracionMin(minutos)}. Prueba con menos tiempo.</p>
+            ) : (
+              <div className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pt-1 pb-3 lg:-mx-1 lg:px-1 [scrollbar-color:#4a4a54_transparent] [scrollbar-width:thin]">
+                {dias.map((d) => {
+                  const f = new Date(`${d.fecha}T12:00:00Z`);
+                  const parte = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es-ES", { ...o, timeZone: "UTC" }).format(f);
+                  return (
+                    <button
+                      key={d.fecha}
+                      type="button"
+                      className="opcion min-w-14 shrink-0 snap-start flex-col py-1.5"
+                      aria-pressed={fecha === d.fecha}
+                      aria-label={fechaLarga(f, "UTC")}
+                      disabled={d.inicios.length === 0}
+                      onClick={() => {
+                        setFecha(d.fecha);
+                        setInicio(null);
+                      }}
+                    >
+                      <span className="text-sm">{parte({ weekday: "short" })}</span>
+                      <span className="text-xl leading-tight font-semibold">{parte({ day: "numeric" })}</span>
+                      <span className="text-sm">{parte({ month: "short" })}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {inicios.length > 0 && (
+            <div role="group" aria-labelledby="hora" className="grid grid-cols-1 gap-3">
+              <p id="hora" className="font-semibold">
+                A qué hora empiezas
+              </p>
+              {pista}
+              <div aria-live="polite" className="min-h-28">
+                {resumen ?? <p className="contador pt-7 text-tenue">Elige una hora</p>}
+              </div>
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+                {inicios.map((i) => (
+                  <button key={i} type="button" className="opcion" aria-pressed={inicio === i} onClick={() => setInicio(i)}>
+                    {hora(new Date(i), zona)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="grid gap-4">
+            <Mensaje respuesta={error ? { error } : null} />
+            <button type="button" className="boton w-full sm:w-fit" disabled={!inicio} onClick={() => ir("datos")}>
+              Continuar
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="mt-8 grid grid-cols-1 gap-6">
-      <div className="grid gap-3">
+    <div className="panel mt-8 grid grid-cols-1 gap-8 sm:mt-12 lg:grid-cols-2 lg:gap-12">
+      <div className="grid content-start gap-4">
         {pista}
         {resumen}
         <button type="button" className="enlace w-fit" onClick={() => ir("hueco")}>

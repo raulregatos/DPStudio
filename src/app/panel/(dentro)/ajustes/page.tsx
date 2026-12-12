@@ -19,29 +19,29 @@ export default async function Ajustes() {
   const [conexion, avisoGoogle] = await Promise.all([estadoConexion(ctx), leerAvisoGoogle()]);
   const respuestaInstagram = `¡Hola! Gracias por escribir 🎙️\nSi quieres sesión en el estudio, mira los huecos libres y haz tu solicitud aquí:\n${ctx.urlBase}\nTe confirmo yo personalmente. Si es por otra cosa, cuéntame por aquí y te leo en cuanto pueda.`;
   return (
-    <div className="grid grid-cols-1 gap-12">
-      <h1>Ajustes</h1>
+    <div className="grid grid-cols-1 gap-6">
+      <h1 className="mb-2">Ajustes</h1>
 
-      <section className="grid gap-4">
+      <section className="panel grid grid-cols-1 gap-5">
         <h2>Google Calendar</h2>
         <Conexion estado={conexion} aviso={avisoGoogle} vuelta={direccionDeVuelta(ctx)} />
       </section>
 
-      <section className="grid gap-4">
+      <section className="panel grid grid-cols-1 gap-5">
         <h2>Respuesta automática de Instagram</h2>
         <p className="max-w-[65ch]">
           Copia este mensaje en la respuesta instantánea de tu cuenta profesional, desde Meta Business Suite. Pon también
           el enlace en tu bio.
         </p>
         {new URL(ctx.urlBase).hostname === "localhost" && (
-          <p className="max-w-[65ch] border-l-4 border-rec pl-3 font-medium text-rec">
+          <p className="aviso">
             Todavía no lo copies: este enlace solo funciona en tu equipo, hasta que publiques la herramienta.
           </p>
         )}
-        <p className="max-w-[65ch] rounded-md bg-pista p-4 whitespace-pre-line select-all">{respuestaInstagram}</p>
+        <p className="max-w-[65ch] rounded-xl bg-pieza p-4 whitespace-pre-line select-all">{respuestaInstagram}</p>
       </section>
 
-      <section className="grid gap-4">
+      <section className="panel grid grid-cols-1 gap-5">
         <h2>Tu estudio</h2>
         <Formulario accion={accionEstudio} boton="Guardar estudio">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -62,17 +62,17 @@ export default async function Ajustes() {
         </Formulario>
       </section>
 
-      <section className="grid gap-4">
+      <section className="panel grid grid-cols-1 gap-5">
         <h2>Tipos de sesión</h2>
         {[...tipos, null].map((s) => (
-          <div key={s?.id ?? `nuevo-${tipos.length}`} className="rounded-md bg-pista p-4">
+          <div key={s?.id ?? `nuevo-${tipos.length}`} className="rounded-xl bg-pieza p-4">
             <Formulario accion={accionTipo.bind(null, s?.id ?? null)} boton={s ? "Guardar" : "Añadir tipo de sesión"} clase="boton boton-claro">
               <div className="grid items-end gap-4 sm:grid-cols-[1fr_10rem_auto]">
                 <Campo nombre="nombre" etiqueta={s ? "Nombre" : "Nombre del nuevo tipo"} valor={s?.nombre ?? ""} />
                 <Campo nombre="precio" etiqueta="Euros por hora" valor={euros(s?.precioHora ?? null)} opcional />
                 {s && (
                   <label className="flex min-h-12 items-center gap-2">
-                    <input type="checkbox" name="activo" defaultChecked={s.activo} className="size-5 accent-tinta" />
+                    <input type="checkbox" name="activo" defaultChecked={s.activo} className="size-5" />
                     Se puede pedir
                   </label>
                 )}
@@ -83,7 +83,7 @@ export default async function Ajustes() {
         <p className="text-tenue">Si dejas el precio vacío, el cliente no lo verá.</p>
       </section>
 
-      <section className="grid gap-4">
+      <section className="panel grid grid-cols-1 gap-5">
         <h2>Horario y plazos</h2>
         <p className="max-w-[65ch]">Las reservas que ya existen conservan el plazo que tengan en marcha y las condiciones de cancelación que aceptó el cliente.</p>
         <Formulario accion={accionReglas} boton="Guardar horario y plazos">
@@ -94,7 +94,7 @@ export default async function Ajustes() {
               return (
                 <div key={dia} className="grid grid-cols-[1fr_auto_auto] items-center gap-2 sm:grid-cols-[10rem_auto_auto_1fr]">
                   <label className="flex min-h-11 items-center gap-2">
-                    <input type="checkbox" name={`abre${clave}`} defaultChecked={f !== null} className="size-5 accent-tinta" />
+                    <input type="checkbox" name={`abre${clave}`} defaultChecked={f !== null} className="size-5" />
                     {dia}
                   </label>
                   <Hora nombre={`desde${clave}`} etiqueta={`${dia}, apertura`} valor={f?.desde ?? "11:00"} horas={HORAS.slice(0, -1)} />
@@ -126,7 +126,7 @@ export default async function Ajustes() {
         </Formulario>
       </section>
 
-      <section className="grid gap-4">
+      <section className="panel grid grid-cols-1 gap-5">
         <h2>Mensajes</h2>
         <p className="max-w-[65ch]">
           Los campos entre llaves, como {"{nombre}"}, se rellenan solos. Los botones se añaden al final del mensaje.
@@ -145,7 +145,7 @@ export default async function Ajustes() {
                       <Area nombre="cuerpo" etiqueta="Mensaje" valor={texto.cuerpo} filas={7} />
                       {a.textos[p] && (
                         <label className="flex items-center gap-2">
-                          <input type="checkbox" name="original" className="size-5 accent-tinta" />
+                          <input type="checkbox" name="original" className="size-5" />
                           Volver al texto original
                         </label>
                       )}
@@ -174,7 +174,7 @@ function Conexion({ estado: e, aviso, vuelta }: { estado: EstadoConexion; aviso?
     case "conectado":
       return (
         <>
-          <p className="max-w-[65ch] border-l-4 border-firme pl-3">
+          <p className="max-w-[65ch] rounded-xl border border-firme/40 bg-firme/8 px-4 py-3">
             Conectado a <strong className="break-all">{e.nombre}</strong>. Lo que apuntes ahí como «Ocupado» quita huecos,
             y las sesiones aparecen solas.
           </p>
@@ -184,7 +184,7 @@ function Conexion({ estado: e, aviso, vuelta }: { estado: EstadoConexion; aviso?
     case "fallo":
       return (
         <>
-          <p className="max-w-[65ch] border-l-4 border-rec pl-3 font-medium text-rec">
+          <p className="aviso">
             {aviso ?? e.mensaje} Mientras tanto, el cliente no puede pedir sesiones.
           </p>
           <Formulario accion={accionConectar} boton="Volver a conectar" enviando="Abriendo Google…" />
@@ -199,12 +199,12 @@ function Conexion({ estado: e, aviso, vuelta }: { estado: EstadoConexion; aviso?
             aparezcan en él. Se usa el calendario principal de la cuenta que elijas.
           </p>
           {e.reservasActivas > 0 && (
-            <p className="max-w-[65ch] border-l-4 border-rec pl-3 font-medium text-rec">
+            <p className="aviso">
               {e.reservasActivas === 1 ? "Hay 1 reserva activa, que se apuntará" : `Hay ${e.reservasActivas} reservas activas, que se apuntarán`}{" "}
               en tu calendario de verdad. Si son de prueba, vacía antes los datos.
             </p>
           )}
-          {aviso && <p className="max-w-[65ch] border-l-4 border-rec pl-3 font-medium text-rec">{aviso}</p>}
+          {aviso && <p className="aviso">{aviso}</p>}
           <Formulario accion={accionConectar} boton="Conectar Google Calendar" enviando="Abriendo Google…" />
         </>
       );
