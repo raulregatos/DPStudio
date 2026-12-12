@@ -1,0 +1,155 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Desplegable, Formulario } from "@/componentes/formulario";
+import { PistaReserva } from "@/componentes/pista-reserva";
+import { dinero, fechaHora, fechaLarga, hora } from "@/dominio/formato";
+import { cancelacionConDevolucion, pideAsistencia } from "@/dominio/transiciones";
+import { enlaceChat, textoCausa, textoDevolucion, textoSenal, type Reserva } from "@/servicios/avisos";
+import { leerTokenReserva } from "@/servicios/claves";
+import { crearContexto, leerAjustes, type Ajustes } from "@/servicios/contexto";
+import { caducarVencidas, leerReserva } from "@/servicios/reservas";
+import { accionCliente } from "./acciones";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Tu reserva", robots: { index: false } };
+
+function titular(r: Reserva, a: Ajustes): { titulo: string; detalle: string } {
+  const limite = r.venceEn ? fechaHora(r.venceEn, a.reglas.zona) : "";
+  switch (r.estado) {
+    case "solicitada":
+      return r.propuestaPendiente
+        ? {
+            titulo: `${a.productor} te propone otra hora`,
+            detalle: `Responde antes del ${limite}. Después, el hueco quedará libre.`,
+          }
+        : {
+            titulo: "Solicitud enviada",
+            detalle: `Todavía no está confirmada. Tendrás respuesta por email antes del ${limite}.`,
+          };
+    case "esperando_senal":
+      return r.senalDeclaradaEn
+        ? {
+            titulo: "Pago por comprobar",
+            detalle: `${a.productor} tiene que ver tu señal para confirmar la sesión. El hueco sigue guardado hasta el ${limite}.`,
+          }
+        : {
+            titulo: "Falta la señal",
+            detalle: `Envía ${dinero(r.senalImporte ?? 0)} antes del ${limite} para confirmar la sesión.`,
+          };
+    case "confirmada":
+      return { titulo: "Sesión confirmada", detalle: `Te esperamos en ${a.direccion}.` };
+    case "realizada":
+      return { titulo: "Sesión terminada", detalle: "Gracias por venir." };
+    case "no_presentado":
+      return { titulo: "No viniste a la sesión", detalle: `Si es un error, escribe a ${a.productor}.` };
+    case "rechazada":
+      return { titulo: "No ha podido ser esta vez", detalle: r.motivo ?? `${a.productor} no puede atender tu solicitud.` };
+    case "caducada":
+      return { titulo: "La solicitud ha caducado", detalle: textoCausa(r.causa, "cliente", a) };
+    case "cancelada":
+      return {
+        titulo: r.canceladaPor === "cliente" ? "Has cancelado" : `${a.productor} ha cancelado`,
+        detalle: [r.motivo, textoSenal(r, "cliente")].filter(Boolean).join(" ") || "El hueco ha quedado libre.",
+      };
+  }
+}
+
+export default async function PaginaReserva({ params }: { params: Promise<{ token: string }> }) {
+  const ctx = await crearContexto();
+  const { token } = await params;
+  const id = leerTokenReserva(ctx.secreto, token);
+  if (!id) notFound();
+  await caducarVencidas(ctx);
+  const ficha = await leerReserva(ctx, id);
+  if (!ficha) notFound();
+  const { reserva: r } = ficha;
+  const a = await leerAjustes(ctx.db);
+  const z = a.reglas.zona;
+  const { titulo, detalle } = titular(r, a);
+  const accion = (nombre: string) => accionCliente.bind(null, token, nombre);
+  const activa = ["solicitada", "esperando_senal", "confirmada"].includes(r.estado) && ctx.ahora < r.inicio;
+  const cerrada = ["rechazada", "caducada", "cancelada"].includes(r.estado);
+
+  return (
+    <main className="mx-auto grid max-w-2xl gap-7 px-4 py-8 sm:py-14">
+      <div>
+        <h1>{titulo}</h1>
+        <p className="mt-3 max-w-[60ch] text-lg">{detalle}</p>
+      </div>
+
+      <section className="grid gap-3">
+        <p className={`text-lg font-semibold ${cerrada ? "text-tenue line-through" : ""}`}>
+          {fechaLarga(r.inicio, z)}, de {hora(r.inicio, z)} a {hora(r.fin, z)}
+        </p>
+        <PistaReserva reserva={r} reglas={a.reglas} />
+        <p className="text-tenue">
+          {r.tipoNombre}. {r.descripcion}
+        </p>
+      </section>
+
+      {r.estado === "solicitada" && r.propuestaPendiente && (
+        <section className="grid gap-3">
+          {r.propuestaSenal !== null && (
+            <p>Si aceptas, tendrás que enviar una señal de {dinero(r.propuestaSenal)} para confirmarla.</p>
+          )}
+          <div className="grid gap-3 sm:flex">
+            <Formulario accion={accion("aceptar")} boton="Aceptar esta hora" />
+            <Formulario accion={accion("rechazar")} boton="No puedo a esa hora" clase="boton boton-claro" />
+          </div>
+        </section>
+      )}
+
+      {r.estado === "esperando_senal" && !r.senalDeclaradaEn && (
+        <section className="grid gap-4 border-l-4 border-clip pl-4">
+          <h2>Cómo enviarla</h2>
+          <p className="whitespace-pre-line">{a.instruccionesSenal}</p>
+          <p>{textoDevolucion(r, ctx.ahora, z)}</p>
+          <Formulario accion={accion("pagado")} boton="Ya he pagado" />
+        </section>
+      )}
+
+      {r.estado === "confirmada" && pideAsistencia(r) && ctx.ahora < r.inicio && (
+        <section className="grid gap-3 border-l-4 border-clip pl-4">
+          <h2>¿Sigue en pie?</h2>
+          <Formulario accion={accion("asistire")} boton="Asistiré" />
+        </section>
+      )}
+      {r.estado === "confirmada" && r.asistenciaEn && ctx.ahora < r.inicio && (
+        <p className="font-medium text-firme">Has confirmado que vienes.</p>
+      )}
+
+      {activa && !r.propuestaPendiente && (
+        <Desplegable titulo={r.estado === "confirmada" ? "No puedo ir" : "Cancelar la solicitud"}>
+          <p>
+            {r.estado !== "confirmada"
+              ? r.senalDeclaradaEn
+                ? `El hueco quedará libre. Si la señal ha llegado, ${a.productor} te la devolverá.`
+                : "El hueco quedará libre y podrás hacer otra solicitud."
+              : r.senalRecibidaEn === null
+                ? "El hueco quedará libre. Si quieres venir otro día, tendrás que hacer otra solicitud."
+                : cancelacionConDevolucion(r, ctx.ahora)
+                  ? `Se te devolverá la señal de ${dinero(r.senalImporte ?? 0)}.`
+                  : `Quedan menos de ${r.cancelacionGratisH} horas para la sesión: el estudio puede quedarse la señal de ${dinero(r.senalImporte ?? 0)}.`}
+          </p>
+          <Formulario
+            accion={accion("cancelar")}
+            boton={r.estado === "confirmada" ? "Cancelar la sesión" : "Cancelar la solicitud"}
+            clase="boton boton-rec"
+          />
+        </Desplegable>
+      )}
+
+      <div className="flex flex-wrap gap-x-6 gap-y-3 border-t border-linea pt-5">
+        {cerrada && (
+          // eslint-disable-next-line @next/next/no-html-link-for-pages -- recarga completa: los huecos deben ser los de ahora
+          <a className="boton" href="/">
+            Ver otros huecos
+          </a>
+        )}
+        <a className="enlace flex min-h-11 items-center" href={enlaceChat(a.instagram)} target="_blank" rel="noreferrer">
+          Escribir a {a.productor} por Instagram
+        </a>
+      </div>
+    </main>
+  );
+}

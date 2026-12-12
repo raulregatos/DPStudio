@@ -20,7 +20,7 @@ export interface Calendario {
 
 export class CalendarioNoDisponible extends Error {
   constructor() {
-    super("No hay conexión con el calendario.");
+    super("No hay conexión con el calendario. Vuelve a intentarlo en un momento.");
   }
 }
 
