@@ -1,10 +1,10 @@
 "use server";
 
-import { eq, sql } from "drizzle-orm";
+import { eq, gt, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { revalidatePath } from "next/cache";
 import type { Respuesta } from "@/componentes/formulario";
-import { calendarioSimulado, clientes, codigosAcceso, correos, entorno, sesionesProductor } from "@/db/esquema";
+import { calendarioSimulado, clientes, codigosAcceso, correos, entorno, reservas, sesionesProductor } from "@/db/esquema";
 import { contextoDe, crearContexto, esLocal, leerAjustes, type Ctx } from "@/servicios/contexto";
 import { mensajeDeError } from "@/servicios/formularios";
 import { DatosNoValidos } from "@/servicios/reservas";
@@ -80,9 +80,15 @@ export const accionConexion = async (caida: boolean) =>
     return caida ? "Calendario desconectado." : "Calendario conectado.";
   });
 
-/** Borra reservas, mensajes y calendario. Los ajustes se conservan. */
+/** Borra reservas, mensajes y calendario. Los ajustes y la conexión con Google se conservan. */
 export const accionVaciar = async () =>
-  local(async ({ db }) => {
+  local(async (ctx) => {
+    const { db } = ctx;
+    if (ctx.google) {
+      // En un calendario de verdad no se dejan sesiones de prueba. Si falla, no se borra nada.
+      const activas = await db.select({ id: reservas.id }).from(reservas).where(gt(reservas.fin, ctx.ahora));
+      for (const { id } of activas) await ctx.calendario.borrar(id);
+    }
     await db.delete(clientes);
     await db.delete(correos);
     await db.delete(codigosAcceso);

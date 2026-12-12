@@ -306,7 +306,7 @@ Los campos entre llaves se rellenan solos. El tono es cercano y el productor pue
 | **Respuesta en Instagram** | La automática nativa de Meta | Es gratuita y basta para enviar un enlace. Con la API, atender cuentas de terceros exige [revisión de la app](https://developers.facebook.com/documentation/business-messaging/instagram-messaging/app-review/apps-for-other-businesses) |
 | **Avisos** | Email, más el evento en el calendario del productor | La [API de Instagram](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/messaging-api) da 24 h para contestar desde el último mensaje del cliente. No sirve para recordatorios |
 | **Contacto** | Enlace al chat de Instagram | Mantiene la conversación donde empezó |
-| **Calendario** | Google Calendar | Se asume que es el más usado **[supuesto]** |
+| **Calendario** | Google Calendar | El productor lo usa, y mira Gmail a diario |
 | **Señal** | Fuera del servicio | Evita pasarela, comisiones y devoluciones |
 
 ---
@@ -314,7 +314,7 @@ Los campos entre llaves se rellenan solos. El tono es cercano y el productor pue
 ## 9. Riesgos
 
 1. **Ya existen alternativas.** Cal.com ofrece [confirmación manual](https://cal.com/docs/how-to-guides/how-to-set-up-requires-confirmation), calendario y [cargo por ausencia](https://cal.com/features/no-show-fees) con tarjeta. Lo propio se justifica si aportan valor la señal sin tarjeta y con caducidad, el paso directo al chat y la ficha del proyecto musical.
-2. **Necesidades sin contrastar.** La definición se apoya en supuestos. Los más delicados son que el productor mire el email a tiempo, que use Google Calendar y que sus clientes acepten salir de Instagram para rellenar un formulario.
+2. **Necesidades sin contrastar.** La definición se apoya en supuestos. Ya sabemos que el productor usa Google Calendar y mira Gmail a diario. El más delicado que queda es que sus clientes acepten salir de Instagram para rellenar un formulario.
 3. **La respuesta automática puede no llegar a todos.** Puede no saltar en conversaciones ya abiertas, y sí saltar con amistades **[por comprobar]**. Alternativas: enlace en la bio y respuesta guardada.
 4. **Verificación de Google.** Una app pública con permisos sensibles debe [pasar una revisión](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification). En modo de pruebas hay un [límite de 100 usuarios y el acceso caduca a los 7 días](https://support.google.com/cloud/answer/15549945).
 5. **Datos personales.** Se guardan contactos e historial de ausencias. El cliente debe saberlo, y hay que definir responsables, plazos y borrado.
@@ -348,4 +348,4 @@ Se construye una **herramienta propia para un solo productor**. La primera versi
 
 Consecuencias:
 - Si más adelante entran otros estudios, habrá que rehacer parte de los datos y del acceso.
-- Hasta conectar Google Calendar, no sirve para reservas reales: no ve la agenda verdadera.
+- La conexión con Google Calendar está programada y pendiente de [credenciales](conectar-google-calendar.md). No sirve para reservas reales hasta conectarla, enviar emails de verdad y publicarla.

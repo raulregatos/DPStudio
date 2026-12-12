@@ -4,6 +4,7 @@ import { AccesoDenegado, DIAS_SESION, sesionValida } from "./acceso";
 import { crearContexto, type Ctx } from "./contexto";
 
 const COOKIE = "sesion_estudio";
+export const COOKIE_GOOGLE = "conexion_google";
 
 export const leerCookie = async () => (await cookies()).get(COOKIE)?.value;
 
@@ -16,6 +17,20 @@ export async function guardarCookie(valor: string) {
     maxAge: DIAS_SESION * 86_400,
   });
 }
+
+/** Une la ida a Google con la vuelta: solo dura lo que se tarda en dar el permiso. */
+export async function guardarEstadoGoogle(estado: string) {
+  (await cookies()).set(COOKIE_GOOGLE, estado, {
+    httpOnly: true,
+    sameSite: "lax", // La vuelta llega desde google.com.
+    secure: process.env.NODE_ENV === "production",
+    path: "/panel/calendario",
+    maxAge: 600,
+  });
+}
+
+/** Por qué falló la última conexión, si ha sido ahora mismo. */
+export const leerAvisoGoogle = async () => (await cookies()).get(`${COOKIE_GOOGLE}_aviso`)?.value;
 
 export const borrarCookie = async () => (await cookies()).delete(COOKIE);
 

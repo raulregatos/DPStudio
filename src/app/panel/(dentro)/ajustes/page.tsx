@@ -1,10 +1,11 @@
 import { Desplegable, Formulario } from "@/componentes/formulario";
 import { DIAS, leerTipos, NUMEROS } from "@/servicios/ajustes";
+import { direccionDeVuelta, estadoConexion, type EstadoConexion } from "@/servicios/conexion";
 import { leerAjustes } from "@/servicios/contexto";
 import { PLANTILLAS, type Plantilla } from "@/servicios/plantillas";
-import { paginaDelProductor } from "@/servicios/sesion-web";
+import { leerAvisoGoogle, paginaDelProductor } from "@/servicios/sesion-web";
 import type { Horario } from "@/dominio/tipos";
-import { accionEstudio, accionReglas, accionTexto, accionTipo } from "./acciones";
+import { accionConectar, accionDesconectar, accionEstudio, accionReglas, accionTexto, accionTipo } from "./acciones";
 
 export const dynamic = "force-dynamic";
 
@@ -15,10 +16,16 @@ export default async function Ajustes() {
   const ctx = await paginaDelProductor("/panel/ajustes");
   const a = await leerAjustes(ctx.db);
   const tipos = await leerTipos(ctx);
+  const [conexion, avisoGoogle] = await Promise.all([estadoConexion(ctx), leerAvisoGoogle()]);
   const respuestaInstagram = `¡Hola! Gracias por escribir 🎙️\nSi quieres sesión en el estudio, mira los huecos libres y haz tu solicitud aquí:\n${ctx.urlBase}\nTe confirmo yo personalmente. Si es por otra cosa, cuéntame por aquí y te leo en cuanto pueda.`;
   return (
     <div className="grid grid-cols-1 gap-12">
       <h1>Ajustes</h1>
+
+      <section className="grid gap-4">
+        <h2>Google Calendar</h2>
+        <Conexion estado={conexion} aviso={avisoGoogle} vuelta={direccionDeVuelta(ctx)} />
+      </section>
 
       <section className="grid gap-4">
         <h2>Respuesta automática de Instagram</h2>
@@ -151,6 +158,65 @@ export default async function Ajustes() {
       </section>
     </div>
   );
+}
+
+function Conexion({ estado: e, aviso, vuelta }: { estado: EstadoConexion; aviso?: string; vuelta: string }) {
+  const desconectar = (
+    <Desplegable titulo="Desconectar">
+      <p className="max-w-[65ch]">
+        La herramienta dejará de ver tu agenda y volverá al calendario de prueba. Los eventos que ya están en Google se
+        quedan ahí.
+      </p>
+      <Formulario accion={accionDesconectar} boton="Desconectar Google Calendar" clase="boton boton-rec" />
+    </Desplegable>
+  );
+  switch (e.tipo) {
+    case "conectado":
+      return (
+        <>
+          <p className="max-w-[65ch] border-l-4 border-firme pl-3">
+            Conectado a <strong className="break-all">{e.nombre}</strong>. Lo que apuntes ahí como «Ocupado» quita huecos,
+            y las sesiones aparecen solas.
+          </p>
+          {desconectar}
+        </>
+      );
+    case "fallo":
+      return (
+        <>
+          <p className="max-w-[65ch] border-l-4 border-rec pl-3 font-medium text-rec">
+            {aviso ?? e.mensaje} Mientras tanto, el cliente no puede pedir sesiones.
+          </p>
+          <Formulario accion={accionConectar} boton="Volver a conectar" enviando="Abriendo Google…" />
+          {desconectar}
+        </>
+      );
+    case "prueba":
+      return (
+        <>
+          <p className="max-w-[65ch]">
+            Ahora se usa un calendario de prueba. Conecta el tuyo para que tus eventos quiten huecos y las sesiones
+            aparezcan en él. Se usa el calendario principal de la cuenta que elijas.
+          </p>
+          {e.reservasActivas > 0 && (
+            <p className="max-w-[65ch] border-l-4 border-rec pl-3 font-medium text-rec">
+              {e.reservasActivas === 1 ? "Hay 1 reserva activa, que se apuntará" : `Hay ${e.reservasActivas} reservas activas, que se apuntarán`}{" "}
+              en tu calendario de verdad. Si son de prueba, vacía antes los datos.
+            </p>
+          )}
+          {aviso && <p className="max-w-[65ch] border-l-4 border-rec pl-3 font-medium text-rec">{aviso}</p>}
+          <Formulario accion={accionConectar} boton="Conectar Google Calendar" enviando="Abriendo Google…" />
+        </>
+      );
+    case "sin_credenciales":
+      return (
+        <p className="max-w-[65ch]">
+          Ahora se usa un calendario de prueba. Para conectar el de verdad, sigue los pasos de{" "}
+          <code>docs/conectar-google-calendar.md</code>. La dirección de vuelta que te pedirá Google es{" "}
+          <code className="break-all select-all">{vuelta}</code>.
+        </p>
+      );
+  }
 }
 
 function Campo({
