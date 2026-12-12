@@ -32,7 +32,8 @@ export default async function Pruebas() {
       <div>
         <h1>Banco de pruebas</h1>
         <p className="mt-3 max-w-[65ch]">
-          Solo existe en tu equipo. Nada sale de aquí: los emails se quedan en este buzón y el calendario es de mentira.
+          Solo existe en tu equipo. Los emails no se envían: se quedan en este buzón.
+          {!ctx.google && " El calendario también es de prueba."}
         </p>
         <p className="mt-3 flex flex-wrap gap-x-6">
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
@@ -79,48 +80,57 @@ export default async function Pruebas() {
 
         <section className="grid grid-cols-1 gap-4">
           <h2>Calendario</h2>
-          {caido && <p className="font-medium text-rec">Desconectado: el cliente no puede pedir sesiones.</p>}
-          <ul className="divide-y divide-linea border-y border-linea">
-            {eventos.length === 0 && <li className="py-3">No hay ningún evento.</li>}
-            {eventos.map((e) => (
-              <li key={e.id} className="grid gap-2 py-3">
-                <span>
-                  <strong>{e.titulo}</strong>
-                  <br />
-                  {fechaCorta(e.inicio, z)}, {hora(e.inicio, z)}-{hora(e.fin, z)}
-                </span>
-                <div className="flex flex-wrap gap-3">
-                  <Formulario accion={accionMoverEvento.bind(null, e.id)} boton="Mover una hora" clase="enlace min-h-11 text-left" />
-                  <Formulario accion={accionBorrarEvento.bind(null, e.id)} boton="Borrar" clase="enlace min-h-11 text-left" />
+          {ctx.google ? (
+            <p className="max-w-[65ch] border-l-4 border-rec pl-3 font-medium text-rec">
+              Está conectado Google Calendar de verdad: las sesiones que pidas aquí aparecerán en él. Cambia los eventos
+              desde Google.
+            </p>
+          ) : (
+            <>
+              {caido && <p className="font-medium text-rec">Desconectado: el cliente no puede pedir sesiones.</p>}
+              <ul className="divide-y divide-linea border-y border-linea">
+                {eventos.length === 0 && <li className="py-3">No hay ningún evento.</li>}
+                {eventos.map((e) => (
+                  <li key={e.id} className="grid gap-2 py-3">
+                    <span>
+                      <strong>{e.titulo}</strong>
+                      <br />
+                      {fechaCorta(e.inicio, z)}, {hora(e.inicio, z)}-{hora(e.fin, z)}
+                    </span>
+                    <div className="flex flex-wrap gap-3">
+                      <Formulario accion={accionMoverEvento.bind(null, e.id)} boton="Mover una hora" clase="enlace min-h-11 text-left" />
+                      <Formulario accion={accionBorrarEvento.bind(null, e.id)} boton="Borrar" clase="enlace min-h-11 text-left" />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <Formulario accion={accionAnotar} boton="Apuntar evento" clase="boton boton-claro">
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="col-span-2 grid gap-1">
+                    Título
+                    <input className="campo" name="titulo" defaultValue="Dentista" />
+                  </label>
+                  <label className="col-span-2 grid gap-1">
+                    Día
+                    <input className="campo" type="date" name="fecha" defaultValue={manana} required />
+                  </label>
+                  <label className="grid gap-1">
+                    Hora
+                    <input className="campo" type="time" name="hora" defaultValue="16:00" required />
+                  </label>
+                  <label className="grid gap-1">
+                    Horas
+                    <input className="campo" type="number" name="horas" defaultValue={2} min={1} max={24} required />
+                  </label>
                 </div>
-              </li>
-            ))}
-          </ul>
-          <Formulario accion={accionAnotar} boton="Apuntar evento" clase="boton boton-claro">
-            <div className="grid grid-cols-2 gap-3">
-              <label className="col-span-2 grid gap-1">
-                Título
-                <input className="campo" name="titulo" defaultValue="Dentista" />
-              </label>
-              <label className="col-span-2 grid gap-1">
-                Día
-                <input className="campo" type="date" name="fecha" defaultValue={manana} required />
-              </label>
-              <label className="grid gap-1">
-                Hora
-                <input className="campo" type="time" name="hora" defaultValue="16:00" required />
-              </label>
-              <label className="grid gap-1">
-                Horas
-                <input className="campo" type="number" name="horas" defaultValue={2} min={1} max={24} required />
-              </label>
-            </div>
-          </Formulario>
-          <Formulario
-            accion={accionConexion.bind(null, !caido)}
-            boton={caido ? "Volver a conectar" : "Simular una desconexión"}
-            clase="boton boton-claro"
-          />
+              </Formulario>
+              <Formulario
+                accion={accionConexion.bind(null, !caido)}
+                boton={caido ? "Volver a conectar" : "Simular una desconexión"}
+                clase="boton boton-claro"
+              />
+            </>
+          )}
         </section>
       </div>
 

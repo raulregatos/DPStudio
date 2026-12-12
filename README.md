@@ -2,7 +2,7 @@
 
 El cliente llega desde Instagram, pide un hueco libre y el productor decide. Qué hace y por qué está en [docs/definicion-producto.md](docs/definicion-producto.md).
 
-> **Esta versión es solo para probar en tu equipo.** El calendario y los emails son simulados, así que no sirve todavía para reservas reales.
+> **Esta versión es solo para probar en tu equipo.** Los emails no se envían y la web no está publicada, así que no sirve todavía para reservas reales. El calendario es de prueba hasta que [conectes Google Calendar](docs/conectar-google-calendar.md).
 
 ## Arrancar
 
@@ -36,7 +36,7 @@ Los datos se guardan en `.datos/`. Para empezar de cero, usa el botón del final
 
 | Orden | Qué comprueba |
 |---|---|
-| `pnpm test` | Reglas, plazos, dobles reservas y accesos |
+| `pnpm test` | Reglas, plazos, dobles reservas, accesos y conexión con Google |
 | `pnpm recorrido` | El recorrido completo en Edge. Cierra antes `pnpm dev` |
 | `pnpm tipos` y `pnpm lint` | Tipos y estilo del código |
 
@@ -47,14 +47,14 @@ Los datos se guardan en `.datos/`. Para empezar de cero, usa el botón del final
 | `src/dominio` | Reglas puras. `transiciones.ts` es la única puerta para cambiar el estado de una reserva |
 | `src/db` | Esquema y migraciones. La restricción `reservas_sin_solapes` impide las dobles reservas |
 | `src/servicios` | Reservas, avisos, acceso y tarea periódica |
-| `src/integraciones` | Interfaces de calendario y email, hoy con versiones simuladas |
+| `src/integraciones` | Calendario (Google y de prueba) y email (de prueba) |
 | `src/app` | Páginas |
 
 ## Qué falta para publicarla
 
 La versión de producción se niega a arrancar las páginas hasta que existan estas conexiones, para que nadie la use con un calendario de mentira.
 
-- [ ] **Google Calendar:** una clase que cumpla `Calendario` (`src/integraciones/calendario.ts`) y el permiso del productor.
+- [x] **Google Calendar:** programado. Faltan [tus credenciales](docs/conectar-google-calendar.md) y comprobarlo con una cuenta real. Al publicar, hay que autorizar también la dirección real en Google y sacar el proyecto del modo de pruebas.
 - [ ] **Email:** una clase que cumpla `Correo` (`src/integraciones/correo.ts`) y un dominio verificado.
 - [ ] **Base de datos:** cambiar PGlite por un Postgres alojado en `src/db/index.ts`. El esquema no cambia.
 - [ ] **Tarea periódica:** algo que ejecute `ejecutarTareas` cada pocos minutos. En local lo hace el propio servidor (`src/instrumentation.ts`).
@@ -65,4 +65,4 @@ La versión de producción se niega a arrancar las páginas hasta que existan es
 ## Limitaciones conocidas
 
 - Las sesiones no pueden pasar de medianoche.
-- Está hecha para un solo productor, una sala y un calendario.
+- Está hecha para un solo productor, una sala y el calendario principal de su cuenta.

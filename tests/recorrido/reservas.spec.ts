@@ -1,69 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
-
-const PRODUCTOR = "productor@ejemplo.test";
+import { expect, test } from "@playwright/test";
+import { PRODUCTOR, abrirEmail, adelantar, codigo, entrar, mensaje, pedir, pulsarEnDev, rellenar, titulo } from "./ayudas";
 
 test.beforeEach(async ({ page }) => {
   await pulsarEnDev(page, "Vaciar los datos de prueba", "Todo vacío");
 });
-
-async function pulsarEnDev(page: Page, boton: string, resultado: string) {
-  await page.goto("/dev");
-  await page.getByRole("button", { name: boton, exact: true }).click();
-  await expect(page.getByText(resultado)).toBeVisible({ timeout: 90_000 });
-}
-const adelantar = (page: Page, texto: "1 hora" | "12 horas" | "1 día" | "3 días") =>
-  pulsarEnDev(page, `Adelantar ${texto}`, texto === "1 hora" ? "Ha pasado una hora" : "Han pasado");
-
-const mensaje = (page: Page, para: string, asunto: RegExp) =>
-  page.locator(`article[data-para="${para}"]`).filter({ has: page.getByRole("heading", { name: asunto }) }).first();
-
-/** Abre el botón de un email, como haría la persona. */
-async function abrirEmail(page: Page, para: string, asunto: RegExp, boton: string) {
-  await page.goto("/dev");
-  const enlace = mensaje(page, para, asunto).getByRole("link", { name: boton });
-  await page.goto((await enlace.getAttribute("href"))!);
-}
-
-/** Pide la sesión a partir del día `saltar` de los que tienen hueco. */
-async function pedir(page: Page, nombre: string, saltar = 8) {
-  const email = `${nombre.toLowerCase()}@cliente.test`;
-  await page.goto("/");
-  const libres = page.getByRole("group", { name: "Qué día" }).locator("button:enabled");
-  await libres.nth(saltar).click();
-  await page.getByRole("group", { name: "A qué hora empiezas" }).getByRole("button", { name: "16:00" }).click();
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await rellenar(page, nombre, email);
-  await codigo(page, email);
-  return email;
-}
-async function rellenar(page: Page, nombre: string, email: string) {
-  await page.getByLabel("Nombre").fill(nombre);
-  await page.getByLabel(/Usuario de Instagram/).fill(`@${nombre.toLowerCase()}`);
-  await page.getByLabel(/^Email/).fill(email);
-  await page.getByLabel("Tu idea").fill("Grabar dos temas");
-  await page.getByRole("checkbox").check();
-}
-async function codigo(page: Page, email: string) {
-  await page.getByRole("button", { name: "Recibir código por email" }).click();
-  await expect(page.getByLabel("Código de 6 cifras")).toBeVisible();
-  const buzon = await page.context().newPage();
-  await buzon.goto("/dev");
-  const asunto = await mensaje(buzon, email, /es tu código/).getByRole("heading").innerText();
-  await buzon.close();
-  await page.getByLabel("Código de 6 cifras").fill(asunto.slice(0, 6));
-  await page.getByRole("button", { name: "Enviar solicitud" }).click();
-}
-
-async function entrar(page: Page) {
-  await page.goto("/panel");
-  await page.getByLabel("Email del estudio").fill(PRODUCTOR);
-  await page.getByRole("button", { name: "Recibir enlace" }).click();
-  await expect(page.getByText("te llegará un enlace")).toBeVisible();
-  await abrirEmail(page, PRODUCTOR, /enlace para entrar/, "Entrar");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page).toHaveURL(/\/panel$/);
-}
-const titulo = (page: Page, t: string | RegExp) => expect(page.getByRole("heading", { level: 1, name: t })).toBeVisible();
 
 test("1. confirmación directa, recordatorio y sesión realizada", async ({ page }) => {
   const email = await pedir(page, "Ana");

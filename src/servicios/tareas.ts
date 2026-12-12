@@ -68,6 +68,7 @@ async function revisarCalendario(ctx: Ctx) {
         para: a.emailProductor,
         asunto,
         cuerpo,
+        botones: [{ texto: "Ir a Ajustes", url: `${ctx.urlBase}/panel/ajustes` }],
         creadoEn: ctx.ahora,
       })
       .onConflictDoNothing();

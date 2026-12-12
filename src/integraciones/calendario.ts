@@ -11,20 +11,30 @@ export interface EventoCalendario {
   reservaId: string | null;
 }
 
+export interface EventoReserva {
+  reservaId: string;
+  titulo: string;
+  inicio: Date;
+  fin: Date;
+  firme: boolean;
+  /** Ficha de la reserva en el panel. */
+  enlace: string;
+}
+
 export interface Calendario {
   eventos(desde: Date, hasta: Date): Promise<EventoCalendario[]>;
   /** Crea o actualiza: llamarlo dos veces no duplica el evento. */
-  guardar(e: { reservaId: string; titulo: string; inicio: Date; fin: Date; firme: boolean }): Promise<void>;
+  guardar(e: EventoReserva): Promise<void>;
   borrar(reservaId: string): Promise<void>;
 }
 
 export class CalendarioNoDisponible extends Error {
-  constructor() {
-    super("No hay conexión con el calendario. Vuelve a intentarlo en un momento.");
+  constructor(mensaje = "No hay conexión con el calendario. Vuelve a intentarlo en un momento.") {
+    super(mensaje);
   }
 }
 
-/** Hace de Google Calendar en local. Se edita desde /dev, también para simular una desconexión. */
+/** Hace de Google Calendar mientras no se conecta el de verdad. Se edita desde /dev, también para simular una desconexión. */
 export class CalendarioSimulado implements Calendario {
   constructor(private db: Db) {}
 
@@ -39,7 +49,7 @@ export class CalendarioSimulado implements Calendario {
     return this.db.select().from(c).where(and(gt(c.fin, desde), lt(c.inicio, hasta))).orderBy(c.inicio);
   }
 
-  async guardar(e: { reservaId: string; titulo: string; inicio: Date; fin: Date; firme: boolean }) {
+  async guardar(e: EventoReserva) {
     await this.comprobar();
     const { titulo, inicio, fin, firme, reservaId } = e;
     await this.db

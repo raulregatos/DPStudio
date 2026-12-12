@@ -4,6 +4,7 @@ import type { Intervalo } from "@/dominio/disponibilidad";
 import { MINUTO } from "@/dominio/plazos";
 import { ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import type { EventoCalendario } from "@/integraciones/calendario";
+import { esUuid } from "./claves";
 import type { Ctx } from "./contexto";
 
 const DIA = 86_400_000;
@@ -21,8 +22,9 @@ export async function ocupados(ctx: Ctx, desde: Date, hasta: Date, excluir?: str
     ctx.db.select().from(reservas).where(inArray(reservas.estado, ESTADOS_QUE_BLOQUEAN)),
   ]);
   const porId = new Map(activas.map((r) => [r.id, r]));
+  const conocidas = await reservasConocidas(ctx, eventos);
   const manuales = eventos.filter((e) => {
-    if (!e.reservaId) return true;
+    if (!e.reservaId || !conocidas.has(e.reservaId)) return true;
     const r = porId.get(e.reservaId);
     return e.reservaId !== excluir && r !== undefined && !r.calendarioPendiente && !mismaHora(r, e);
   });
@@ -32,7 +34,19 @@ export async function ocupados(ctx: Ctx, desde: Date, hasta: Date, excluir?: str
 /** Eventos ajenos a las reservas que pisan esta sesión. */
 export async function conflictosManuales(ctx: Ctx, r: Intervalo): Promise<EventoCalendario[]> {
   const eventos = await ctx.calendario.eventos(r.inicio, r.fin);
-  return eventos.filter((e) => !e.reservaId);
+  const conocidas = await reservasConocidas(ctx, eventos);
+  return eventos.filter((e) => !e.reservaId || !conocidas.has(e.reservaId));
+}
+
+/**
+ * Reservas de estos eventos que siguen en la base de datos. Un evento cuya reserva ya no existe
+ * (por ejemplo, tras vaciar los datos) cuenta como uno apuntado a mano.
+ */
+async function reservasConocidas(ctx: Ctx, eventos: EventoCalendario[]): Promise<Set<string>> {
+  const ids = eventos.flatMap((e) => (e.reservaId && esUuid(e.reservaId) ? [e.reservaId] : []));
+  if (ids.length === 0) return new Set();
+  const filas = await ctx.db.select({ id: reservas.id }).from(reservas).where(inArray(reservas.id, ids));
+  return new Set(filas.map((f) => f.id));
 }
 
 /** Lleva al calendario el estado actual de una reserva. Si falla, queda pendiente para la próxima pasada. */
@@ -55,6 +69,7 @@ export async function sincronizar(ctx: Ctx, id: string): Promise<void> {
         inicio: r.inicio,
         fin: r.fin,
         firme: !pendiente,
+        enlace: `${ctx.urlBase}/panel/reservas/${r.id}`,
       });
     }
     // Si la reserva ha cambiado mientras tanto, sigue pendiente.

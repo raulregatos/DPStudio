@@ -148,7 +148,7 @@ export const PLANTILLAS: Record<Plantilla, Definicion> = {
     para: "productor",
     asunto: "Tu calendario no está conectado",
     cuerpo:
-      "No podemos leer tu calendario, así que hemos dejado de aceptar solicitudes para no duplicar reservas. Volverán solas cuando se recupere la conexión.",
+      "No podemos leer tu calendario, así que hemos dejado de aceptar solicitudes para no duplicar reservas. Si en un rato no se ha recuperado, entra en Ajustes y conéctalo de nuevo.",
   },
 };
 
