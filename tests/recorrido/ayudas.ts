@@ -32,12 +32,11 @@ export async function pedir(page: Page, nombre: string, saltar = 8) {
   await codigo(page, email);
   return email;
 }
-export async function rellenar(page: Page, nombre: string, email: string) {
+export async function rellenar(page: Page, nombre: string, email: string, mensaje = "Grabar dos temas") {
   await page.getByLabel("Nombre").fill(nombre);
   await page.getByLabel(/Usuario de Instagram/).fill(`@${nombre.toLowerCase()}`);
   await page.getByLabel(/^Email/).fill(email);
-  await page.getByLabel("Tu idea").fill("Grabar dos temas");
-  await page.getByRole("checkbox").check();
+  if (mensaje) await page.getByLabel(/^Mensaje para/).fill(mensaje);
 }
 export async function codigo(page: Page, email: string) {
   await page.getByRole("button", { name: "Recibir código por email" }).click();

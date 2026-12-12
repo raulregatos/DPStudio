@@ -23,6 +23,7 @@ export default defineConfig({
       env: {
         PORT,
         CARPETA_DATOS: ".datos/pruebas",
+        CARPETA_NEXT: ".next/pruebas",
         // Nunca el Google de verdad, aunque haya un .env.local.
         GOOGLE_FALSO_URL: `http://localhost:${PUERTO_GOOGLE}`,
         GOOGLE_CLIENT_ID: "cliente",

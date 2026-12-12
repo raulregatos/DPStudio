@@ -163,6 +163,7 @@ export type Campo = (typeof CAMPOS)[number];
 export function rellenar(texto: string, campos: Partial<Record<Campo, string>>): string {
   return texto
     .replace(/\{([a-z_]+)\}/g, (_, c: Campo) => campos[c] ?? "")
+    .replace(/«»/g, "") // El cliente no dejó mensaje.
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();

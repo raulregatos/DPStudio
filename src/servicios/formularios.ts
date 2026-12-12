@@ -18,21 +18,11 @@ export const instagramValido = z
   )
   .pipe(z.string().regex(/^[a-z0-9._]{1,30}$/, "Escribe tu usuario de Instagram, como @tunombre."));
 
-export const enlaceOpcional = z
-  .string()
-  .trim()
-  .transform((s) => (s === "" ? null : /^https?:\/\//i.test(s) ? s : `https://${s}`))
-  .pipe(
-    z.url({ protocol: /^https?$/, error: "El enlace no es válido. Cópialo entero o déjalo vacío." }).max(500, "El enlace es demasiado largo.").nullable(),
-  );
-
 export const datosPersonales = z.object({
   nombre: linea(80, "Escribe tu nombre."),
   instagram: instagramValido,
   email: emailValido,
-  descripcion: z.string().trim().min(1, "Cuenta en una frase qué quieres hacer.").max(1000, "Resúmelo en 1.000 caracteres."),
-  referenciaUrl: enlaceOpcional,
-  acepta: z.literal(true, "Acepta las condiciones para continuar."),
+  descripcion: z.string().trim().max(1000, "Resúmelo en 1.000 caracteres."),
 });
 
 export const solicitudCompleta = datosPersonales.extend({

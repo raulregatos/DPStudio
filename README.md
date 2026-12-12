@@ -54,7 +54,7 @@ Los datos se guardan en `.datos/`. Para empezar de cero, usa el botón del final
 
 La versión de producción se niega a arrancar las páginas hasta que existan estas conexiones, para que nadie la use con un calendario de mentira.
 
-- [x] **Google Calendar:** programado. Faltan [tus credenciales](docs/conectar-google-calendar.md) y comprobarlo con una cuenta real. Al publicar, hay que autorizar también la dirección real en Google y sacar el proyecto del modo de pruebas.
+- [x] **Google Calendar:** [conectado](docs/conectar-google-calendar.md) y probado con una cuenta real. Al publicar, hay que autorizar también la dirección real en Google y sacar el proyecto del modo de pruebas.
 - [ ] **Email:** una clase que cumpla `Correo` (`src/integraciones/correo.ts`) y un dominio verificado.
 - [ ] **Base de datos:** cambiar PGlite por un Postgres alojado en `src/db/index.ts`. El esquema no cambia.
 - [ ] **Tarea periódica:** algo que ejecute `ejecutarTareas` cada pocos minutos. En local lo hace el propio servidor (`src/instrumentation.ts`).
