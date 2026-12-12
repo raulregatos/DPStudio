@@ -1,0 +1,333 @@
+import { and, count, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { esSolape, type Tx } from "@/db";
+import { clientes, codigosAcceso, historialReserva, reservas, tiposSesion } from "@/db/esquema";
+import { chocan, diasAbiertos, duracionValida, huecoValido, iniciosLibres } from "@/dominio/disponibilidad";
+import { HORA, MINUTO, plazoRespuesta, sumarHoras } from "@/dominio/plazos";
+import { ESTADOS_PENDIENTES, ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
+import { AccionNoPermitida, aplicar, estaVencida, type Accion } from "@/dominio/transiciones";
+import { CalendarioNoDisponible } from "@/integraciones/calendario";
+import { AccesoDenegado, comprobarCodigo } from "./acceso";
+import { conflictosManuales, finConMargen, ocupados, sincronizar } from "./agenda";
+import { enviarPendientes, guardarAviso, type Cliente, type Reserva } from "./avisos";
+import { leerAjustes, type Ajustes, type Ctx } from "./contexto";
+
+export class HuecoOcupado extends Error {
+  constructor(mensaje = "Ese hueco acaba de ocuparse. Elige otro.") {
+    super(mensaje);
+  }
+}
+/** El productor tiene otro evento a esa hora y aún no ha dicho que quiere seguir. */
+export class ConflictoCalendario extends Error {}
+export class DatosNoValidos extends Error {}
+
+/** Errores pensados para que los lea la persona. El resto son fallos nuestros. */
+export const esErrorPrevisto = (e: unknown): e is Error =>
+  e instanceof AccionNoPermitida ||
+  e instanceof HuecoOcupado ||
+  e instanceof ConflictoCalendario ||
+  e instanceof DatosNoValidos ||
+  e instanceof AccesoDenegado ||
+  e instanceof CalendarioNoDisponible;
+
+export const condicionesVigentes = (a: Ajustes) =>
+  a.condiciones.replaceAll("{horas}", String(a.reglas.cancelacionGratisH));
+
+export interface DiaLibre {
+  fecha: string;
+  inicios: string[];
+}
+
+/** Horas de inicio libres para una duración. No revela nada de lo que hay en el calendario. */
+export async function huecosLibres(ctx: Ctx, minutos: number): Promise<DiaLibre[]> {
+  const { reglas } = await leerAjustes(ctx.db);
+  if (!duracionValida(minutos, reglas)) throw new DatosNoValidos("Elige una duración de la lista.");
+  await caducarVencidas(ctx);
+  const ocupado = await ocupados(ctx, ctx.ahora, sumarHoras(ctx.ahora, (reglas.antelacionMaxDias + 1) * 24));
+  return diasAbiertos(reglas, ctx.ahora).map((fecha) => ({
+    fecha,
+    inicios: iniciosLibres(fecha, minutos, reglas, ocupado, ctx.ahora).map((d) => d.toISOString()),
+  }));
+}
+
+export interface DatosSolicitud {
+  tipoSesionId: string;
+  inicio: Date;
+  minutos: number;
+  nombre: string;
+  instagram: string;
+  email: string;
+  descripcion: string;
+  referenciaUrl: string | null;
+  codigo: string;
+}
+
+export async function solicitar(ctx: Ctx, d: DatosSolicitud): Promise<Reserva> {
+  const a = await leerAjustes(ctx.db);
+  const [tipo] = await ctx.db
+    .select()
+    .from(tiposSesion)
+    .where(and(eq(tiposSesion.id, d.tipoSesionId), eq(tiposSesion.activo, true)));
+  if (!tipo) throw new DatosNoValidos("Ese tipo de sesión ya no está disponible. Elige otro.");
+
+  const codigoId = await comprobarCodigo(ctx, d.email, d.codigo);
+
+  await caducarVencidas(ctx);
+  const hueco = { inicio: d.inicio, fin: new Date(d.inicio.getTime() + d.minutos * MINUTO) };
+  if (!huecoValido(hueco, a.reglas, await ocupados(ctx, hueco.inicio, hueco.fin), ctx.ahora)) throw new HuecoOcupado();
+
+  const creada = await traducirSolape(() =>
+    ctx.db.transaction(async (tx) => {
+      // Un cliente no puede colar dos solicitudes enviándolas a la vez.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${d.email}))`);
+      const [{ pendientes }] = await tx
+        .select({ pendientes: count() })
+        .from(reservas)
+        .innerJoin(clientes, eq(clientes.id, reservas.clienteId))
+        .where(and(eq(clientes.email, d.email), inArray(reservas.estado, ESTADOS_PENDIENTES)));
+      if (pendientes >= a.reglas.maxPendientes)
+        throw new DatosNoValidos(
+          "Ya tienes una solicitud pendiente. Espera la respuesta o cancélala desde el enlace que te enviamos por email.",
+        );
+      const usados = await tx
+        .update(codigosAcceso)
+        .set({ usadoEn: ctx.ahora })
+        .where(and(eq(codigosAcceso.id, codigoId), isNull(codigosAcceso.usadoEn)))
+        .returning();
+      if (usados.length === 0) throw new DatosNoValidos("Ese código ya se ha usado. Pide otro.");
+
+      const datosCliente = { nombre: d.nombre, instagram: d.instagram };
+      const [cliente] = await tx
+        .insert(clientes)
+        .values({ email: d.email, ...datosCliente, creadoEn: ctx.ahora })
+        .onConflictDoUpdate({ target: clientes.email, set: datosCliente })
+        .returning();
+      const [reserva] = await tx
+        .insert(reservas)
+        .values({
+          clienteId: cliente.id,
+          tipoSesionId: tipo.id,
+          tipoNombre: tipo.nombre,
+          precioHora: tipo.precioHora,
+          descripcion: d.descripcion,
+          referenciaUrl: d.referenciaUrl,
+          condicionesAceptadas: condicionesVigentes(a),
+          cancelacionGratisH: a.reglas.cancelacionGratisH,
+          estado: "solicitada",
+          ...hueco,
+          finBloqueo: finConMargen(hueco.fin, a.reglas.margenMin),
+          plazoDesde: ctx.ahora,
+          venceEn: plazoRespuesta(ctx.ahora, hueco.inicio, a.reglas),
+          creadaEn: ctx.ahora,
+        })
+        .returning();
+      await anotar(tx, reserva, "solicitar", ctx.ahora);
+      await guardarAviso(tx, ctx, a, reserva, cliente, "solicitud_cliente");
+      await guardarAviso(tx, ctx, a, reserva, cliente, "solicitud_productor");
+      return reserva;
+    }),
+  );
+  await despues(ctx, creada.id);
+  return creada;
+}
+
+/**
+ * Aplica una acción a una reserva. La fila se bloquea, así que dos acciones simultáneas
+ * se resuelven en orden y la segunda ve el resultado de la primera.
+ */
+export async function ejecutar(
+  ctx: Ctx,
+  id: string,
+  accion: Accion,
+  opciones: { conflictoVisto?: boolean } = {},
+): Promise<Reserva> {
+  const a = await leerAjustes(ctx.db);
+
+  if (accion.tipo === "proponer") {
+    const choca = (await ocupados(ctx, accion.inicio, accion.fin, id)).some((o) =>
+      chocan(accion, o, a.reglas.margenMin),
+    );
+    if (choca) throw new HuecoOcupado("Ya tienes algo a esa hora o demasiado cerca. Elige otra.");
+  }
+  if ((accion.tipo === "confirmar" || accion.tipo === "pedir_senal") && !opciones.conflictoVisto) {
+    const [r] = await ctx.db.select().from(reservas).where(eq(reservas.id, id));
+    const [otro] = r ? await conflictosManuales(ctx, r) : [];
+    if (otro)
+      throw new ConflictoCalendario(`Tienes «${otro.titulo}» en el calendario a esa hora. Revísalo antes de seguir.`);
+  }
+
+  const resultado = await traducirSolape(() =>
+    ctx.db.transaction(async (tx) => {
+      const [r] = await tx.select().from(reservas).where(eq(reservas.id, id)).for("update");
+      if (!r) throw new AccionNoPermitida("Esta reserva no existe.");
+      // Si el plazo ya ha vencido, se libera el hueco aunque la tarea periódica no haya pasado.
+      const vencida = accion.tipo !== "caducar" && estaVencida(r, ctx.ahora);
+      const real: Accion = vencida ? { tipo: "caducar" } : accion;
+      const { cambios, avisos } = aplicar(r, real, ctx.ahora, a.reglas);
+      const [nueva] = await tx
+        .update(reservas)
+        .set({
+          ...cambios,
+          ...(cambios.fin && { finBloqueo: finConMargen(cambios.fin, a.reglas.margenMin) }),
+          ...((cambios.estado || cambios.inicio) && { calendarioPendiente: true }),
+          version: r.version + 1,
+        })
+        .where(eq(reservas.id, id))
+        .returning();
+      await anotar(tx, nueva, real.tipo === "cancelar" ? `cancelar_${real.por}` : real.tipo, ctx.ahora);
+      const [cliente] = await tx.select().from(clientes).where(eq(clientes.id, r.clienteId));
+      for (const aviso of avisos) await guardarAviso(tx, ctx, a, nueva, cliente, aviso);
+      return { nueva, vencida };
+    }),
+  );
+  await despues(ctx, id);
+  if (resultado.vencida) throw new AccionNoPermitida("El plazo ha vencido y el hueco ha quedado libre.");
+  return resultado.nueva;
+}
+
+/**
+ * El pago llegó con la reserva ya caducada: crea otra confirmada en el mismo hueco, si sigue libre.
+ */
+export async function recrear(ctx: Ctx, id: string): Promise<Reserva> {
+  const a = await leerAjustes(ctx.db);
+  const [r] = await ctx.db.select().from(reservas).where(eq(reservas.id, id));
+  if (!r || r.estado !== "caducada") throw new AccionNoPermitida("Solo se puede recuperar una solicitud caducada.");
+  if (r.inicio <= ctx.ahora) throw new AccionNoPermitida("La hora de esa sesión ya ha pasado.");
+  await caducarVencidas(ctx);
+  if ((await ocupados(ctx, r.inicio, r.fin)).some((o) => chocan(r, o, a.reglas.margenMin)))
+    throw new HuecoOcupado("Ese hueco ya está ocupado. Si has cobrado la señal, devuélvela.");
+  const nueva = await traducirSolape(() =>
+    ctx.db.transaction(async (tx) => {
+      const [creada] = await tx
+        .insert(reservas)
+        .values({
+          clienteId: r.clienteId,
+          tipoSesionId: r.tipoSesionId,
+          tipoNombre: r.tipoNombre,
+          precioHora: r.precioHora,
+          descripcion: r.descripcion,
+          referenciaUrl: r.referenciaUrl,
+          condicionesAceptadas: r.condicionesAceptadas,
+          cancelacionGratisH: r.cancelacionGratisH,
+          estado: "confirmada",
+          inicio: r.inicio,
+          fin: r.fin,
+          finBloqueo: finConMargen(r.fin, a.reglas.margenMin),
+          plazoDesde: ctx.ahora,
+          confirmadaEn: ctx.ahora,
+          senalImporte: r.senalImporte,
+          senalRecibidaEn: r.senalImporte === null ? null : ctx.ahora,
+          creadaEn: ctx.ahora,
+        })
+        .returning();
+      await anotar(tx, creada, "recrear", ctx.ahora);
+      const [cliente] = await tx.select().from(clientes).where(eq(clientes.id, r.clienteId));
+      await guardarAviso(tx, ctx, a, creada, cliente, "confirmada_cliente");
+      return creada;
+    }),
+  );
+  await despues(ctx, nueva.id);
+  return nueva;
+}
+
+/** El productor quiere que el evento vuelva a su sitio. */
+export async function restaurarEvento(ctx: Ctx, id: string) {
+  await ctx.db.update(reservas).set({ calendarioPendiente: true }).where(eq(reservas.id, id));
+  await sincronizar(ctx, id);
+}
+
+/** Libera los huecos cuyo plazo ha pasado, sin esperar a la tarea periódica. */
+export async function caducarVencidas(ctx: Ctx) {
+  const vencidas = await ctx.db
+    .select({ id: reservas.id })
+    .from(reservas)
+    .where(and(inArray(reservas.estado, ESTADOS_PENDIENTES), lte(reservas.venceEn, ctx.ahora)));
+  for (const { id } of vencidas) {
+    try {
+      await ejecutar(ctx, id, { tipo: "caducar" });
+    } catch (e) {
+      // Otra petición se ha adelantado.
+      if (!(e instanceof AccionNoPermitida)) throw e;
+    }
+  }
+}
+
+export interface Ficha {
+  reserva: Reserva;
+  cliente: Cliente;
+}
+
+export async function leerReserva(ctx: Ctx, id: string): Promise<Ficha | null> {
+  const [f] = await ctx.db
+    .select()
+    .from(reservas)
+    .innerJoin(clientes, eq(clientes.id, reservas.clienteId))
+    .where(eq(reservas.id, id));
+  return f ? { reserva: f.reservas, cliente: f.clientes } : null;
+}
+
+export const leerHistorial = (ctx: Ctx, id: string) =>
+  ctx.db.select().from(historialReserva).where(eq(historialReserva.reservaId, id)).orderBy(historialReserva.en);
+
+export interface Antecedentes {
+  realizadas: number;
+  ausencias: number;
+  tardias: number;
+}
+
+/** Lo que ha hecho este cliente en el periodo que se conserva el historial. */
+export async function antecedentes(ctx: Ctx, clienteId: string, meses: number): Promise<Antecedentes> {
+  const filas = await ctx.db
+    .select({ estado: reservas.estado, tardia: reservas.tardia, n: count() })
+    .from(reservas)
+    .where(and(eq(reservas.clienteId, clienteId), gt(reservas.inicio, haceMeses(ctx.ahora, meses))))
+    .groupBy(reservas.estado, reservas.tardia);
+  const suma = (f: (x: (typeof filas)[number]) => boolean) => filas.filter(f).reduce((t, x) => t + x.n, 0);
+  return {
+    realizadas: suma((x) => x.estado === "realizada"),
+    ausencias: suma((x) => x.estado === "no_presentado"),
+    tardias: suma((x) => x.estado === "cancelada" && x.tardia),
+  };
+}
+
+export function haceMeses(ahora: Date, meses: number): Date {
+  const d = new Date(ahora);
+  d.setUTCMonth(d.getUTCMonth() - meses);
+  return d;
+}
+
+export async function listarPanel(ctx: Ctx) {
+  const filas = await ctx.db
+    .select()
+    .from(reservas)
+    .innerJoin(clientes, eq(clientes.id, reservas.clienteId))
+    .where(inArray(reservas.estado, ESTADOS_QUE_BLOQUEAN))
+    .orderBy(reservas.inicio);
+  const pasadas = await ctx.db
+    .select()
+    .from(reservas)
+    .innerJoin(clientes, eq(clientes.id, reservas.clienteId))
+    .where(and(sql`${reservas.estado} not in ('solicitada', 'esperando_senal', 'confirmada')`, gt(reservas.inicio, new Date(ctx.ahora.getTime() - 30 * 24 * HORA))))
+    .orderBy(desc(reservas.inicio))
+    .limit(20);
+  const ficha = (f: (typeof filas)[number]): Ficha => ({ reserva: f.reservas, cliente: f.clientes });
+  return { activas: filas.map(ficha), cerradas: pasadas.map(ficha) };
+}
+
+async function anotar(tx: Tx, r: Reserva, accion: string, en: Date) {
+  await tx.insert(historialReserva).values({ reservaId: r.id, accion, estado: r.estado, en });
+}
+
+/** Lo que sale fuera va después de guardar: un fallo del calendario o del email no deshace la reserva. */
+async function despues(ctx: Ctx, id: string) {
+  await sincronizar(ctx, id);
+  await enviarPendientes(ctx);
+}
+
+async function traducirSolape<T>(f: () => Promise<T>): Promise<T> {
+  try {
+    return await f();
+  } catch (e) {
+    if (esSolape(e)) throw new HuecoOcupado();
+    throw e;
+  }
+}

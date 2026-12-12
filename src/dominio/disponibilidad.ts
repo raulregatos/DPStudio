@@ -9,8 +9,6 @@ export interface Intervalo {
 
 export const PASO_MIN = 30;
 
-export const seSolapan = (a: Intervalo, b: Intervalo) => a.inicio < b.fin && b.inicio < a.fin;
-
 /** Solapan o dejan menos hueco entre medias que el margen exigido. */
 export function chocan(a: Intervalo, b: Intervalo, margenMin: number): boolean {
   const m = margenMin * MINUTO;

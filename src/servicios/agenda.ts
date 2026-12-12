@@ -1,0 +1,107 @@
+import { and, eq, gt, gte, inArray, lt } from "drizzle-orm";
+import { clientes, reservas } from "@/db/esquema";
+import type { Intervalo } from "@/dominio/disponibilidad";
+import { MINUTO } from "@/dominio/plazos";
+import { ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
+import type { EventoCalendario } from "@/integraciones/calendario";
+import type { Ctx } from "./contexto";
+
+const DIA = 86_400_000;
+
+const mismaHora = (a: Intervalo, b: Intervalo) =>
+  a.inicio.getTime() === b.inicio.getTime() && a.fin.getTime() === b.fin.getTime();
+
+/**
+ * Todo lo que ocupa la agenda: reservas activas y eventos que el productor apunta a mano.
+ * Un evento de reserva que el productor haya movido también ocupa su sitio nuevo.
+ */
+export async function ocupados(ctx: Ctx, desde: Date, hasta: Date, excluir?: string): Promise<Intervalo[]> {
+  const [eventos, activas] = await Promise.all([
+    ctx.calendario.eventos(new Date(desde.getTime() - DIA), new Date(hasta.getTime() + DIA)),
+    ctx.db.select().from(reservas).where(inArray(reservas.estado, ESTADOS_QUE_BLOQUEAN)),
+  ]);
+  const porId = new Map(activas.map((r) => [r.id, r]));
+  const manuales = eventos.filter((e) => {
+    if (!e.reservaId) return true;
+    const r = porId.get(e.reservaId);
+    return e.reservaId !== excluir && r !== undefined && !r.calendarioPendiente && !mismaHora(r, e);
+  });
+  return [...activas.filter((r) => r.id !== excluir), ...manuales];
+}
+
+/** Eventos ajenos a las reservas que pisan esta sesión. */
+export async function conflictosManuales(ctx: Ctx, r: Intervalo): Promise<EventoCalendario[]> {
+  const eventos = await ctx.calendario.eventos(r.inicio, r.fin);
+  return eventos.filter((e) => !e.reservaId);
+}
+
+/** Lleva al calendario el estado actual de una reserva. Si falla, queda pendiente para la próxima pasada. */
+export async function sincronizar(ctx: Ctx, id: string): Promise<void> {
+  const [fila] = await ctx.db
+    .select()
+    .from(reservas)
+    .innerJoin(clientes, eq(clientes.id, reservas.clienteId))
+    .where(and(eq(reservas.id, id), eq(reservas.calendarioPendiente, true)));
+  if (!fila) return;
+  const { reservas: r, clientes: c } = fila;
+  try {
+    if (["rechazada", "caducada", "cancelada"].includes(r.estado)) {
+      await ctx.calendario.borrar(r.id);
+    } else {
+      const pendiente = r.estado === "solicitada" || r.estado === "esperando_senal";
+      await ctx.calendario.guardar({
+        reservaId: r.id,
+        titulo: `${pendiente ? "PENDIENTE · " : ""}${c.nombre} · ${r.tipoNombre}`,
+        inicio: r.inicio,
+        fin: r.fin,
+        firme: !pendiente,
+      });
+    }
+    // Si la reserva ha cambiado mientras tanto, sigue pendiente.
+    await ctx.db
+      .update(reservas)
+      .set({ calendarioPendiente: false, desajuste: null })
+      .where(and(eq(reservas.id, id), eq(reservas.version, r.version)));
+  } catch (e) {
+    console.error(`No se pudo llevar al calendario la reserva ${id}`, e);
+  }
+}
+
+/**
+ * Compara las reservas futuras con su evento. Devuelve solo lo que ha cambiado desde la última vez;
+ * nulo significa que el evento vuelve a estar en su sitio.
+ */
+export async function buscarDesajustes(
+  ctx: Ctx,
+): Promise<{ id: string; desajuste: "borrado" | "movido" | null }[]> {
+  const activas = await ctx.db
+    .select()
+    .from(reservas)
+    .where(
+      and(
+        inArray(reservas.estado, ESTADOS_QUE_BLOQUEAN),
+        eq(reservas.calendarioPendiente, false),
+        gt(reservas.inicio, ctx.ahora),
+      ),
+    );
+  if (activas.length === 0) return [];
+  const hasta = Math.max(...activas.map((r) => r.fin.getTime())) + 60 * DIA;
+  const eventos = await ctx.calendario.eventos(new Date(ctx.ahora.getTime() - 60 * DIA), new Date(hasta));
+  const porReserva = new Map(eventos.map((e) => [e.reservaId, e]));
+  return activas.flatMap((r) => {
+    const e = porReserva.get(r.id);
+    const desajuste = !e ? ("borrado" as const) : mismaHora(r, e) ? null : ("movido" as const);
+    return desajuste !== r.desajuste ? [{ id: r.id, desajuste }] : [];
+  });
+}
+
+/** Reservas que empiezan en el intervalo, para dibujar la agenda. */
+export const reservasEntre = (ctx: Ctx, desde: Date, hasta: Date) =>
+  ctx.db
+    .select()
+    .from(reservas)
+    .innerJoin(clientes, eq(clientes.id, reservas.clienteId))
+    .where(and(gte(reservas.inicio, desde), lt(reservas.inicio, hasta)))
+    .orderBy(reservas.inicio);
+
+export const finConMargen = (fin: Date, margenMin: number) => new Date(fin.getTime() + margenMin * MINUTO);
