@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { crearContexto, leerAjustes } from "@/servicios/contexto";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Privacidad" };
+
+export default async function Privacidad() {
+  const a = await leerAjustes((await crearContexto()).db);
+  return (
+    <main className="mx-auto grid max-w-2xl gap-5 px-4 py-8 sm:py-14">
+      <h1>Qué hacemos con tus datos</h1>
+      <p className="border-l-4 border-rec pl-3 font-medium text-rec">
+        Borrador. Este texto necesita una revisión legal antes de usarse con clientes reales.
+      </p>
+      <p>
+        El responsable es {a.estudio}. Guardamos tu nombre, tu usuario de Instagram, tu email y lo que cuentes de tu
+        proyecto para gestionar tu solicitud, avisarte y organizar la sesión.
+      </p>
+      <p>
+        También guardamos si viniste a las sesiones o las cancelaste tarde. {a.productor} lo ve cuando haces otra
+        solicitud.
+      </p>
+      <p>
+        Lo borramos todo a los {a.reglas.conservacionMeses} meses de tu última sesión. Puedes pedir antes una copia, una
+        corrección o el borrado escribiendo a {a.emailProductor}.
+      </p>
+    </main>
+  );
+}

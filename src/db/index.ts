@@ -29,7 +29,7 @@ async function sembrar(db: Db) {
     .insert(esquema.ajustes)
     .values({
       estudio: "Tu estudio",
-      productor: "El productor",
+      productor: "Álex",
       emailProductor: "productor@ejemplo.test",
       instagram: "tu_estudio",
       direccion: "Calle de ejemplo, 1",

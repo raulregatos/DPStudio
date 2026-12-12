@@ -1,0 +1,181 @@
+import { Desplegable, Formulario } from "@/componentes/formulario";
+import { DIAS, leerTipos, NUMEROS } from "@/servicios/ajustes";
+import { leerAjustes } from "@/servicios/contexto";
+import { PLANTILLAS, type Plantilla } from "@/servicios/plantillas";
+import { paginaDelProductor } from "@/servicios/sesion-web";
+import type { Horario } from "@/dominio/tipos";
+import { accionEstudio, accionReglas, accionTexto, accionTipo } from "./acciones";
+
+export const dynamic = "force-dynamic";
+
+const HORAS = Array.from({ length: 49 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+const euros = (c: number | null) => (c === null ? "" : (c / 100).toFixed(c % 100 ? 2 : 0).replace(".", ","));
+
+export default async function Ajustes() {
+  const ctx = await paginaDelProductor("/panel/ajustes");
+  const a = await leerAjustes(ctx.db);
+  const tipos = await leerTipos(ctx);
+  const respuestaInstagram = `¡Hola! Gracias por escribir 🎙️\nSi quieres sesión en el estudio, mira los huecos libres y haz tu solicitud aquí:\n${ctx.urlBase}\nTe confirmo yo personalmente. Si es por otra cosa, cuéntame por aquí y te leo en cuanto pueda.`;
+  return (
+    <div className="grid grid-cols-1 gap-12">
+      <h1>Ajustes</h1>
+
+      <section className="grid gap-4">
+        <h2>Respuesta automática de Instagram</h2>
+        <p className="max-w-[65ch]">
+          Copia este mensaje en la respuesta instantánea de tu cuenta profesional, desde Meta Business Suite. Pon también
+          el enlace en tu bio.
+        </p>
+        <p className="max-w-[65ch] rounded-md bg-pista p-4 whitespace-pre-line select-all">{respuestaInstagram}</p>
+      </section>
+
+      <section className="grid gap-4">
+        <h2>Tu estudio</h2>
+        <Formulario accion={accionEstudio} boton="Guardar estudio">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Campo nombre="estudio" etiqueta="Nombre del estudio" valor={a.estudio} />
+            <Campo nombre="productor" etiqueta="Tu nombre" valor={a.productor} />
+            <Campo nombre="email" etiqueta="Email" valor={a.emailProductor} tipo="email" ayuda="Aquí llegan los avisos y el enlace para entrar." />
+            <Campo nombre="instagram" etiqueta="Instagram" valor={`@${a.instagram}`} ayuda="Para que el cliente pueda escribirte." />
+          </div>
+          <Campo nombre="direccion" etiqueta="Dirección" valor={a.direccion} />
+          <Area nombre="instrucciones" etiqueta="Cómo enviar la señal" valor={a.instruccionesSenal} filas={2} />
+          <Area
+            nombre="condiciones"
+            etiqueta="Condiciones de cancelación"
+            valor={a.condiciones}
+            filas={5}
+            ayuda="{horas} se cambia por el plazo de cancelación con devolución."
+          />
+        </Formulario>
+      </section>
+
+      <section className="grid gap-4">
+        <h2>Tipos de sesión</h2>
+        {[...tipos, null].map((s) => (
+          <div key={s?.id ?? `nuevo-${tipos.length}`} className="rounded-md bg-pista p-4">
+            <Formulario accion={accionTipo.bind(null, s?.id ?? null)} boton={s ? "Guardar" : "Añadir tipo de sesión"} clase="boton boton-claro">
+              <div className="grid items-end gap-4 sm:grid-cols-[1fr_10rem_auto]">
+                <Campo nombre="nombre" etiqueta={s ? "Nombre" : "Nombre del nuevo tipo"} valor={s?.nombre ?? ""} />
+                <Campo nombre="precio" etiqueta="Euros por hora" valor={euros(s?.precioHora ?? null)} opcional />
+                {s && (
+                  <label className="flex min-h-12 items-center gap-2">
+                    <input type="checkbox" name="activo" defaultChecked={s.activo} className="size-5 accent-tinta" />
+                    Se puede pedir
+                  </label>
+                )}
+              </div>
+            </Formulario>
+          </div>
+        ))}
+        <p className="text-tenue">Si dejas el precio vacío, el cliente no lo verá.</p>
+      </section>
+
+      <section className="grid gap-4">
+        <h2>Horario y plazos</h2>
+        <p className="max-w-[65ch]">Los cambios afectan a las solicitudes nuevas. Las que ya existen mantienen sus plazos.</p>
+        <Formulario accion={accionReglas} boton="Guardar horario y plazos">
+          <div className="grid gap-2">
+            {DIAS.map((dia, i) => {
+              const clave = String(i + 1) as keyof Horario;
+              const f = a.reglas.horario[clave];
+              return (
+                <div key={dia} className="grid grid-cols-[1fr_auto_auto] items-center gap-2 sm:grid-cols-[10rem_auto_auto_1fr]">
+                  <label className="flex min-h-11 items-center gap-2">
+                    <input type="checkbox" name={`abre${clave}`} defaultChecked={f !== null} className="size-5 accent-tinta" />
+                    {dia}
+                  </label>
+                  <Hora nombre={`desde${clave}`} etiqueta={`${dia}, apertura`} valor={f?.desde ?? "11:00"} horas={HORAS.slice(0, -1)} />
+                  <Hora nombre={`hasta${clave}`} etiqueta={`${dia}, cierre`} valor={f?.hasta ?? "21:00"} horas={HORAS.slice(1)} />
+                </div>
+              );
+            })}
+          </div>
+          <div className="grid gap-x-8 gap-y-3 pt-3 sm:grid-cols-2">
+            {NUMEROS.map(({ campo, etiqueta, unidad, min, max }) => (
+              <label key={campo} className="grid gap-1">
+                <span className="font-semibold">{etiqueta}</span>
+                <span className="flex items-center gap-2">
+                  <input
+                    className="campo !w-24 tabular-nums"
+                    type="number"
+                    name={campo}
+                    min={min}
+                    max={max}
+                    step={1}
+                    required
+                    defaultValue={a.reglas[campo]}
+                  />
+                  {unidad}
+                </span>
+              </label>
+            ))}
+          </div>
+        </Formulario>
+      </section>
+
+      <section className="grid gap-4">
+        <h2>Mensajes</h2>
+        <p className="max-w-[65ch]">
+          Los campos entre llaves, como {"{nombre}"}, se rellenan solos. Los botones se añaden al final del mensaje.
+        </p>
+        {(["cliente", "productor"] as const).map((para) => (
+          <div key={para}>
+            <h3 className="mb-2 font-semibold">{para === "cliente" ? "Para el cliente" : "Para ti"}</h3>
+            {(Object.keys(PLANTILLAS) as Plantilla[])
+              .filter((p) => PLANTILLAS[p].para === para)
+              .map((p) => {
+                const texto = a.textos[p] ?? PLANTILLAS[p];
+                return (
+                  <Desplegable key={p} titulo={`${PLANTILLAS[p].titulo}${a.textos[p] ? " (cambiado)" : ""}`}>
+                    <Formulario accion={accionTexto.bind(null, p)} boton="Guardar mensaje">
+                      <Campo nombre="asunto" etiqueta="Asunto" valor={texto.asunto} />
+                      <Area nombre="cuerpo" etiqueta="Mensaje" valor={texto.cuerpo} filas={7} />
+                      {a.textos[p] && (
+                        <label className="flex items-center gap-2">
+                          <input type="checkbox" name="original" className="size-5 accent-tinta" />
+                          Volver al texto original
+                        </label>
+                      )}
+                    </Formulario>
+                  </Desplegable>
+                );
+              })}
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function Campo({
+  nombre, etiqueta, valor, ayuda, tipo = "text", opcional = false,
+}: { nombre: string; etiqueta: string; valor: string; ayuda?: string; tipo?: string; opcional?: boolean }) {
+  return (
+    <label className="grid content-start gap-1.5">
+      <span className="font-semibold">{etiqueta}</span>
+      <input key={valor} className="campo" type={tipo} name={nombre} defaultValue={valor} required={!opcional} />
+      {ayuda && <span className="text-base text-tenue">{ayuda}</span>}
+    </label>
+  );
+}
+
+function Area({ nombre, etiqueta, valor, filas, ayuda }: { nombre: string; etiqueta: string; valor: string; filas: number; ayuda?: string }) {
+  return (
+    <label className="grid gap-1.5">
+      <span className="font-semibold">{etiqueta}</span>
+      <textarea key={valor} className="campo" name={nombre} rows={filas} defaultValue={valor} required />
+      {ayuda && <span className="text-base text-tenue">{ayuda}</span>}
+    </label>
+  );
+}
+
+function Hora({ nombre, etiqueta, valor, horas }: { nombre: string; etiqueta: string; valor: string; horas: string[] }) {
+  return (
+    <select key={valor} className="campo !w-auto" name={nombre} aria-label={etiqueta} defaultValue={valor}>
+      {horas.map((h) => (
+        <option key={h}>{h}</option>
+      ))}
+    </select>
+  );
+}
