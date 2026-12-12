@@ -1,6 +1,6 @@
 # Reservas para productores musicales: definición del producto
 
-Versión 1 · 12 de diciembre de 2026 · Fase de definición, sin código
+Versión 2 · 12 de diciembre de 2026 · Primera versión construida en local
 
 **Cómo leer las marcas**
 - **[supuesto]**: propuesta razonable que ningún productor ha contrastado. Siempre es configurable.
@@ -74,7 +74,7 @@ Cada solicitud tiene un enlace privado que llega por email. Desde ahí el client
 
 ### 3.1 Configuración inicial
 
-1. Entra con Google y elige su calendario.
+1. Entra con un enlace que recibe por email, sin contraseña. Al publicar, conectará también su Google Calendar.
 2. Revisa su horario y los valores por defecto (sección 5).
 3. Define los tipos de sesión y, si quiere, sus precios.
 4. Escribe las instrucciones de la señal, p. ej. su número de Bizum.
@@ -342,6 +342,10 @@ No hay datos previos del productor, así que el primer mes de uso servirá como 
 
 ---
 
-## 11. Próxima decisión
+## 11. Decisión tomada
 
-Queda por elegir entre **configurar una herramienta existente** y **construir una propia**. Los puntos 1 y 2 de los riesgos son los que más pesan: una herramienta existente permite comprobar los supuestos sin programar, a cambio de renunciar por ahora a la señal sin tarjeta y con caducidad.
+Se construye una **herramienta propia para un solo productor**. La primera versión funciona en local, con calendario y email simulados. Instrucciones y pasos para publicarla: [README](../README.md).
+
+Consecuencias:
+- Si más adelante entran otros estudios, habrá que rehacer parte de los datos y del acceso.
+- Hasta conectar Google Calendar, no sirve para reservas reales: no ve la agenda verdadera.

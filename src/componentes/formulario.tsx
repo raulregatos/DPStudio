@@ -42,7 +42,7 @@ export function Formulario({
 
 export function Mensaje({ respuesta }: { respuesta: Respuesta }) {
   return (
-    <div aria-live="polite">
+    <div aria-live="polite" className="empty:-mt-4">
       {respuesta?.error && <p className="border-l-4 border-rec pl-3 font-medium text-rec">{respuesta.error}</p>}
       {respuesta?.hecho && <p className="border-l-4 border-firme pl-3 font-medium text-firme">{respuesta.hecho}</p>}
     </div>

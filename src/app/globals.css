@@ -99,7 +99,7 @@
     background: var(--color-pista);
     font-variant-numeric: tabular-nums;
   }
-  .opcion:hover:not(:disabled) {
+  .opcion:hover:not(:disabled, [aria-pressed="true"], :has(input:checked)) {
     background: white;
   }
   .opcion[aria-pressed="true"],

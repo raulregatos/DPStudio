@@ -40,7 +40,7 @@ async function rellenar(page: Page, nombre: string, email: string) {
   await page.getByLabel("Nombre").fill(nombre);
   await page.getByLabel(/Usuario de Instagram/).fill(`@${nombre.toLowerCase()}`);
   await page.getByLabel(/^Email/).fill(email);
-  await page.getByLabel("Qué quieres hacer").fill("Grabar dos temas");
+  await page.getByLabel("Tu idea").fill("Grabar dos temas");
   await page.getByRole("checkbox").check();
 }
 async function codigo(page: Page, email: string) {
@@ -184,7 +184,7 @@ test("7. cancelación tardía: el cliente sabe antes que pierde la señal", asyn
     await adelantar(page, "12 horas");
   }
   await page.getByText("No puedo ir").click();
-  await expect(page.getByText(/el estudio puede quedarse la señal de 21 €/)).toBeVisible();
+  await expect(page.getByText("el estudio puede quedarse la señal de 21 €")).toBeVisible();
   await page.getByRole("button", { name: "Cancelar la sesión" }).click();
   await titulo(page, "Has cancelado");
   await page.goto("/dev");
@@ -217,7 +217,7 @@ test("seguridad: una acción del panel sin sesión se rechaza", async ({ page, c
   await context.clearCookies(); // La página sigue abierta, pero ya no hay sesión.
   const ficha = page.url();
   await page.getByRole("button", { name: "Confirmar", exact: true }).click();
-  await expect(page.getByText("Tu sesión ha terminado").or(page.getByText("Entra en tu panel"))).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Entra en tu panel" })).toBeVisible();
   await entrar(page);
   await page.goto(ficha);
   await expect(page.getByText("Responde antes del")).toBeVisible(); // No se confirmó.
