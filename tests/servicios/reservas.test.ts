@@ -7,6 +7,7 @@ import { sumarHoras } from "@/dominio/plazos";
 import { entrar, pedirCodigo, pedirEnlace, rutaSegura, salir, sesionValida } from "@/servicios/acceso";
 import { leerTokenReserva, tokenReserva } from "@/servicios/claves";
 import { contextoDe, type Ctx } from "@/servicios/contexto";
+import { solicitudCompleta } from "@/servicios/formularios";
 import { ejecutar, huecosLibres, leerReserva, recrear, solicitar, antecedentes, restaurarEvento } from "@/servicios/reservas";
 import { ejecutarTareas } from "@/servicios/tareas";
 
@@ -31,7 +32,7 @@ async function pedir(ctx: Ctx, email: string, inicio = JUEVES_16, extra: { codig
   const [tipo] = await ctx.db.select().from(tiposSesion);
   return solicitar(ctx, {
     tipoSesionId: tipo.id, inicio, minutos: 180, nombre: "Ana", instagram: "ana.canta", email,
-    descripcion: "Dos temas {limite}", referenciaUrl: null, codigo: extra.codigo ?? (await codigoPara(ctx, email)), ...(extra.minutos && { minutos: extra.minutos }),
+    descripcion: "Dos temas {limite}", codigo: extra.codigo ?? (await codigoPara(ctx, email)), ...(extra.minutos && { minutos: extra.minutos }),
   });
 }
 const asuntos = async (para: string) =>
@@ -125,9 +126,21 @@ async function solicitarCon(ctx: Ctx, email: string, codigo: string) {
   const [tipo] = await ctx.db.select().from(tiposSesion);
   return solicitar(ctx, {
     tipoSesionId: tipo.id, inicio: JUEVES_16, minutos: 180, nombre: "Ana", instagram: "ana", email,
-    descripcion: "Voz", referenciaUrl: null, codigo,
+    descripcion: "Voz", codigo,
   });
 }
+
+it("sin mensaje del cliente, el aviso no deja unas comillas vacías", async () => {
+  const email = "sin@x.test";
+  const [tipo] = await base.db.select().from(tiposSesion);
+  const datos = solicitudCompleta.parse({
+    nombre: "Ana", instagram: "@ana", email, descripcion: "  ", tipoSesionId: tipo.id,
+    inicio: JUEVES_16.toISOString(), minutos: 180, codigo: await codigoPara(base, email),
+  });
+  await solicitar(base, datos);
+  const [aviso] = (await base.db.select().from(correos).where(eq(correos.para, PROD))).filter((m) => m.asunto.startsWith("Ana pide"));
+  expect(aviso.cuerpo).toMatch(/^Grabación, @ana\n\nResponde antes/);
+});
 
 describe("respuesta del productor", () => {
   it("confirmar deja el evento firme", async () => {

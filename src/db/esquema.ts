@@ -52,6 +52,7 @@ export const reservas = pgTable(
     tipoNombre: text("tipo_nombre").notNull(),
     precioHora: integer("precio_hora"),
     descripcion: text("descripcion").notNull(),
+    /** Ya no se pide. Se conserva para las reservas que lo tienen. */
     referenciaUrl: text("referencia_url"),
     condicionesAceptadas: text("condiciones_aceptadas").notNull(),
     cancelacionGratisH: integer("cancelacion_gratis_h").notNull(),

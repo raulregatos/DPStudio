@@ -57,7 +57,6 @@ export interface DatosSolicitud {
   instagram: string;
   email: string;
   descripcion: string;
-  referenciaUrl: string | null;
   codigo: string;
 }
 
@@ -109,7 +108,6 @@ export async function solicitar(ctx: Ctx, d: DatosSolicitud): Promise<Reserva> {
           tipoNombre: tipo.nombre,
           precioHora: tipo.precioHora,
           descripcion: d.descripcion,
-          referenciaUrl: d.referenciaUrl,
           condicionesAceptadas: condicionesVigentes(a),
           cancelacionGratisH: a.reglas.cancelacionGratisH,
           estado: "solicitada",

@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite"],
+  // Las pruebas usan otra carpeta para poder correr con la web abierta.
+  distDir: process.env.CARPETA_NEXT || ".next",
   poweredByHeader: false,
   async headers() {
     return [

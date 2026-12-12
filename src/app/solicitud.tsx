@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Mensaje } from "@/componentes/formulario";
+import { Desplegable, Mensaje } from "@/componentes/formulario";
 import { Pista } from "@/componentes/pista";
 import { franjaDelDia } from "@/dominio/disponibilidad";
 import { dinero, duracionMin, fechaLarga, hora } from "@/dominio/formato";
@@ -22,7 +22,7 @@ interface Dia {
   fecha: string;
   inicios: string[];
 }
-const VACIO = { nombre: "", instagram: "", email: "", descripcion: "", referenciaUrl: "", acepta: false };
+const VACIO = { nombre: "", instagram: "", email: "", descripcion: "" };
 
 export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo, maximo }: Props) {
   const router = useRouter();
@@ -255,44 +255,26 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
             autoComplete="email"
           />
           <label className="grid gap-1.5">
-            <span className="font-semibold">Tu idea</span>
+            <span className="font-semibold">Mensaje para {productor} (opcional)</span>
             <textarea
               className="campo"
-              rows={4}
-              required
+              rows={3}
               maxLength={1000}
-              placeholder="Grabar la voz de dos temas. Ya tengo las bases."
               value={datos.descripcion}
               onChange={(e) => setDatos({ ...datos, descripcion: e.target.value })}
             />
           </label>
-          <Campo
-            etiqueta="Enlace de referencia (opcional)"
-            ayuda="Una maqueta o un tema parecido a lo que buscas."
-            valor={datos.referenciaUrl}
-            poner={(referenciaUrl) => setDatos({ ...datos, referenciaUrl })}
-            inputMode="url"
-            autoCapitalize="none"
-            required={false}
-          />
-          <div className="grid gap-3 border-t border-linea pt-5">
-            <p className="max-w-[65ch] text-base">{condiciones}</p>
-            <label className="flex items-start gap-3">
-              <input
-                type="checkbox"
-                required
-                className="mt-1 size-5 shrink-0 accent-tinta"
-                checked={datos.acepta}
-                onChange={(e) => setDatos({ ...datos, acepta: e.target.checked })}
-              />
-              <span>
-                Acepto estas condiciones y he leído la{" "}
-                <a className="enlace" href="/privacidad" target="_blank">
-                  información de privacidad
-                </a>
-                .
-              </span>
-            </label>
+          <div>
+            <p className="max-w-[65ch] text-base">
+              Al pedir la sesión aceptas las condiciones de cancelación y la{" "}
+              <a className="enlace" href="/privacidad" target="_blank">
+                información de privacidad
+              </a>
+              .
+            </p>
+            <Desplegable titulo="Ver las condiciones de cancelación">
+              <p className="max-w-[65ch] text-base">{condiciones}</p>
+            </Desplegable>
           </div>
           <Mensaje respuesta={error ? { error } : null} />
           <button className="boton w-full sm:w-fit" disabled={enviando}>

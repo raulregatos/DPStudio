@@ -83,7 +83,7 @@ export default async function PaginaReserva({ params }: { params: Promise<{ toke
         </p>
         <PistaReserva reserva={r} reglas={a.reglas} />
         <p className="text-tenue">
-          {r.tipoNombre}. {r.descripcion}
+          {r.tipoNombre}.{r.descripcion && ` ${r.descripcion}`}
         </p>
       </section>
 

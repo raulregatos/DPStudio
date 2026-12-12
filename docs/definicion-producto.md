@@ -55,8 +55,9 @@ Página pensada para el móvil, sin registro y en tres pasos.
    - Nombre.
    - Usuario de Instagram.
    - Email, que se comprueba con un código. Es el único canal de los avisos, así que un error al escribirlo dejaría al cliente sin noticias.
-   - Qué quiere hacer, en un campo breve, y un enlace de referencia opcional.
-   - Aceptación de las condiciones de cancelación y de la información de privacidad.
+   - Un mensaje, opcional. No se pide nada más: cada campo de sobra es gente que vuelve al chat.
+
+   Al pedir la sesión se aceptan las condiciones de cancelación, que se pueden desplegar ahí mismo.
 
 Al enviar ve: *"Solicitud enviada. Todavía no está confirmada."*, junto a la fecha límite de respuesta.
 
@@ -315,9 +316,10 @@ Los campos entre llaves se rellenan solos. El tono es cercano y el productor pue
 
 1. **Ya existen alternativas.** Cal.com ofrece [confirmación manual](https://cal.com/docs/how-to-guides/how-to-set-up-requires-confirmation), calendario y [cargo por ausencia](https://cal.com/features/no-show-fees) con tarjeta. Lo propio se justifica si aportan valor la señal sin tarjeta y con caducidad, el paso directo al chat y la ficha del proyecto musical.
 2. **Necesidades sin contrastar.** La definición se apoya en supuestos. Ya sabemos que el productor usa Google Calendar y mira Gmail a diario. El más delicado que queda es que sus clientes acepten salir de Instagram para rellenar un formulario.
-3. **La respuesta automática puede no llegar a todos.** Puede no saltar en conversaciones ya abiertas, y sí saltar con amistades **[por comprobar]**. Alternativas: enlace en la bio y respuesta guardada.
-4. **Verificación de Google.** Una app pública con permisos sensibles debe [pasar una revisión](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification). En modo de pruebas hay un [límite de 100 usuarios y el acceso caduca a los 7 días](https://support.google.com/cloud/answer/15549945).
-5. **Datos personales.** Se guardan contactos e historial de ausencias. El cliente debe saberlo, y hay que definir responsables, plazos y borrado.
+3. **Puede dar más trabajo del que quita.** Compensa si hay muchas peticiones de gente nueva, vaivén para cuadrar horas o ausencias. Con pocos clientes y casi todos habituales, el chat y el calendario bastan. Responder a una solicitud debe costar un toque desde el móvil; si cuesta más, el productor volverá al chat.
+4. **La respuesta automática puede no llegar a todos.** Puede no saltar en conversaciones ya abiertas, y sí saltar con amistades **[por comprobar]**. Alternativas: enlace en la bio y respuesta guardada.
+5. **Verificación de Google.** Una app pública con permisos sensibles debe [pasar una revisión](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification). En modo de pruebas hay un [límite de 100 usuarios y el acceso caduca a los 7 días](https://support.google.com/cloud/answer/15549945).
+6. **Datos personales.** Se guardan contactos e historial de ausencias. El cliente debe saberlo, y hay que definir responsables, plazos y borrado.
 
 ### Por comprobar antes de construir
 
@@ -348,4 +350,4 @@ Se construye una **herramienta propia para un solo productor**. La primera versi
 
 Consecuencias:
 - Si más adelante entran otros estudios, habrá que rehacer parte de los datos y del acceso.
-- La conexión con Google Calendar está programada y pendiente de [credenciales](conectar-google-calendar.md). No sirve para reservas reales hasta conectarla, enviar emails de verdad y publicarla.
+- La conexión con Google Calendar funciona con una cuenta real ([cómo se hace](conectar-google-calendar.md)). No sirve para reservas reales hasta enviar emails de verdad y publicarla.

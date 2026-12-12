@@ -14,7 +14,7 @@ export default async function Inicio() {
     <main className="mx-auto max-w-2xl px-4 py-8 sm:py-14">
       <h1>Pide hora en {a.estudio}</h1>
       <p className="mt-3 max-w-[55ch] text-tenue">
-        Elige un hueco y cuenta qué quieres hacer. La sesión queda en firme cuando {a.productor} te la confirme.
+        Elige un hueco y deja tus datos. La sesión queda en firme cuando {a.productor} te la confirme.
       </p>
       <Solicitud
         tipos={tipos.map(({ id, nombre, precioHora }) => ({ id, nombre, precioHora }))}

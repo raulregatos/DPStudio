@@ -143,8 +143,8 @@ export default async function FichaReserva({ params }: { params: Promise<{ id: s
       )}
 
       <section className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <p className="max-w-[65ch] whitespace-pre-line">«{r.descripcion}»</p>
+        <div className="empty:hidden sm:col-span-2">
+          {r.descripcion && <p className="max-w-[65ch] whitespace-pre-line">«{r.descripcion}»</p>}
           {r.referenciaUrl && (
             <a className="enlace mt-1 inline-block break-all" href={r.referenciaUrl} target="_blank" rel="noreferrer nofollow">
               {r.referenciaUrl}
