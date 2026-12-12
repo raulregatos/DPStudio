@@ -57,7 +57,7 @@ function titular(r: Reserva, a: Ajustes): { titulo: string; detalle: string } {
 export default async function PaginaReserva({ params }: { params: Promise<{ token: string }> }) {
   const ctx = await crearContexto();
   const { token } = await params;
-  const id = leerTokenReserva(ctx.secreto, token);
+  const id = leerTokenReserva(ctx.secreto, token, "reserva");
   if (!id) notFound();
   await caducarVencidas(ctx);
   const ficha = await leerReserva(ctx, id);

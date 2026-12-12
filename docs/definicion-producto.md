@@ -83,7 +83,7 @@ Cada solicitud tiene un enlace privado que llega por email. Desde ahí el client
 
 ### 3.2 Llega una solicitud
 
-Recibe un email y en su calendario aparece el evento **"PENDIENTE · Nombre · Tipo de sesión"**. Ambos enlazan a la ficha:
+Recibe un email y en su calendario aparece el evento **"PENDIENTE · Nombre · Tipo de sesión"**. El botón del email abre la ficha **sin entrar en el panel**, así que confirmar son dos toques. El evento del calendario también enlaza a la ficha, pero pide entrar, porque un calendario puede estar compartido:
 
 > **Grabación de voz · sábado 16:00-19:00**
 > Nombre · @usuario · "Quiero grabar dos temas, tengo las bases"
@@ -99,6 +99,8 @@ Recibe un email y en su calendario aparece el evento **"PENDIENTE · Nombre · T
 | **Hablar por Instagram** | Abre el chat con el cliente. No cambia el estado |
 
 Las acciones se ejecutan en la ficha, nunca al abrir el enlace del email. Así, un filtro de correo que visite los enlaces no puede confirmar una reserva por error.
+
+El enlace del email solo sirve para responder a esa solicitud. Una vez resuelta, deja de mostrar los datos del cliente. Cancelar, marcar ausencias y los ajustes exigen entrar en el panel. Quien tenga acceso al correo del productor, o reciba ese email reenviado, puede responder por él.
 
 ### 3.3 Señal
 

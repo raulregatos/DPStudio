@@ -12,13 +12,17 @@ function iguales(a: string, b: string): boolean {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const esUuid = (s: string) => UUID.test(s);
 
-/** Enlace privado del cliente: el id de la reserva y su firma. */
-export const tokenReserva = (secreto: string, id: string) => `${id}.${firmar(secreto, `reserva:${id}`)}`;
+/** «reserva» es el enlace del cliente y «responder», el del productor. La firma de uno no sirve para el otro. */
+export type UsoEnlace = "reserva" | "responder";
 
-export function leerTokenReserva(secreto: string, token: string): string | null {
+/** Enlace privado: el id de la reserva y su firma. */
+export const tokenReserva = (secreto: string, id: string, uso: UsoEnlace) =>
+  `${id}.${firmar(secreto, `${uso}:${id}`)}`;
+
+export function leerTokenReserva(secreto: string, token: string, uso: UsoEnlace): string | null {
   const [id, firma, sobra] = token.split(".");
   if (!id || !firma || sobra !== undefined || !esUuid(id)) return null;
-  return iguales(firma, firmar(secreto, `reserva:${id}`)) ? id : null;
+  return iguales(firma, firmar(secreto, `${uso}:${id}`)) ? id : null;
 }
 
 export const codigoNuevo = () => String(randomInt(0, 1_000_000)).padStart(6, "0");

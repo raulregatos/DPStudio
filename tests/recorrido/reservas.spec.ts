@@ -51,7 +51,7 @@ test("3. señal vencida y recuperada", async ({ page }) => {
   await expect(page.getByText("Le has pedido")).toBeVisible();
   await adelantar(page, "1 día");
   await expect(mensaje(page, email, /ha caducado/)).toContainText("La señal no llegó dentro del plazo");
-  await abrirEmail(page, PRODUCTOR, /Ha caducado/, "Ver y responder");
+  await abrirEmail(page, PRODUCTOR, /Ha caducado/, "Ver la reserva");
   await page.getByText("Recuperar la reserva").click();
   await page.getByRole("button", { name: "Recuperar y confirmar" }).click();
   await expect(page.getByText("Sesión confirmada.")).toBeVisible();
@@ -131,16 +131,44 @@ test("7. cancelación tardía: el cliente sabe antes que pierde la señal", asyn
   await expect(mensaje(page, PRODUCTOR, /Cancelada la sesión de Iris/)).toContainText("Puedes quedarte la señal");
 });
 
+test("responder desde el email, sin entrar en el panel", async ({ page, browser }) => {
+  const email = await pedir(page, "Nora");
+  await titulo(page, "Solicitud enviada");
+  const delCliente = new URL(page.url());
+  await page.goto("/dev");
+  const enlace = (await mensaje(page, PRODUCTOR, /Nora pide sesión/).getByRole("link").getAttribute("href"))!;
+  const limpio = await browser.newContext(); // Un móvil en el que nunca ha entrado.
+  const movil = await limpio.newPage();
+
+  // El enlace del cliente no sirve para confirmarse a sí mismo.
+  expect((await movil.goto(delCliente.href.replace("/r/", "/responder/")))!.status()).toBe(404);
+
+  await movil.goto(enlace);
+  await movil.reload(); // Abrirlo no cambia nada.
+  await expect(movil.getByText("Responde antes del")).toBeVisible();
+  await expect(movil.getByRole("link", { name: "@nora" })).toBeVisible();
+  await movil.getByRole("button", { name: "Confirmar", exact: true }).click();
+  await expect(movil.getByText("Sesión confirmada.")).toBeVisible();
+  // Ya resuelta, no enseña los datos del cliente ni deja cancelar.
+  await expect(movil.getByRole("link", { name: "@nora" })).toHaveCount(0);
+  await expect(movil.getByText("Cancelar")).toHaveCount(0);
+  await movil.getByRole("link", { name: "Abrir en el panel" }).click();
+  await expect(movil).toHaveURL(/\/panel\/entrar/);
+  await limpio.close();
+  await page.goto("/dev");
+  await expect(mensaje(page, email, /Sesión confirmada/)).toBeVisible();
+});
+
 test("seguridad: sin sesión no hay panel, y un enlace manipulado no abre nada", async ({ page, browser }) => {
   const email = await pedir(page, "Julia");
   await titulo(page, "Solicitud enviada");
   const direccion = page.url();
   await page.goto("/dev");
-  const ficha = (await mensaje(page, PRODUCTOR, /Julia pide sesión/).getByRole("link").getAttribute("href"))!;
+  const ficha = `/panel/reservas/${new URL(direccion).pathname.split("/")[2].split(".")[0]}`;
   expect(email).toContain("julia");
   const limpio = await browser.newContext();
   const extrano = await limpio.newPage();
-  for (const ruta of ["/panel", "/panel/ajustes", new URL(ficha).pathname]) {
+  for (const ruta of ["/panel", "/panel/ajustes", ficha]) {
     await extrano.goto(new URL(ruta, direccion).toString());
     await expect(extrano).toHaveURL(/\/panel\/entrar/);
   }
