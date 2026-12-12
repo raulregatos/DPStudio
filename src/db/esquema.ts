@@ -1,0 +1,155 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean, check, index, integer, jsonb, pgTable, text, timestamp, uuid,
+} from "drizzle-orm/pg-core";
+import type { Estado, Reglas } from "@/dominio/tipos";
+import type { Causa, DestinoSenal } from "@/dominio/transiciones";
+
+const fecha = (nombre: string) => timestamp(nombre, { withTimezone: true, mode: "date" });
+
+/** Una sola fila: la herramienta es para un único productor. */
+export const ajustes = pgTable(
+  "ajustes",
+  {
+    id: integer("id").primaryKey().default(1),
+    estudio: text("estudio").notNull(),
+    productor: text("productor").notNull(),
+    emailProductor: text("email_productor").notNull(),
+    instagram: text("instagram").notNull(),
+    direccion: text("direccion").notNull(),
+    instruccionesSenal: text("instrucciones_senal").notNull(),
+    condiciones: text("condiciones").notNull(),
+    reglas: jsonb("reglas").$type<Reglas>().notNull(),
+    /** Solo los textos que el productor ha cambiado. */
+    textos: jsonb("textos").$type<Record<string, { asunto: string; cuerpo: string }>>().notNull().default({}),
+  },
+  (t) => [check("ajustes_una_fila", sql`${t.id} = 1`)],
+);
+
+export const tiposSesion = pgTable("tipos_sesion", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nombre: text("nombre").notNull(),
+  /** Céntimos por hora. Nulo: no se muestra precio. */
+  precioHora: integer("precio_hora"),
+  activo: boolean("activo").notNull().default(true),
+  orden: integer("orden").notNull().default(0),
+});
+
+export const clientes = pgTable("clientes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull().unique(),
+  nombre: text("nombre").notNull(),
+  instagram: text("instagram").notNull(),
+  creadoEn: fecha("creado_en").notNull(),
+});
+
+export const reservas = pgTable(
+  "reservas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clienteId: uuid("cliente_id").notNull().references(() => clientes.id, { onDelete: "cascade" }),
+    tipoSesionId: uuid("tipo_sesion_id").references(() => tiposSesion.id, { onDelete: "set null" }),
+    tipoNombre: text("tipo_nombre").notNull(),
+    precioHora: integer("precio_hora"),
+    descripcion: text("descripcion").notNull(),
+    referenciaUrl: text("referencia_url"),
+    condicionesAceptadas: text("condiciones_aceptadas").notNull(),
+    cancelacionGratisH: integer("cancelacion_gratis_h").notNull(),
+    estado: text("estado").$type<Estado>().notNull(),
+    inicio: fecha("inicio").notNull(),
+    fin: fecha("fin").notNull(),
+    /** Fin más el margen entre sesiones: lo que de verdad ocupa en la agenda. */
+    finBloqueo: fecha("fin_bloqueo").notNull(),
+    plazoDesde: fecha("plazo_desde").notNull(),
+    venceEn: fecha("vence_en"),
+    propuestaPendiente: boolean("propuesta_pendiente").notNull().default(false),
+    propuestaSenal: integer("propuesta_senal"),
+    senalImporte: integer("senal_importe"),
+    senalDeclaradaEn: fecha("senal_declarada_en"),
+    senalRecibidaEn: fecha("senal_recibida_en"),
+    senalDestino: text("senal_destino").$type<DestinoSenal>(),
+    confirmadaEn: fecha("confirmada_en"),
+    asistenciaEn: fecha("asistencia_en"),
+    recordatorioEn: fecha("recordatorio_en"),
+    sinRespuestaEn: fecha("sin_respuesta_en"),
+    avisoMitadEn: fecha("aviso_mitad_en"),
+    avisoSimpleEn: fecha("aviso_simple_en"),
+    canceladaPor: text("cancelada_por").$type<"cliente" | "productor">(),
+    tardia: boolean("tardia").notNull().default(false),
+    motivo: text("motivo"),
+    causa: text("causa").$type<Causa>(),
+    /** Sube con cada cambio: da una clave única a los avisos. */
+    version: integer("version").notNull().default(1),
+    calendarioPendiente: boolean("calendario_pendiente").notNull().default(true),
+    desajuste: text("desajuste").$type<"borrado" | "movido">(),
+    creadaEn: fecha("creada_en").notNull(),
+  },
+  (t) => [
+    check("reservas_orden", sql`${t.inicio} < ${t.fin} and ${t.fin} <= ${t.finBloqueo}`),
+    index("reservas_estado_inicio").on(t.estado, t.inicio),
+    index("reservas_cliente").on(t.clienteId),
+  ],
+);
+
+export const historialReserva = pgTable(
+  "historial_reserva",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reservaId: uuid("reserva_id").notNull().references(() => reservas.id, { onDelete: "cascade" }),
+    accion: text("accion").notNull(),
+    estado: text("estado").$type<Estado>().notNull(),
+    en: fecha("en").notNull(),
+  },
+  (t) => [index("historial_reserva_id").on(t.reservaId, t.en)],
+);
+
+export const correos = pgTable(
+  "correos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Evita enviar dos veces el mismo aviso. */
+    clave: text("clave").notNull().unique(),
+    reservaId: uuid("reserva_id").references(() => reservas.id, { onDelete: "cascade" }),
+    para: text("para").notNull(),
+    asunto: text("asunto").notNull(),
+    cuerpo: text("cuerpo").notNull(),
+    botones: jsonb("botones").$type<{ texto: string; url: string }[]>().notNull().default([]),
+    creadoEn: fecha("creado_en").notNull(),
+    enviadoEn: fecha("enviado_en"),
+  },
+  (t) => [index("correos_pendientes").on(t.enviadoEn)],
+);
+
+export const codigosAcceso = pgTable(
+  "codigos_acceso",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    uso: text("uso").$type<"cliente" | "productor">().notNull(),
+    email: text("email").notNull(),
+    hash: text("hash").notNull(),
+    creadoEn: fecha("creado_en").notNull(),
+    caducaEn: fecha("caduca_en").notNull(),
+    intentos: integer("intentos").notNull().default(0),
+    usadoEn: fecha("usado_en"),
+  },
+  (t) => [index("codigos_email").on(t.uso, t.email, t.creadoEn)],
+);
+
+export const sesionesProductor = pgTable("sesiones_productor", {
+  hash: text("hash").primaryKey(),
+  caducaEn: fecha("caduca_en").notNull(),
+});
+
+/** Sustituye a Google Calendar mientras la herramienta funciona en local. */
+export const calendarioSimulado = pgTable("calendario_simulado", {
+  /** Los eventos de una reserva usan el id de la reserva: guardar dos veces no duplica. */
+  id: uuid("id").primaryKey().defaultRandom(),
+  titulo: text("titulo").notNull(),
+  inicio: fecha("inicio").notNull(),
+  fin: fecha("fin").notNull(),
+  reservaId: uuid("reserva_id"),
+  firme: boolean("firme").notNull().default(true),
+});
+
+/** Valores internos: clave de los enlaces, reloj de pruebas y avisos de conexión. */
+export const entorno = pgTable("entorno", { clave: text("clave").primaryKey(), valor: text("valor").notNull() });
