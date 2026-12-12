@@ -280,11 +280,11 @@ describe("acceso", () => {
   });
   it("un enlace de cliente manipulado no abre nada", async () => {
     const r = await pedir(base, "a@x.test");
-    const t = tokenReserva(base.secreto, r.id);
-    expect(leerTokenReserva(base.secreto, t)).toBe(r.id);
+    const t = tokenReserva(base.secreto, r.id, "reserva");
+    expect(leerTokenReserva(base.secreto, t, "reserva")).toBe(r.id);
     const otro = "00000000-0000-4000-8000-000000000000";
     for (const malo of [r.id, `${r.id}.`, `${otro}.${t.split(".")[1]}`, `${t}x`, `${t}.a`, ""])
-      expect(leerTokenReserva(base.secreto, malo)).toBeNull();
+      expect(leerTokenReserva(base.secreto, malo, "reserva")).toBeNull();
   });
 });
 

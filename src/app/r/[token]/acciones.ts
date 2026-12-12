@@ -20,7 +20,7 @@ const ACCIONES: Record<string, Accion> = {
 export async function accionCliente(token: string, nombre: string): Promise<Respuesta> {
   try {
     const ctx = await crearContexto();
-    const id = leerTokenReserva(ctx.secreto, token);
+    const id = leerTokenReserva(ctx.secreto, token, "reserva");
     const accion = Object.hasOwn(ACCIONES, nombre) ? ACCIONES[nombre] : null;
     if (!id || !accion) return { error: "Este enlace no es válido." };
     await ejecutar(ctx, id, accion);

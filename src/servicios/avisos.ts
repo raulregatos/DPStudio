@@ -16,7 +16,11 @@ export const enlacePerfil = (instagram: string) =>
   `https://www.instagram.com/${encodeURIComponent(instagram)}/`;
 
 export const enlaceCliente = (ctx: Pick<Ctx, "secreto" | "urlBase">, id: string) =>
-  `${ctx.urlBase}/r/${tokenReserva(ctx.secreto, id)}`;
+  `${ctx.urlBase}/r/${tokenReserva(ctx.secreto, id, "reserva")}`;
+
+/** Responde a una solicitud sin entrar en el panel. Solo va en los emails al productor. */
+export const enlaceResponder = (ctx: Pick<Ctx, "secreto" | "urlBase">, id: string) =>
+  `${ctx.urlBase}/responder/${tokenReserva(ctx.secreto, id, "responder")}`;
 
 export function textoCausa(causa: Causa | null, para: "cliente" | "productor", a: Ajustes): string {
   const c = para === "cliente";
@@ -100,6 +104,7 @@ const BOTON: Partial<Record<Plantilla, string>> = {
   cancelada_cliente: "Ver mi reserva",
 };
 const OTROS_HUECOS: Plantilla[] = ["rechazada_cliente", "caducada_cliente"];
+const RESPUESTA_DIRECTA: Plantilla[] = ["solicitud_productor", "mitad_plazo_productor", "pago_declarado_productor"];
 const CON_CHAT: Plantilla[] = ["sin_respuesta_productor", "caducada_productor", "cancelada_productor"];
 
 /** Guarda el aviso en la misma transacción que el cambio que lo provoca. */
@@ -112,7 +117,11 @@ export async function guardarAviso(
   const botones: { texto: string; url: string }[] = [];
   if (para === "productor") {
     if (CON_CHAT.includes(plantilla)) botones.push({ texto: "Hablar por Instagram", url: enlaceChat(c.instagram) });
-    botones.push({ texto: "Ver y responder", url: `${ctx.urlBase}/panel/reservas/${r.id}` });
+    botones.push(
+      RESPUESTA_DIRECTA.includes(plantilla)
+        ? { texto: "Ver y responder", url: enlaceResponder(ctx, r.id) }
+        : { texto: "Ver la reserva", url: `${ctx.urlBase}/panel/reservas/${r.id}` },
+    );
   } else if (OTROS_HUECOS.includes(plantilla)) {
     botones.push({ texto: "Ver otros huecos", url: ctx.urlBase });
   } else {
