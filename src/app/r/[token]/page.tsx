@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Barra } from "@/componentes/barra";
+import { Cuando } from "@/componentes/cuando";
 import { Desplegable, Formulario } from "@/componentes/formulario";
 import { PistaReserva } from "@/componentes/pista-reserva";
-import { dinero, fechaHora, fechaLarga, hora } from "@/dominio/formato";
+import { dinero, fechaHora } from "@/dominio/formato";
 import { cancelacionConDevolucion, pideAsistencia } from "@/dominio/transiciones";
 import { enlaceChat, textoCausa, textoDevolucion, textoSenal, type Reserva } from "@/servicios/avisos";
 import { leerTokenReserva } from "@/servicios/claves";
@@ -71,85 +73,86 @@ export default async function PaginaReserva({ params }: { params: Promise<{ toke
   const cerrada = ["rechazada", "caducada", "cancelada"].includes(r.estado);
 
   return (
-    <main className="mx-auto grid max-w-2xl gap-7 px-4 py-8 sm:py-14">
-      <div>
-        <h1>{titulo}</h1>
-        <p className="mt-3 max-w-[60ch] text-lg">{detalle}</p>
-      </div>
+    <>
+      <Barra estudio={a.estudio} />
+      <main className="mx-auto grid max-w-2xl grid-cols-1 gap-7 px-4 py-10 sm:py-16">
+        <div>
+          <h1>{titulo}</h1>
+          <p className="mt-4 max-w-[60ch] text-lg text-tenue">{detalle}</p>
+        </div>
 
-      <section className="grid gap-3">
-        <p className={`text-lg font-semibold ${cerrada ? "text-tenue line-through" : ""}`}>
-          {fechaLarga(r.inicio, z)}, de {hora(r.inicio, z)} a {hora(r.fin, z)}
-        </p>
-        <PistaReserva reserva={r} reglas={a.reglas} />
-        <p className="text-tenue">
-          {r.tipoNombre}.{r.descripcion && ` ${r.descripcion}`}
-        </p>
-      </section>
-
-      {r.estado === "solicitada" && r.propuestaPendiente && (
-        <section className="grid gap-3">
-          {r.propuestaSenal !== null && (
-            <p>Si aceptas, tendrás que enviar una señal de {dinero(r.propuestaSenal)} para confirmarla.</p>
-          )}
-          <div className="grid gap-3 sm:flex">
-            <Formulario accion={accion("aceptar")} boton="Aceptar esta hora" />
-            <Formulario accion={accion("rechazar")} boton="No puedo a esa hora" clase="boton boton-claro" />
-          </div>
-        </section>
-      )}
-
-      {r.estado === "esperando_senal" && !r.senalDeclaradaEn && (
-        <section className="grid gap-4 border-l-4 border-clip pl-4">
-          <h2>Cómo enviarla</h2>
-          <p className="whitespace-pre-line">{a.instruccionesSenal}</p>
-          <p>{textoDevolucion(r, ctx.ahora, z)}</p>
-          <Formulario accion={accion("pagado")} boton="Ya he pagado" />
-        </section>
-      )}
-
-      {r.estado === "confirmada" && pideAsistencia(r) && ctx.ahora < r.inicio && (
-        <section className="grid gap-3 border-l-4 border-clip pl-4">
-          <h2>¿Sigue en pie?</h2>
-          <Formulario accion={accion("asistire")} boton="Asistiré" />
-        </section>
-      )}
-      {r.estado === "confirmada" && r.asistenciaEn && ctx.ahora < r.inicio && (
-        <p className="font-medium text-firme">Has confirmado que vienes.</p>
-      )}
-
-      {activa && !r.propuestaPendiente && (
-        <Desplegable titulo={r.estado === "confirmada" ? "No puedo ir" : "Cancelar la solicitud"}>
-          <p>
-            {r.estado !== "confirmada"
-              ? r.senalDeclaradaEn
-                ? `El hueco quedará libre. Si la señal ha llegado, ${a.productor} te la devolverá.`
-                : "El hueco quedará libre y podrás hacer otra solicitud."
-              : r.senalRecibidaEn === null
-                ? "El hueco quedará libre. Si quieres venir otro día, tendrás que hacer otra solicitud."
-                : cancelacionConDevolucion(r, ctx.ahora)
-                  ? `Se te devolverá la señal de ${dinero(r.senalImporte ?? 0)}.`
-                  : `Quedan menos de ${r.cancelacionGratisH} horas para la sesión: el estudio puede quedarse la señal de ${dinero(r.senalImporte ?? 0)}.`}
+        <section className="panel grid grid-cols-1 gap-4">
+          <Cuando inicio={r.inicio} fin={r.fin} zona={z} tachado={cerrada} />
+          <PistaReserva reserva={r} reglas={a.reglas} />
+          <p className="text-tenue">
+            {r.tipoNombre}.{r.descripcion && ` ${r.descripcion}`}
           </p>
-          <Formulario
-            accion={accion("cancelar")}
-            boton={r.estado === "confirmada" ? "Cancelar la sesión" : "Cancelar la solicitud"}
-            clase="boton boton-rec"
-          />
-        </Desplegable>
-      )}
+        </section>
 
-      <div className="flex flex-wrap gap-x-6 gap-y-3 border-t border-linea pt-5">
-        {cerrada && (
-          // eslint-disable-next-line @next/next/no-html-link-for-pages -- recarga completa: los huecos deben ser los de ahora
-          <a className="boton" href="/">
-            Ver otros huecos
-          </a>
+        {r.estado === "solicitada" && r.propuestaPendiente && (
+          <section className="grid gap-3">
+            {r.propuestaSenal !== null && (
+              <p>Si aceptas, tendrás que enviar una señal de {dinero(r.propuestaSenal)} para confirmarla.</p>
+            )}
+            <div className="grid gap-3 sm:flex">
+              <Formulario accion={accion("aceptar")} boton="Aceptar esta hora" />
+              <Formulario accion={accion("rechazar")} boton="No puedo a esa hora" clase="boton boton-claro" />
+            </div>
+          </section>
         )}
-        <a className="enlace flex min-h-11 items-center" href={enlaceChat(a.instagram)} target="_blank" rel="noreferrer">
-          Escribir a {a.productor} por Instagram
-        </a>
-      </div>
-    </main>
+
+        {r.estado === "esperando_senal" && !r.senalDeclaradaEn && (
+          <section className="panel grid gap-4">
+            <h2>Cómo enviarla</h2>
+            <p className="whitespace-pre-line">{a.instruccionesSenal}</p>
+            <p>{textoDevolucion(r, ctx.ahora, z)}</p>
+            <Formulario accion={accion("pagado")} boton="Ya he pagado" />
+          </section>
+        )}
+
+        {r.estado === "confirmada" && pideAsistencia(r) && ctx.ahora < r.inicio && (
+          <section className="panel grid gap-4">
+            <h2>¿Sigue en pie?</h2>
+            <Formulario accion={accion("asistire")} boton="Asistiré" />
+          </section>
+        )}
+        {r.estado === "confirmada" && r.asistenciaEn && ctx.ahora < r.inicio && (
+          <p className="font-medium text-firme">Has confirmado que vienes.</p>
+        )}
+
+        {activa && !r.propuestaPendiente && (
+          <Desplegable titulo={r.estado === "confirmada" ? "No puedo ir" : "Cancelar la solicitud"}>
+            <p>
+              {r.estado !== "confirmada"
+                ? r.senalDeclaradaEn
+                  ? `El hueco quedará libre. Si la señal ha llegado, ${a.productor} te la devolverá.`
+                  : "El hueco quedará libre y podrás hacer otra solicitud."
+                : r.senalRecibidaEn === null
+                  ? "El hueco quedará libre. Si quieres venir otro día, tendrás que hacer otra solicitud."
+                  : cancelacionConDevolucion(r, ctx.ahora)
+                    ? `Se te devolverá la señal de ${dinero(r.senalImporte ?? 0)}.`
+                    : `Quedan menos de ${r.cancelacionGratisH} horas para la sesión: el estudio puede quedarse la señal de ${dinero(r.senalImporte ?? 0)}.`}
+            </p>
+            <Formulario
+              accion={accion("cancelar")}
+              boton={r.estado === "confirmada" ? "Cancelar la sesión" : "Cancelar la solicitud"}
+              clase="boton boton-rec"
+            />
+          </Desplegable>
+        )}
+
+        <div className="flex flex-wrap gap-x-6 gap-y-3 border-t border-linea pt-5">
+          {cerrada && (
+            // eslint-disable-next-line @next/next/no-html-link-for-pages -- recarga completa: los huecos deben ser los de ahora
+            <a className="boton" href="/">
+              Ver otros huecos
+            </a>
+          )}
+          <a className="enlace flex min-h-11 items-center" href={enlaceChat(a.instagram)} target="_blank" rel="noreferrer">
+            Escribir a {a.productor} por Instagram
+          </a>
+        </div>
+      </main>
+    </>
   );
 }

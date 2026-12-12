@@ -109,11 +109,11 @@ function Lista({
           <li key={r.id}>
             <Link
               href={`/panel/reservas/${r.id}`}
-              className={grande ? "grid gap-3 rounded-md bg-pista p-4 hover:bg-white" : "grid gap-x-6 py-3 hover:bg-pista sm:grid-cols-[13rem_1fr]"}
+              className={grande ? "panel grid grid-cols-1 gap-3 hover:border-borde" : "grid gap-x-6 py-3.5 hover:bg-pista sm:grid-cols-[13rem_1fr]"}
             >
               {grande ? (
                 <>
-                  <span className="text-lg font-bold [font-stretch:110%]">{c.nombre}, {r.tipoNombre.toLowerCase()}</span>
+                  <span className="text-xl font-semibold tracking-tight">{c.nombre}, {r.tipoNombre.toLowerCase()}</span>
                   <span>{cuando}</span>
                   <PistaReserva reserva={r} reglas={reglas} alto="bajo" />
                   <span className="font-medium">{nota(f)}</span>
@@ -138,8 +138,11 @@ function Lista({
   );
 }
 
+const COLOR = { pendiente: "fill-clip", firme: "fill-firme", cerrado: "fill-borde" };
 const Muestra = ({ aspecto }: { aspecto: "pendiente" | "firme" | "cerrado" }) => (
-  <span aria-hidden="true" className="relative inline-block h-5 w-4 shrink-0">
-    <span className={`clip !inset-0 ${aspecto === "firme" ? "" : `clip-${aspecto}`}`} />
-  </span>
+  <svg aria-hidden="true" viewBox="0 0 13 16" className="h-4 w-auto shrink-0">
+    {[7, 16, 10, 5].map((h, i) => (
+      <rect key={i} x={i * 3.5} y={8 - h / 2} width="2" height={h} rx="1" className={COLOR[aspecto]} />
+    ))}
+  </svg>
 );

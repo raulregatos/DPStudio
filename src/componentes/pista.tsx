@@ -12,39 +12,61 @@ interface Props {
   hasta: number;
   zona: string;
   clips: Clip[];
-  /** Tramos en los que cabe una sesión. El resto del día se sombrea. */
+  /** Tramos en los que cabe una sesión. En el resto del día, la onda queda plana. */
   libres?: [number, number][];
   alto?: "normal" | "bajo";
 }
 
 const HORA = 3_600_000;
-const CELDA = HORA / 2;
+const BARRAS = 120;
 
-/** Forma de onda estable para cada sesión: el mismo clip se reconoce en todas las pantallas. */
-function onda(semilla: string, barras: number): number[] {
-  let x = 7;
-  for (const c of semilla) x = (x * 31 + c.charCodeAt(0)) % 2147483647;
-  return Array.from({ length: barras }, (_, i) => {
+/** Forma de onda estable: el mismo día se reconoce en todas las pantallas. */
+function onda(semilla: number): number[] {
+  let x = (Math.floor(semilla / HORA) % 2147483646) + 1;
+  return Array.from({ length: BARRAS }, (_, i) => {
     x = (x * 48271) % 2147483647;
-    const envolvente = 0.45 + 0.4 * Math.abs(Math.sin(i / 5 + (x % 3) / 9));
-    return Math.round((0.25 + 0.75 * (x / 2147483647)) * envolvente * 100);
+    const envolvente = 0.5 + 0.45 * Math.abs(Math.sin(i / 9 + (semilla % 7)));
+    return Number(((0.3 + 0.7 * (x / 2147483647)) * envolvente).toFixed(3));
   });
 }
 
-/** La jornada dibujada como la pista de un secuenciador. Es un apoyo visual: el dato va siempre en texto. */
+/** La jornada dibujada como la onda de un reproductor. Es un apoyo visual: el dato va siempre en texto. */
 export function Pista({ desde, hasta, zona, clips, libres, alto = "normal" }: Props) {
   const total = hasta - desde;
   const pct = (t: number) => `${(Math.min(Math.max((t - desde) / total, 0), 1) * 100).toFixed(3)}%`;
   const formato = new Intl.DateTimeFormat("es-ES", { hour: "numeric", timeZone: zona });
   const horas: number[] = [];
   for (let t = Math.ceil(desde / HORA) * HORA; t <= hasta; t += HORA) horas.push(t);
-  const ocupadas: number[] = [];
-  if (libres)
-    for (let t = desde; t < hasta; t += CELDA)
-      if (!libres.some(([a, b]) => t >= a && t < b)) ocupadas.push(t);
   return (
     <div aria-hidden="true" className="select-none">
-      <div className="relative h-5 text-xs text-tenue tabular-nums">
+      <div className={`relative overflow-hidden rounded-xl bg-pieza ${alto === "bajo" ? "h-16" : "h-32 sm:h-40"}`}>
+        {clips.map((c) => (
+          <div
+            key={c.id}
+            className={`tramo tramo-${c.aspecto}`}
+            style={{ left: pct(c.inicio), width: `${((c.fin - c.inicio) / total) * 100}%` }}
+          />
+        ))}
+        <svg viewBox={`0 0 ${BARRAS} 100`} preserveAspectRatio="none" className="absolute inset-0 size-full">
+          {onda(desde).map((nivel, i) => {
+            const t = desde + ((i + 0.5) / BARRAS) * total;
+            const clip = clips.find((c) => t >= c.inicio && t < c.fin);
+            const suena = clip || libres?.some(([a, b]) => t >= a && t < b);
+            return (
+              <rect
+                key={i}
+                x={i + 0.22}
+                y="0"
+                width="0.56"
+                height="100"
+                className={`barra ${clip ? `barra-${clip.aspecto}` : suena ? "" : "barra-muda"}`}
+                style={{ "--nivel": suena ? nivel : 0.02 } as React.CSSProperties}
+              />
+            );
+          })}
+        </svg>
+      </div>
+      <div className="relative mt-1.5 h-5 text-sm text-tenue tabular-nums">
         {horas.map((t, i) => (
           <span
             key={t}
@@ -55,33 +77,6 @@ export function Pista({ desde, hasta, zona, clips, libres, alto = "normal" }: Pr
           >
             {formato.format(t)}
           </span>
-        ))}
-      </div>
-      <div
-        className={`relative overflow-hidden rounded-sm border border-linea bg-pista ${alto === "bajo" ? "h-12" : "h-20"}`}
-      >
-        {ocupadas.map((t) => (
-          <span
-            key={t}
-            className="absolute inset-y-0 bg-[#c5cecb]"
-            style={{ left: pct(t), width: `${(CELDA / total) * 100 + 0.1}%` }}
-          />
-        ))}
-        {horas.map((t) => (
-          <span key={t} className="absolute inset-y-0 w-px bg-linea" style={{ left: pct(t) }} />
-        ))}
-        {clips.map((c) => (
-          <div
-            key={c.id}
-            className={`clip ${c.aspecto === "firme" ? "" : `clip-${c.aspecto}`}`}
-            style={{ left: pct(c.inicio), width: `${((c.fin - c.inicio) / total) * 100}%` }}
-          >
-            <svg viewBox="0 0 96 100" preserveAspectRatio="none" className="absolute inset-0 size-full opacity-60">
-              {onda(c.id, 48).map((h, i) => (
-                <rect key={i} x={i * 2 + 0.4} y={50 - h / 2} width="1.1" height={h} fill="#17282d" />
-              ))}
-            </svg>
-          </div>
         ))}
       </div>
     </div>
