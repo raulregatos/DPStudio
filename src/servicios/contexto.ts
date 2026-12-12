@@ -26,7 +26,7 @@ function baseDeDatos(): Promise<Db> {
       "Esta versión solo funciona en local: faltan por conectar el calendario, el email y la base de datos reales. Arráncala con «pnpm dev».",
     );
   // Una sola conexión por proceso, también cuando Next.js recarga el código.
-  return (global_.__db ??= abrirDb(path.join(process.cwd(), process.env.CARPETA_DATOS ?? ".datos/bd")).catch((e) => {
+  return (global_.__db ??= abrirDb(path.join(/* turbopackIgnore: true */ process.cwd(), process.env.CARPETA_DATOS ?? ".datos/bd")).catch((e) => {
     global_.__db = undefined;
     throw e;
   }));

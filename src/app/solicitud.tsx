@@ -255,7 +255,7 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
             autoComplete="email"
           />
           <label className="grid gap-1.5">
-            <span className="font-semibold">Qué quieres hacer</span>
+            <span className="font-semibold">Tu idea</span>
             <textarea
               className="campo"
               rows={4}

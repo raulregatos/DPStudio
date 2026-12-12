@@ -26,6 +26,11 @@ export default async function Ajustes() {
           Copia este mensaje en la respuesta instantánea de tu cuenta profesional, desde Meta Business Suite. Pon también
           el enlace en tu bio.
         </p>
+        {new URL(ctx.urlBase).hostname === "localhost" && (
+          <p className="max-w-[65ch] border-l-4 border-rec pl-3 font-medium text-rec">
+            Todavía no lo copies: este enlace solo funciona en tu equipo, hasta que publiques la herramienta.
+          </p>
+        )}
         <p className="max-w-[65ch] rounded-md bg-pista p-4 whitespace-pre-line select-all">{respuestaInstagram}</p>
       </section>
 
@@ -73,7 +78,7 @@ export default async function Ajustes() {
 
       <section className="grid gap-4">
         <h2>Horario y plazos</h2>
-        <p className="max-w-[65ch]">Los cambios afectan a las solicitudes nuevas. Las que ya existen mantienen sus plazos.</p>
+        <p className="max-w-[65ch]">Las reservas que ya existen conservan el plazo que tengan en marcha y las condiciones de cancelación que aceptó el cliente.</p>
         <Formulario accion={accionReglas} boton="Guardar horario y plazos">
           <div className="grid gap-2">
             {DIAS.map((dia, i) => {
