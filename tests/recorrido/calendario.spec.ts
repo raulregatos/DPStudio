@@ -205,6 +205,28 @@ test.describe("con el dedo", () => {
   });
 });
 
+test("en el móvil, el bloque de abajo solo se fija al elegir hueco o para avisar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await abrir(page);
+  const resumen = page.getByRole("region", { name: "Tu sesión", exact: true });
+  const aviso = resumen.locator("[aria-live]");
+  await expect(aviso).toHaveText("");
+  await expect(resumen).not.toBeInViewport();
+
+  await pulsar(page, 1, 13);
+  await expect(horaElegida(page)).toHaveText("13:00 a 15:00");
+  await expect(aviso).toHaveText("");
+  await expect(page.getByRole("button", { name: "Continuar" })).toBeInViewport({ ratio: 1 });
+  expect((await resumen.boundingBox())!.height).toBeLessThan(110);
+  await expect(page.getByText(/Arrastra tu sesión|Pulsa un hueco/)).toHaveCount(0);
+
+  // Sin hueco elegido, el motivo también tiene que verse.
+  await ocupar(page, "13:00", 2);
+  await pulsar(page, 1, 13.5);
+  await expect(aviso).toHaveText("Esa hora está ocupada. Elige un hueco en blanco.");
+  await expect(aviso).toBeInViewport({ ratio: 1 });
+});
+
 test("la duración queda centrada y nada se sale de la pantalla", async ({ page }) => {
   for (const width of [320, 375, 768, 900, 1280]) {
     await page.setViewportSize({ width, height: 900 });

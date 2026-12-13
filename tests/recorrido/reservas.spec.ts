@@ -131,6 +131,36 @@ test("7. cancelación tardía: el cliente sabe antes que pierde la señal", asyn
   await expect(mensaje(page, PRODUCTOR, /Cancelada la sesión de Iris/)).toContainText("Puedes quedarte la señal");
 });
 
+test("el botón atrás vuelve al paso anterior sin perder nada", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("main").getByRole("link", { name: "Reservar" }).click(); // Deja una entrada propia en el historial.
+  await elegirDia(page, 2);
+  await elegirHora(page, "16:00");
+  const hora = page.getByLabel("Hora", { exact: true }).locator("option:checked");
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await rellenar(page, "Nora", "nora@cliente.test");
+  await page.getByRole("button", { name: "Recibir código por email" }).click();
+  await expect(page.getByLabel("Código de 6 cifras")).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByLabel("Nombre")).toHaveValue("Nora");
+  await expect(page.getByLabel(/^Email/)).toHaveValue("nora@cliente.test");
+  await page.goBack();
+  await expect(hora).toHaveText("16:00 a 18:00");
+
+  // Los enlaces de la página hacen lo mismo, y después se puede terminar.
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByLabel("Nombre")).toHaveValue("Nora");
+  await page.getByRole("banner").getByRole("link", { name: "Reservar" }).click();
+  await expect(hora).toHaveText("16:00 a 18:00");
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByRole("button", { name: "Cambiar el hueco" }).click();
+  await expect(hora).toHaveText("16:00 a 18:00");
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await codigo(page, "nora@cliente.test");
+  await titulo(page, "Solicitud enviada");
+});
+
 test("responder desde el email, sin entrar en el panel", async ({ page, browser }) => {
   const email = await pedir(page, "Nora");
   await titulo(page, "Solicitud enviada");
