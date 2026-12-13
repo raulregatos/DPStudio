@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { elegirDia, elegirHora, PRODUCTOR, abrirEmail, adelantar, codigo, entrar, mensaje, pedir, pulsarEnDev, rellenar, titulo } from "./ayudas";
+import { desplegar, elegirDia, elegirHora, enLista, PRODUCTOR, abrirEmail, adelantar, codigo, entrar, mensaje, pedir, pulsarEnDev, rellenar, titulo } from "./ayudas";
 
 test.beforeEach(async ({ page }) => {
   await pulsarEnDev(page, "Vaciar los datos de prueba", "Todo vacío");
@@ -10,8 +10,10 @@ test("1. confirmación directa, recordatorio y sesión realizada", async ({ page
   await titulo(page, "Solicitud enviada");
   await entrar(page);
   await titulo(page, "Una solicitud espera tu respuesta");
-  await page.getByRole("link", { name: /Ana/ }).click();
-  await page.getByRole("button", { name: "Confirmar", exact: true }).click();
+  await page.getByRole("button", { name: "Aceptar", exact: true }).click();
+  await expect(page.getByText("Aceptada: @ana")).toBeVisible();
+  await titulo(page, "Nada por responder");
+  await desplegar(page, "Ana");
   await expect(page.getByText("Sesión confirmada.")).toBeVisible();
   for (let i = 0; i < 3; i++) await adelantar(page, "3 días");
   await abrirEmail(page, email, /Sigue en pie/, "Responder");
@@ -19,14 +21,15 @@ test("1. confirmación directa, recordatorio y sesión realizada", async ({ page
   await expect(page.getByText("Has confirmado que vienes")).toBeVisible();
   await adelantar(page, "3 días");
   await page.goto("/panel");
-  await expect(page.getByText("Realizada")).toBeVisible();
+  await page.getByText("Últimos 30 días").click();
+  await expect(enLista(page, "Ana")).toContainText("Realizada");
 });
 
 test("2. señal pagada, con aviso del cliente", async ({ page }) => {
   const email = await pedir(page, "Bea");
   await titulo(page, "Solicitud enviada");
   await entrar(page);
-  await page.getByRole("link", { name: /Bea/ }).click();
+  await desplegar(page, "Bea");
   await page.getByText("Pedir señal").first().click();
   await expect(page.getByLabel("Importe en euros")).toHaveValue("21"); // 30 % de 70 €
   await page.getByRole("button", { name: "Pedir señal" }).click();
@@ -45,14 +48,16 @@ test("3. señal vencida y recuperada", async ({ page }) => {
   const email = await pedir(page, "Carla");
   await titulo(page, "Solicitud enviada");
   await entrar(page);
-  await page.getByRole("link", { name: /Carla/ }).click();
+  await desplegar(page, "Carla");
   await page.getByText("Pedir señal").first().click();
   await page.getByRole("button", { name: "Pedir señal" }).click();
   await expect(page.getByText("Le has pedido")).toBeVisible();
   await adelantar(page, "1 día");
   await expect(mensaje(page, email, /ha caducado/)).toContainText("La señal no llegó dentro del plazo");
   await page.goto("/panel"); // Sin email: la encuentra en su lista.
-  await page.getByRole("link", { name: /Carla.*Caducada/ }).click();
+  await page.getByText("Últimos 30 días").click();
+  await expect(enLista(page, "Carla")).toContainText("Caducada");
+  await desplegar(page, "Carla");
   await page.getByText("Recuperar la reserva").click();
   await page.getByRole("button", { name: "Recuperar y confirmar" }).click();
   await expect(page.getByText("Sesión confirmada.")).toBeVisible();
@@ -95,7 +100,7 @@ test("6. otra hora, aceptada y rechazada", async ({ page }) => {
     const email = await pedir(page, nombre);
     await titulo(page, "Solicitud enviada");
     await entrar(page);
-    await page.getByRole("link", { name: new RegExp(nombre) }).click();
+    await desplegar(page, nombre);
     await page.getByText("Proponer otra hora").click();
     await page.getByLabel("Empieza a las").fill("12:00");
     await page.getByRole("button", { name: "Proponer esta hora" }).click();
@@ -111,7 +116,7 @@ test("7. cancelación tardía: el cliente sabe antes que pierde la señal", asyn
   const email = await pedir(page, "Iris", 2);
   await titulo(page, "Solicitud enviada");
   await entrar(page);
-  await page.getByRole("link", { name: /Iris/ }).click();
+  await desplegar(page, "Iris");
   await page.getByText("Pedir señal").first().click();
   await page.getByRole("button", { name: "Pedir señal" }).click();
   await page.getByRole("button", { name: "Señal recibida" }).click();
@@ -176,7 +181,7 @@ test("responder desde el email, sin entrar en el panel", async ({ page, browser 
   await movil.reload(); // Abrirlo no cambia nada.
   await expect(movil.getByText("Responde antes del")).toBeVisible();
   await expect(movil.getByRole("link", { name: "@nora" })).toBeVisible();
-  await movil.getByRole("button", { name: "Confirmar", exact: true }).click();
+  await movil.getByRole("button", { name: "Aceptar", exact: true }).click();
   await expect(movil.getByText("Sesión confirmada.")).toBeVisible();
   // Ya resuelta, no enseña los datos del cliente ni deja cancelar.
   await expect(movil.getByRole("link", { name: "@nora" })).toHaveCount(0);
@@ -209,15 +214,13 @@ test("seguridad: una acción del panel sin sesión se rechaza", async ({ page, c
   await pedir(page, "Katia");
   await titulo(page, "Solicitud enviada");
   await entrar(page);
-  await page.getByRole("link", { name: /Katia/ }).click();
-  await expect(page.getByRole("button", { name: "Confirmar", exact: true })).toBeVisible();
+  await desplegar(page, "Katia");
+  await expect(page.getByRole("button", { name: "Aceptar", exact: true })).toBeVisible();
   await context.clearCookies(); // La página sigue abierta, pero ya no hay sesión.
-  const ficha = page.url();
-  await page.getByRole("button", { name: "Confirmar", exact: true }).click();
+  await page.getByRole("button", { name: "Aceptar", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Entra en tu panel" })).toBeVisible();
   await entrar(page);
-  await page.goto(ficha);
-  await expect(page.getByText("Responde antes del")).toBeVisible(); // No se confirmó.
+  await titulo(page, "Una solicitud espera tu respuesta"); // No se confirmó.
 });
 
 test("el calendario manda: evento encima, evento borrado y desconexión", async ({ page }) => {
@@ -226,7 +229,7 @@ test("el calendario manda: evento encima, evento borrado y desconexión", async 
   await page.goto("/dev");
   await page.getByRole("listitem").filter({ hasText: "Lara" }).getByRole("button", { name: "Borrar" }).click();
   await entrar(page);
-  await page.getByRole("link", { name: /Lara/ }).click();
+  await desplegar(page, "Lara");
   await page.getByRole("button", { name: "Devolverlo a su sitio" }).click();
   await expect(page.getByText("Has borrado este evento")).toHaveCount(0);
   await pulsarEnDev(page, "Simular una desconexión", "Calendario desconectado");

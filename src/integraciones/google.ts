@@ -219,7 +219,7 @@ export class CalendarioGoogle implements Calendario {
   async guardar(e: Parameters<Calendario["guardar"]>[0]) {
     const datos = {
       summary: e.titulo,
-      description: `Ver y responder: ${e.enlace}`,
+      description: `${e.cliente}\n\nVer y responder: ${e.enlace}`,
       start: { dateTime: e.inicio.toISOString() },
       end: { dateTime: e.fin.toISOString() },
       status: "confirmed",

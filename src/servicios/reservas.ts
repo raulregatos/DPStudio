@@ -1,6 +1,8 @@
 import { and, count, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { DateTime } from "luxon";
 import { esSolape, type Tx } from "@/db";
 import { clientes, codigosAcceso, historialReserva, reservas, tiposSesion } from "@/db/esquema";
+import { prepararAgenda } from "@/dominio/agenda";
 import { chocan, diasAbiertos, duracionValida, huecoValido, iniciosLibres, ocupadosDelDia } from "@/dominio/disponibilidad";
 import { HORA, MINUTO, plazoRespuesta, sumarHoras } from "@/dominio/plazos";
 import type { Dia } from "@/dominio/semana";
@@ -8,7 +10,7 @@ import { ESTADOS_PENDIENTES, ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import { AccionNoPermitida, aplicar, estaVencida, type Accion } from "@/dominio/transiciones";
 import { CalendarioNoDisponible } from "@/integraciones/calendario";
 import { AccesoDenegado, comprobarCodigo } from "./acceso";
-import { conflictosManuales, finConMargen, ocupados, sincronizar } from "./agenda";
+import { conflictosManuales, eventosPropios, finConMargen, ocupados, sincronizar } from "./agenda";
 import { enviarPendientes, guardarAviso, type Cliente, type Reserva } from "./avisos";
 import { leerAjustes, type Ajustes, type Ctx } from "./contexto";
 
@@ -273,18 +275,24 @@ export interface Antecedentes {
   tardias: number;
 }
 
-/** Lo que ha hecho este cliente en el periodo que se conserva el historial. */
-export async function antecedentes(ctx: Ctx, clienteId: string, meses: number): Promise<Antecedentes> {
-  const filas = await ctx.db
-    .select({ estado: reservas.estado, tardia: reservas.tardia, n: count() })
-    .from(reservas)
-    .where(and(eq(reservas.clienteId, clienteId), gt(reservas.inicio, haceMeses(ctx.ahora, meses))))
-    .groupBy(reservas.estado, reservas.tardia);
-  const suma = (f: (x: (typeof filas)[number]) => boolean) => filas.filter(f).reduce((t, x) => t + x.n, 0);
-  return {
-    realizadas: suma((x) => x.estado === "realizada"),
-    ausencias: suma((x) => x.estado === "no_presentado"),
-    tardias: suma((x) => x.estado === "cancelada" && x.tardia),
+/** Lo que han hecho estos clientes en el periodo que se conserva el historial. */
+export async function antecedentes(ctx: Ctx, clienteIds: string[], meses: number): Promise<(clienteId: string) => Antecedentes> {
+  const filas =
+    clienteIds.length === 0
+      ? []
+      : await ctx.db
+          .select({ clienteId: reservas.clienteId, estado: reservas.estado, tardia: reservas.tardia, n: count() })
+          .from(reservas)
+          .where(and(inArray(reservas.clienteId, clienteIds), gt(reservas.inicio, haceMeses(ctx.ahora, meses))))
+          .groupBy(reservas.clienteId, reservas.estado, reservas.tardia);
+  return (id) => {
+    const suma = (f: (x: (typeof filas)[number]) => boolean) =>
+      filas.filter((x) => x.clienteId === id && f(x)).reduce((t, x) => t + x.n, 0);
+    return {
+      realizadas: suma((x) => x.estado === "realizada"),
+      ausencias: suma((x) => x.estado === "no_presentado"),
+      tardias: suma((x) => x.estado === "cancelada" && x.tardia),
+    };
   };
 }
 
@@ -294,7 +302,38 @@ export function haceMeses(ahora: Date, meses: number): Date {
   return d;
 }
 
-export async function listarPanel(ctx: Ctx) {
+/** Todo lo que enseña el panel, de una vez. Sin conexión con el calendario, `propios` es nulo y lo demás sigue saliendo. */
+export async function leerPanel(ctx: Ctx) {
+  await caducarVencidas(ctx);
+  const [a, { activas, cerradas }] = await Promise.all([leerAjustes(ctx.db), listarPanel(ctx)]);
+  const z = a.reglas.zona;
+  const hoy = DateTime.fromJSDate(ctx.ahora, { zone: z }).startOf("day");
+  // Una hora propuesta puede caer más allá de lo que pueden pedir los clientes.
+  const ultima = activas.at(-1);
+  const dias = Math.max(a.reglas.antelacionMaxDias, ultima ? Math.ceil((ultima.reserva.fin.getTime() - hoy.toMillis()) / (24 * HORA)) : 0);
+  const [propios, previas] = await Promise.all([
+    eventosPropios(ctx, hoy.toJSDate(), hoy.plus({ days: dias + 1 }).toJSDate()).catch((e) => {
+      if (e instanceof CalendarioNoDisponible) return null;
+      throw e;
+    }),
+    antecedentes(ctx, [...new Set([...activas, ...cerradas].map((f) => f.cliente.id))], a.reglas.conservacionMeses),
+  ]);
+  const fechas = Array.from({ length: dias + 1 }, (_, i) => hoy.plus({ days: i }).toISODate()!);
+  // Las que ya han terminado hoy siguen en su sitio.
+  const deHoy = cerradas.filter((f) => ["realizada", "no_presentado"].includes(f.reserva.estado) && f.reserva.fin > hoy.toJSDate());
+  const agenda = prepararAgenda(
+    fechas,
+    a.reglas,
+    [
+      ...[...deHoy, ...activas].map((f) => ({ reserva: true as const, inicio: f.reserva.inicio, fin: f.reserva.fin, ficha: f })),
+      ...(propios ?? []).map((e) => ({ reserva: false as const, inicio: e.inicio, fin: e.fin, evento: e })),
+    ],
+    ctx.ahora,
+  );
+  return { ajustes: a, activas, cerradas, previas, agenda, propios };
+}
+
+async function listarPanel(ctx: Ctx) {
   const filas = await ctx.db
     .select()
     .from(reservas)

@@ -31,7 +31,7 @@ test("Google Calendar: conectar, usar, perder el permiso y desconectar", async (
   await pedir(page, "Mara");
   await titulo(page, "Solicitud enviada");
   const vivos = async () => (await (await request.post(CONTROL, { data: {} })).json()).vivos;
-  expect(await vivos()).toMatchObject([{ summary: "PENDIENTE · Mara · Grabación" }]);
+  expect(await vivos()).toMatchObject([{ summary: "PENDIENTE · @mara · Grabación" }]);
   await page.goto("/dev");
   await expect(page.getByText("Está conectado Google Calendar de verdad")).toBeVisible();
 

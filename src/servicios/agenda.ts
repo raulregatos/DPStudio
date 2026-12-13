@@ -1,4 +1,4 @@
-import { and, eq, gt, gte, inArray, lt } from "drizzle-orm";
+import { and, eq, gt, inArray } from "drizzle-orm";
 import { clientes, reservas } from "@/db/esquema";
 import type { Intervalo } from "@/dominio/disponibilidad";
 import { MINUTO } from "@/dominio/plazos";
@@ -31,12 +31,14 @@ export async function ocupados(ctx: Ctx, desde: Date, hasta: Date, excluir?: str
   return [...activas.filter((r) => r.id !== excluir), ...manuales];
 }
 
-/** Eventos ajenos a las reservas que pisan esta sesión. */
-export async function conflictosManuales(ctx: Ctx, r: Intervalo): Promise<EventoCalendario[]> {
-  const eventos = await ctx.calendario.eventos(r.inicio, r.fin);
+/** Lo que el productor ha apuntado a mano en su calendario: todo menos las reservas. */
+export async function eventosPropios(ctx: Ctx, desde: Date, hasta: Date): Promise<EventoCalendario[]> {
+  const eventos = await ctx.calendario.eventos(desde, hasta);
   const conocidas = await reservasConocidas(ctx, eventos);
   return eventos.filter((e) => !e.reservaId || !conocidas.has(e.reservaId));
 }
+
+export const conflictosManuales = (ctx: Ctx, r: Intervalo) => eventosPropios(ctx, r.inicio, r.fin);
 
 /**
  * Reservas de estos eventos que siguen en la base de datos. Un evento cuya reserva ya no existe
@@ -65,7 +67,8 @@ export async function sincronizar(ctx: Ctx, id: string): Promise<void> {
       const pendiente = r.estado === "solicitada" || r.estado === "esperando_senal";
       await ctx.calendario.guardar({
         reservaId: r.id,
-        titulo: `${pendiente ? "PENDIENTE · " : ""}${c.nombre} · ${r.tipoNombre}`,
+        titulo: `${pendiente ? "PENDIENTE · " : ""}@${c.instagram} · ${r.tipoNombre}`,
+        cliente: c.nombre,
         inicio: r.inicio,
         fin: r.fin,
         firme: !pendiente,
@@ -109,14 +112,5 @@ export async function buscarDesajustes(
     return desajuste !== r.desajuste ? [{ id: r.id, desajuste }] : [];
   });
 }
-
-/** Reservas que empiezan en el intervalo, para dibujar la agenda. */
-export const reservasEntre = (ctx: Ctx, desde: Date, hasta: Date) =>
-  ctx.db
-    .select()
-    .from(reservas)
-    .innerJoin(clientes, eq(clientes.id, reservas.clienteId))
-    .where(and(gte(reservas.inicio, desde), lt(reservas.inicio, hasta)))
-    .orderBy(reservas.inicio);
 
 export const finConMargen = (fin: Date, margenMin: number) => new Date(fin.getTime() + margenMin * MINUTO);
