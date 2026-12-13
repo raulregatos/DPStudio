@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Desplegable, Mensaje } from "@/componentes/formulario";
@@ -12,7 +11,6 @@ import { dinero, duracionMin, fechaLarga } from "@/dominio/formato";
 import { prepararDias, reloj, type DiaCal } from "@/dominio/semana";
 import type { Horario } from "@/dominio/tipos";
 import { enviarCodigo, enviarSolicitud } from "./acciones";
-import portada from "./portada.webp";
 
 interface Props {
   tipos: { id: string; nombre: string; precioHora: number | null }[];
@@ -23,15 +21,16 @@ interface Props {
   minimo: number;
   maximo: number;
   cabecera: React.ReactNode;
+  foto: { version: string; ancho: number; alto: number } | null;
+  /** Un enlace suyo, como el catálogo de beats. */
+  enlace: { texto: string; url: string } | null;
 }
-/** Carpeta pública de Drive con los beats del productor. */
-const BEATS = "https://drive.google.com/drive/folders/171TbrNGSp7ZUvPEYHf6TEXrZUvPTqe68";
 const PASOS = ["hueco", "datos", "codigo"] as const;
 type Paso = (typeof PASOS)[number];
 const pasoDe = (hash: string): Paso => PASOS.find((p) => hash === `#${p}`) ?? "hueco";
 const VACIO = { nombre: "", instagram: "", email: "", descripcion: "" };
 
-export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo, maximo, cabecera }: Props) {
+export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo, maximo, cabecera, foto, enlace }: Props) {
   const router = useRouter();
   const [paso, setPaso] = useState<Paso>("hueco");
   const [tipo, setTipo] = useState(tipos[0]?.id ?? "");
@@ -221,16 +220,21 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
         {cabecera}
         <main>
           <div className="portada">
-            <Image src={portada} alt="" preload sizes="(min-width: 40rem) 693px, 100vw" className="portada-foto" />
+            {foto && (
+              // eslint-disable-next-line @next/next/no-img-element -- se sube ya reducida
+              <img src={`/foto/${foto.version}`} alt="" width={foto.ancho} height={foto.alto} fetchPriority="high" className="portada-foto" />
+            )}
             <div className="portada-texto">
               <p className="portada-con">Sesiones con {productor}</p>
               <a className="portada-reservar" href="#reservar">
                 Reservar<span className="max-sm:hidden">&nbsp;&gt;</span>
               </a>
             </div>
-            <a className="portada-beats" href={BEATS} target="_blank" rel="noreferrer">
-              Catálogo de beats &gt;
-            </a>
+            {enlace && (
+              <a className="portada-beats" href={enlace.url} target="_blank" rel="noreferrer">
+                {enlace.texto} &gt;
+              </a>
+            )}
           </div>
 
           <section id="reservar" aria-labelledby="titulo-reserva">

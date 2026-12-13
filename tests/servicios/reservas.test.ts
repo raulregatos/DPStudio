@@ -306,8 +306,15 @@ describe("acceso", () => {
   });
 });
 
-it("los textos cambiados por el productor se usan en los avisos", async () => {
-  await base.db.update(ajustes).set({ textos: { solicitud_cliente: { asunto: "¡Hey {nombre}!", cuerpo: "Dame un rato" } } });
-  await pedir(base, "a@x.test");
-  expect(await asuntos("a@x.test")).toContain("¡Hey Ana!");
+it("la nota del productor va en el email de confirmación, y sin nota no queda un hueco", async () => {
+  const confirmacion = async (email: string) => {
+    const r = await pedir(base, email);
+    await ejecutar(base, r.id, { tipo: "confirmar" });
+    const enviados = await base.db.select().from(correos).where(eq(correos.para, email));
+    await ejecutar(base, r.id, { tipo: "cancelar", por: "productor", motivo: null });
+    return enviados.find((c) => c.asunto.startsWith("Sesión confirmada"))!.cuerpo;
+  };
+  expect(await confirmacion("a@x.test")).not.toContain("\n\n\n");
+  await base.db.update(ajustes).set({ notaConfirmacion: "Trae auriculares." });
+  expect(await confirmacion("b@x.test")).toContain("\n\nTrae auriculares.\n\nSi no puedes venir");
 });

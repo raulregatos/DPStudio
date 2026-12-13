@@ -56,15 +56,36 @@ select cron.schedule(
 
 ## 5. Panel
 
-Entra en `https://TU-DIRECCION/panel` con el email del productor. En Ajustes, rellena los datos del estudio, el horario y los precios, y conecta Google Calendar. **Hasta que no se conecta, la web no ofrece huecos.**
+Entra en `https://TU-DIRECCION/panel` con el email del productor y abre Ajustes. Arriba, **Puesta en marcha** dice qué falta: calendario, sesiones, días, nombre, Instagram y dirección. **Hasta completarla, nadie puede pedir hora.**
 
 ## Para el productor
 
 - Tu página para clientes es `https://TU-DIRECCION`. Pásala solo a gente de confianza.
-- Cuando alguien pida una sesión te llega un email. Puedes responder desde ahí o en `/panel`.
-- Lo que apuntes en tu Google Calendar como «Ocupado» quita ese hueco.
+- Cuando alguien pida una sesión te llega un email. Puedes responder desde ahí o en `/panel`, que enseña tu calendario y la lista juntos.
+- Lo que apuntes en tu Google Calendar como «Ocupado» quita ese hueco. Para cerrar un día entero, cambia el evento de «Disponible» a «Ocupado».
 - No pidas señales de dinero durante la prueba.
 - Apunta lo que eches en falta, lo que te sobre y lo que no entiendas.
+
+## Otro productor
+
+Para probar con un segundo productor se monta otra copia: mismo código, otra dirección, otra base de datos y su propio calendario. Empieza en blanco y los datos de uno y otro nunca se mezclan. Cada subida a `main` actualiza las dos.
+
+| Servicio | ¿Cabe otro gratis? |
+|---|---|
+| Supabase | Sí. Son dos proyectos como mucho, así que este es el último |
+| Google | Sí. Admite 100 personas en total sin verificar |
+| Gmail que envía | Sí. Comparten la cuenta, y cada email lleva el nombre de su estudio |
+| **Render** | **No.** Da 750 horas al mes entre todas las webs, y una siempre despierta gasta 744. Si se acaban, apaga las dos hasta el mes siguiente |
+
+Por eso la segunda copia va en el plan de pago más pequeño de Render, unos 7 $ al mes, que se cancela al terminar.
+
+1. **Supabase:** repite el paso 1 con un proyecto nuevo.
+2. **Render:** **New > Web Service**, mismo repositorio, región de Fráncfort y plan de pago. Copia las órdenes de `render.yaml`, la ruta `/api/salud` y todas las variables. Solo cambian `DATABASE_URL` y `EMAIL_PRODUCTOR`.
+3. **Google:** añade su dirección de vuelta, como en el paso 3, sin borrar las demás.
+4. **Que no se duerma:** no hace falta, en el plan de pago está siempre encendida. Supabase tampoco se pausa, porque la web la usa a diario.
+5. **Panel:** lo rellena el propio productor con la Puesta en marcha. Apunta dónde se atasca.
+
+Con más de dos productores, este método no compensa. El plan para eso está en [lanzamiento.md](lanzamiento.md).
 
 ## El día a día
 

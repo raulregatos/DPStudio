@@ -15,6 +15,13 @@
       "when": 1797099178283,
       "tag": "0001_sin_solapes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797201002633,
+      "tag": "0002_ajustes_sencillos",
+      "breakpoints": true
     }
   ]
 }

@@ -5,7 +5,7 @@ import { Desplegable } from "@/componentes/formulario";
 import { dinero, fechaCorta, hora, precioSesion } from "@/dominio/formato";
 import { ESTADOS_QUE_BLOQUEAN, type Estado } from "@/dominio/tipos";
 import { pideAsistencia } from "@/dominio/transiciones";
-import { esBeta } from "@/servicios/contexto";
+import { faltaPorHacer } from "@/servicios/puesta";
 import { leerPanel, type Ficha } from "@/servicios/reservas";
 import { paginaDelProductor } from "@/servicios/sesion-web";
 import { accionProductor } from "./acciones";
@@ -26,6 +26,7 @@ const esperaRespuesta = ({ reserva: r }: Ficha) =>
 export default async function Agenda() {
   const ctx = await paginaDelProductor("/panel");
   const { ajustes: a, activas, cerradas, previas, agenda, propios } = await leerPanel(ctx);
+  const falta = await faltaPorHacer(ctx, a);
   const z = a.reglas.zona;
   const porResponder = activas
     .filter(esperaRespuesta)
@@ -108,10 +109,10 @@ export default async function Agenda() {
       escala={agenda.escala}
       bloques={bloques}
       aviso={
-        propios === null && (
+        (falta.length > 0 || propios === null) && (
           <p className="agenda-aviso">
-            {esBeta() && !ctx.google
-              ? "Todavía nadie puede pedir sesiones: falta conectar tu Google Calendar. "
+            {falta.length > 0
+              ? "Todavía nadie puede pedirte hora: falta terminar la puesta en marcha. "
               : "Ahora no se ve tu Google Calendar, y sin él nadie puede pedir sesiones. "}
             <Link href="/panel/ajustes" className="enlace">
               Ir a Ajustes

@@ -1,103 +1,136 @@
-import { asc, eq } from "drizzle-orm";
-import { z } from "zod";
-import { ajustes, tiposSesion } from "@/db/esquema";
-import { problemasDeReglas, REGLAS_INICIALES, type Horario, type Reglas } from "@/dominio/tipos";
-import type { Ctx } from "./contexto";
+import { createHash } from "node:crypto";
+import { and, asc, eq, notInArray } from "drizzle-orm";
+import { ajustes, codigosAcceso, portada, tiposSesion } from "@/db/esquema";
+import { completarReglas, OPCIONES, problemasDeReglas, type Horario, type Regla } from "@/dominio/tipos";
+import { comprobarCodigo } from "./acceso";
+import { esUuid } from "./claves";
+import { leerAjustes, type Ctx } from "./contexto";
 import { emailValido, importe, instagramValido } from "./formularios";
-import { camposDesconocidos, PLANTILLAS, type Plantilla } from "./plantillas";
 import { DatosNoValidos } from "./reservas";
 
 export const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"] as const;
+const MAX_FOTO = 900_000;
 
-/** Reglas numéricas que se editan, con sus límites y cómo se explican. */
-export const NUMEROS = [
-  { campo: "duracionMinH", etiqueta: "Duración mínima", unidad: "horas", min: 1, max: 12 },
-  { campo: "duracionMaxH", etiqueta: "Duración máxima", unidad: "horas", min: 1, max: 24 },
-  { campo: "margenMin", etiqueta: "Margen entre sesiones", unidad: "minutos", min: 0, max: 240 },
-  { campo: "antelacionMinH", etiqueta: "Antelación mínima para pedir", unidad: "horas", min: 1, max: 336 },
-  { campo: "antelacionMaxDias", etiqueta: "Antelación máxima para pedir", unidad: "días", min: 1, max: 180 },
-  { campo: "plazoRespuestaH", etiqueta: "Plazo para responder a una solicitud", unidad: "horas", min: 1, max: 168 },
-  { campo: "limiteRespuestaH", etiqueta: "Responder como tarde, antes de la sesión", unidad: "horas", min: 1, max: 168 },
-  { campo: "plazoSenalH", etiqueta: "Plazo para pagar la señal", unidad: "horas", min: 1, max: 168 },
-  { campo: "limiteSenalH", etiqueta: "Pagar como tarde, antes de la sesión", unidad: "horas", min: 1, max: 168 },
-  { campo: "porcentajeSenal", etiqueta: "Señal sugerida", unidad: "% del precio", min: 1, max: 100 },
-  { campo: "cancelacionGratisH", etiqueta: "Cancelar con devolución, hasta", unidad: "horas antes", min: 1, max: 336 },
-  { campo: "recordatorioH", etiqueta: "Enviar el recordatorio", unidad: "horas antes", min: 2, max: 360 },
-  { campo: "maxPendientes", etiqueta: "Solicitudes pendientes por cliente", unidad: "", min: 1, max: 10 },
-  { campo: "conservacionMeses", etiqueta: "Conservar los datos de clientes", unidad: "meses", min: 1, max: 36 },
-] as const satisfies readonly { campo: keyof Reglas; etiqueta: string; unidad: string; min: number; max: number }[];
+const t = (d: FormData, c: string) => String(d.get(c) ?? "").trim().replaceAll("\r\n", "\n");
+const texto = (d: FormData, campo: string, etiqueta: string, max: number) => {
+  const v = t(d, campo);
+  if (v.length > max) throw new DatosNoValidos(`${etiqueta}: el texto es demasiado largo.`);
+  return v;
+};
 
-const t = (d: FormData, c: string) => String(d.get(c) ?? "").trim();
-const obligatorio = (etiqueta: string, max: number) =>
-  z.string().min(1, `Falta rellenar: ${etiqueta}.`).max(max, `${etiqueta}: el texto es demasiado largo.`);
-
-export async function guardarEstudio(ctx: Ctx, d: FormData) {
-  await ctx.db.update(ajustes).set({
-    estudio: obligatorio("nombre del estudio", 80).parse(t(d, "estudio")),
-    productor: obligatorio("tu nombre", 80).parse(t(d, "productor")),
-    emailProductor: emailValido.parse(t(d, "email")),
-    instagram: instagramValido.parse(t(d, "instagram")),
-    direccion: obligatorio("dirección", 200).parse(t(d, "direccion")),
-    instruccionesSenal: obligatorio("cómo enviar la señal", 1000).parse(t(d, "instrucciones")),
-    condiciones: obligatorio("condiciones", 2000).parse(t(d, "condiciones")),
-  });
-}
-
-export async function guardarReglas(ctx: Ctx, d: FormData) {
-  const reglas: Reglas = { ...REGLAS_INICIALES };
-  for (const { campo, etiqueta, min, max } of NUMEROS) {
-    const n = Number(t(d, campo));
-    if (!Number.isInteger(n) || n < min || n > max || t(d, campo) === "")
-      throw new DatosNoValidos(`${etiqueta}: escribe un número entero entre ${min} y ${max}.`);
-    reglas[campo] = n;
-  }
+function leerHorario(d: FormData): Horario {
   const horario = {} as Horario;
+  const iguales = !d.has("distintas");
   DIAS.forEach((dia, i) => {
     const clave = String(i + 1) as keyof Horario;
     if (!d.has(`abre${clave}`)) {
       horario[clave] = null;
       return;
     }
-    const [desde, hasta] = [t(d, `desde${clave}`), t(d, `hasta${clave}`)];
+    const [desde, hasta] = iguales ? [t(d, "desde"), t(d, "hasta")] : [t(d, `desde${clave}`), t(d, `hasta${clave}`)];
     if (!/^([01]\d|2[0-3]):[03]0$/.test(desde) || !/^(([01]\d|2[0-3]):[03]0|24:00)$/.test(hasta))
-      throw new DatosNoValidos(`${dia}: elige las horas de apertura y cierre.`);
+      throw new DatosNoValidos(`${iguales ? "Horario" : dia}: elige las horas de apertura y cierre.`);
     horario[clave] = { desde, hasta };
   });
-  reglas.horario = horario;
+  return horario;
+}
+
+function leerTiposDe(d: FormData) {
+  const [ids, nombres, precios] = ["sesion_id", "sesion_nombre", "sesion_precio"].map((c) => d.getAll(c).map((v) => String(v).trim()));
+  return ids.flatMap((id, i) => {
+    const [nombre, precio] = [nombres[i] ?? "", precios[i] ?? ""];
+    if (!nombre && !precio) return []; // Una fila que se añadió y se dejó vacía.
+    if (!esUuid(id)) throw new DatosNoValidos("Recarga la página y vuelve a intentarlo.");
+    if (!nombre) throw new DatosNoValidos("Sesiones: falta el nombre de una.");
+    if (nombre.length > 60) throw new DatosNoValidos("Sesiones: el nombre es demasiado largo.");
+    return [{ id, nombre, precioHora: precio ? importe.parse(precio) : null, activo: true, orden: i + 1 }];
+  });
+}
+
+function leerEnlace(d: FormData) {
+  const [enlaceTexto, url] = [texto(d, "enlace_texto", "Enlace", 40), texto(d, "enlace_url", "Enlace", 500)];
+  if (!enlaceTexto && !url) return { enlaceTexto: "", enlaceUrl: "" };
+  if (!enlaceTexto || !url) throw new DatosNoValidos("Enlace: escribe el texto y la dirección, o deja los dos vacíos.");
+  const enlaceUrl = URL.parse(/^[a-z]+:/i.test(url) ? url : `https://${url}`);
+  if (enlaceUrl?.protocol !== "https:" || !enlaceUrl.hostname.includes("."))
+    throw new DatosNoValidos("Enlace: copia la dirección completa, como https://…");
+  return { enlaceTexto, enlaceUrl: enlaceUrl.href };
+}
+
+/** La foto llega ya reducida por el navegador, siempre en JPEG. */
+async function leerFoto(d: FormData) {
+  const foto = d.get("foto");
+  if (!(foto instanceof Blob) || foto.size === 0) return null;
+  const datos = Buffer.from(await foto.arrayBuffer());
+  const [ancho, alto] = [Number(t(d, "foto_ancho")), Number(t(d, "foto_alto"))];
+  const esJpeg = datos[0] === 0xff && datos[1] === 0xd8 && datos[2] === 0xff;
+  const medida = (n: number) => Number.isInteger(n) && n > 0 && n <= 4000;
+  if (!esJpeg || datos.length > MAX_FOTO || !medida(ancho) || !medida(alto)) throw new DatosNoValidos("No se ha podido usar esa foto. Prueba con otra.");
+  return { tipo: "image/jpeg" as const, datos, ancho, alto, version: createHash("sha256").update(datos).digest("hex").slice(0, 16) };
+}
+
+/** Guarda la página de Ajustes de una vez: o todo o nada. Puede quedar a medias, y entonces «faltaPorHacer» dice qué falta. */
+export async function guardarAjustes(ctx: Ctx, d: FormData) {
+  const a = await leerAjustes(ctx.db);
+  const elegidas = Object.fromEntries(
+    (Object.keys(OPCIONES) as Regla[]).map((campo) => {
+      const n = Number(t(d, campo));
+      // El valor que ya tenía vale aunque no esté en la lista.
+      if (!OPCIONES[campo].some(([v]) => v === n) && n !== a.reglas[campo]) throw new DatosNoValidos("Elige una opción de cada lista.");
+      return [campo, n];
+    }),
+  ) as Record<Regla, number>;
+  const reglas = completarReglas({ ...elegidas, zona: a.reglas.zona, horario: leerHorario(d) });
   const [problema] = problemasDeReglas(reglas);
   if (problema) throw new DatosNoValidos(problema);
-  await ctx.db.update(ajustes).set({ reglas });
-}
 
-export const leerTipos = (ctx: Ctx) => ctx.db.select().from(tiposSesion).orderBy(asc(tiposSesion.orden));
-
-export async function guardarTipo(ctx: Ctx, id: string | null, d: FormData) {
-  const precio = t(d, "precio");
+  const estudio = texto(d, "estudio", "Nombre del estudio", 80);
+  if (!estudio) throw new DatosNoValidos("Falta el nombre del estudio.");
+  const usaSenal = d.has("usa_senal");
   const valores = {
-    nombre: obligatorio("nombre de la sesión", 60).parse(t(d, "nombre")),
-    precioHora: precio ? importe.parse(precio) : null,
-    activo: d.has("activo"),
+    reglas,
+    estudio,
+    usaSenal,
+    // Al decir que no, se guarda lo que hubiera por si vuelve a pedirla.
+    ...(usaSenal && { instruccionesSenal: texto(d, "instrucciones", "Cómo enviarte la señal", 1000) }),
+    productor: texto(d, "productor", "Tu nombre", 80),
+    instagram: t(d, "instagram") ? instagramValido.parse(t(d, "instagram")) : "",
+    direccion: texto(d, "direccion", "Dirección", 200),
+    notaConfirmacion: texto(d, "nota", "Email de confirmación", 1000),
+    condiciones: texto(d, "condiciones", "Condiciones", 2000),
+    ...leerEnlace(d),
   };
-  if (id) await ctx.db.update(tiposSesion).set(valores).where(eq(tiposSesion.id, id));
-  else await ctx.db.insert(tiposSesion).values({ ...valores, activo: true, orden: (await leerTipos(ctx)).length + 1 });
+  const tipos = leerTiposDe(d);
+  const foto = await leerFoto(d);
+
+  await ctx.db.transaction(async (tx) => {
+    await tx.update(ajustes).set(valores).where(eq(ajustes.id, 1));
+    const ids = tipos.map((s) => s.id);
+    await tx.delete(tiposSesion).where(and(eq(tiposSesion.activo, true), ids.length ? notInArray(tiposSesion.id, ids) : undefined));
+    for (const { id, ...s } of tipos)
+      await tx.insert(tiposSesion).values({ id, ...s }).onConflictDoUpdate({ target: tiposSesion.id, set: s });
+    if (foto) await tx.insert(portada).values({ id: 1, ...foto }).onConflictDoUpdate({ target: portada.id, set: foto });
+    else if (d.has("sin_foto")) await tx.delete(portada);
+  });
 }
 
-export async function guardarTexto(ctx: Ctx, plantilla: string, d: FormData) {
-  if (!Object.hasOwn(PLANTILLAS, plantilla)) throw new DatosNoValidos("Ese mensaje no existe.");
-  const original = PLANTILLAS[plantilla as Plantilla];
-  const [a] = await ctx.db.select({ textos: ajustes.textos }).from(ajustes);
-  const textos = { ...a.textos };
-  // Los formularios envían los saltos de línea como \r\n.
-  const cuerpo = t(d, "cuerpo").replaceAll("\r\n", "\n");
-  const asunto = t(d, "asunto");
-  if (d.has("original") || (asunto === original.asunto && cuerpo === original.cuerpo)) {
-    delete textos[plantilla];
-  } else {
-    obligatorio("asunto", 200).parse(asunto);
-    obligatorio("mensaje", 3000).parse(cuerpo);
-    const malos = camposDesconocidos(asunto + cuerpo);
-    if (malos.length) throw new DatosNoValidos(`No existe el campo {${malos[0]}}. Usa solo los del mensaje original.`);
-    textos[plantilla] = { asunto, cuerpo };
-  }
-  await ctx.db.update(ajustes).set({ textos });
+export const leerTipos = (ctx: Ctx) =>
+  ctx.db.select().from(tiposSesion).where(eq(tiposSesion.activo, true)).orderBy(asc(tiposSesion.orden));
+
+/** Lo necesario para enseñarla, sin los datos. */
+export async function leerPortada(ctx: Pick<Ctx, "db">) {
+  const [p] = await ctx.db.select({ ancho: portada.ancho, alto: portada.alto, version: portada.version }).from(portada);
+  return p ?? null;
 }
+
+/** Cambia el email con el que entra. Solo con el código que ha llegado al nuevo: uno mal escrito le dejaría fuera. */
+export async function cambiarEmail(ctx: Ctx, d: FormData) {
+  const email = emailValido.parse(t(d, "email"));
+  const codigo = await comprobarCodigo(ctx, email, t(d, "codigo"));
+  await ctx.db.transaction(async (tx) => {
+    await tx.update(codigosAcceso).set({ usadoEn: ctx.ahora }).where(eq(codigosAcceso.id, codigo));
+    await tx.update(ajustes).set({ emailProductor: email }).where(eq(ajustes.id, 1));
+  });
+}
+
+export const emailNuevo = (d: FormData) => emailValido.parse(t(d, "email"));

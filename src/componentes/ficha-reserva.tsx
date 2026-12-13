@@ -273,7 +273,7 @@ export function DetalleReserva({
         </div>
 
         <div className="empty:hidden">
-          {porResponder && (
+          {porResponder && a.usaSenal && (
             <Desplegable titulo="Pedir señal">
               <p className="max-w-[60ch]">
                 El cliente recibirá tus instrucciones de pago. Cuando te llegue el dinero, vuelve aquí y márcalo.
@@ -308,7 +308,7 @@ export function DetalleReserva({
                     </select>
                   </label>
                 </div>
-                <CampoImporte valor="" />
+                {a.usaSenal && <CampoImporte valor="" />}
               </Formulario>
             </Desplegable>
           )}

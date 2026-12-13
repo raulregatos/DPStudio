@@ -3,22 +3,21 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Respuesta } from "@/componentes/formulario";
-import { guardarEstudio, guardarReglas, guardarTexto, guardarTipo } from "@/servicios/ajustes";
+import { pedirCodigo } from "@/servicios/acceso";
+import { cambiarEmail, emailNuevo, guardarAjustes } from "@/servicios/ajustes";
 import { desconectar, empezarConexion } from "@/servicios/conexion";
-import { esUuid } from "@/servicios/claves";
 import type { Ctx } from "@/servicios/contexto";
 import { mensajeDeError } from "@/servicios/formularios";
-import { DatosNoValidos } from "@/servicios/reservas";
 import { contextoDelProductor, guardarEstadoGoogle } from "@/servicios/sesion-web";
 
-async function guardar(hacer: (ctx: Ctx) => Promise<void>): Promise<Respuesta> {
+async function guardar(hacer: (ctx: Ctx) => Promise<void>, hecho = "Guardado."): Promise<Respuesta> {
   try {
     await hacer(await contextoDelProductor());
   } catch (e) {
     return { error: mensajeDeError(e) };
   }
-  revalidatePath("/panel", "layout");
-  return { hecho: "Guardado." };
+  revalidatePath("/", "layout");
+  return { hecho };
 }
 
 export async function accionConectar(): Promise<Respuesta> {
@@ -34,12 +33,15 @@ export async function accionConectar(): Promise<Respuesta> {
 }
 export const accionDesconectar = async () => guardar(desconectar);
 
-export const accionEstudio = async (_: Respuesta, d: FormData) => guardar((ctx) => guardarEstudio(ctx, d));
-export const accionReglas = async (_: Respuesta, d: FormData) => guardar((ctx) => guardarReglas(ctx, d));
-export const accionTexto = async (plantilla: string, _: Respuesta, d: FormData) =>
-  guardar((ctx) => guardarTexto(ctx, plantilla, d));
-export const accionTipo = async (id: string | null, _: Respuesta, d: FormData) =>
-  guardar((ctx) => {
-    if (id !== null && !esUuid(id)) throw new DatosNoValidos("Ese tipo de sesión no existe.");
-    return guardarTipo(ctx, id, d);
-  });
+export const accionAjustes = async (_: Respuesta, d: FormData) => guardar((ctx) => guardarAjustes(ctx, d));
+
+/** Primero envía el código al email nuevo; con él, lo cambia. */
+export const accionCodigoEmail = async (d: FormData): Promise<Respuesta> => {
+  try {
+    await pedirCodigo(await contextoDelProductor(), emailNuevo(d), "entrar en tu panel con este email");
+    return null;
+  } catch (e) {
+    return { error: mensajeDeError(e) };
+  }
+};
+export const accionEmail = async (d: FormData) => guardar((ctx) => cambiarEmail(ctx, d), "Cambiado. La próxima vez entra con este email.");

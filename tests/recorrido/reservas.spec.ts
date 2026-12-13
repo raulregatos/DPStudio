@@ -237,23 +237,3 @@ test("el calendario manda: evento encima, evento borrado y desconexión", async 
   await expect(page.getByText("Ahora mismo no se pueden pedir sesiones")).toBeVisible();
   await pulsarEnDev(page, "Volver a conectar", "Calendario conectado");
 });
-
-test("ajustes: un error no borra lo escrito y los cambios llegan al cliente", async ({ page }) => {
-  await entrar(page);
-  await page.goto("/panel/ajustes");
-  const recordatorio = page.getByLabel("Enviar el recordatorio");
-  await recordatorio.fill("24");
-  await page.getByRole("button", { name: "Guardar horario y plazos" }).click();
-  await expect(page.getByText("El recordatorio debe salir antes")).toBeVisible();
-  await expect(recordatorio).toHaveValue("24");
-  await recordatorio.fill("72");
-  await page.getByLabel("Duración mínima").fill("3");
-  await page.getByRole("button", { name: "Guardar horario y plazos" }).click();
-  await expect(page.getByText("Guardado.")).toBeVisible();
-  await page.goto("/");
-  await expect(page.getByText("3 horas", { exact: true })).toBeVisible();
-  await page.goto("/panel/ajustes");
-  await page.getByLabel("Duración mínima").fill("2");
-  await page.getByRole("button", { name: "Guardar horario y plazos" }).click();
-  await expect(page.getByText("Guardado.")).toBeVisible();
-});

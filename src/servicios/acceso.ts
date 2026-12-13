@@ -34,7 +34,7 @@ async function crearCodigo(ctx: Ctx, uso: "cliente" | "productor", email: string
 }
 
 /** Envía al cliente el código que demuestra que el email es suyo. */
-export async function pedirCodigo(ctx: Ctx, email: string) {
+export async function pedirCodigo(ctx: Ctx, email: string, para = "terminar tu solicitud") {
   if (!(await dentroDelLimite(ctx, "cliente", email)))
     throw new AccesoDenegado("Se han pedido demasiados códigos. Espera un rato y vuelve a intentarlo.");
   const { estudio } = await leerAjustes(ctx.db);
@@ -44,7 +44,7 @@ export async function pedirCodigo(ctx: Ctx, email: string) {
     clave: `codigo:${c.id}`,
     para: email,
     asunto: `${codigo} es tu código para ${estudio}`,
-    cuerpo: `Escribe este código para terminar tu solicitud: ${codigo}\n\nCaduca en ${VALIDEZ_MIN} minutos. Si no lo has pedido tú, ignora este mensaje.`,
+    cuerpo: `Escribe este código para ${para}: ${codigo}\n\nCaduca en ${VALIDEZ_MIN} minutos. Si no lo has pedido tú, ignora este mensaje.`,
     creadoEn: ctx.ahora,
   });
   await enviarPendientes(ctx);

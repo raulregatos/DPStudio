@@ -1,5 +1,10 @@
 export { REGLAS_INICIALES } from "./tipos";
 
+/** Para quien no pide señales. */
+export const CONDICIONES_SIN_SENAL =
+  "Tu solicitud no es firme hasta que el estudio la confirme. Si no puedes venir, cancela cuanto antes, como tarde " +
+  "{horas} horas antes de la sesión.";
+
 /** {horas} se sustituye por el plazo de cancelación vigente. */
 export const CONDICIONES_INICIALES =
   "Tu solicitud no es firme hasta que el estudio la confirme. Si se te pide una señal, se descuenta del " +

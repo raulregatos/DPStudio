@@ -5,6 +5,7 @@ import { clientes, codigosAcceso, historialReserva, reservas, tiposSesion } from
 import { prepararAgenda } from "@/dominio/agenda";
 import { chocan, diasAbiertos, duracionValida, huecoValido, iniciosLibres, ocupadosDelDia } from "@/dominio/disponibilidad";
 import { HORA, MINUTO, plazoRespuesta, sumarHoras } from "@/dominio/plazos";
+import { CONDICIONES_INICIALES, CONDICIONES_SIN_SENAL } from "@/dominio/iniciales";
 import type { Dia } from "@/dominio/semana";
 import { ESTADOS_PENDIENTES, ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import { AccionNoPermitida, aplicar, estaVencida, type Accion } from "@/dominio/transiciones";
@@ -13,6 +14,7 @@ import { AccesoDenegado, comprobarCodigo } from "./acceso";
 import { conflictosManuales, eventosPropios, finConMargen, ocupados, sincronizar } from "./agenda";
 import { enviarPendientes, guardarAviso, type Cliente, type Reserva } from "./avisos";
 import { leerAjustes, type Ajustes, type Ctx } from "./contexto";
+import { faltaPorHacer } from "./puesta";
 
 export class HuecoOcupado extends Error {
   constructor(mensaje = "Ese hueco acaba de ocuparse. Elige otro.") {
@@ -26,21 +28,34 @@ export class DatosNoValidos extends Error {}
 /** Errores pensados para que los lea la persona. El resto son fallos nuestros. */
 export const esErrorPrevisto = (e: unknown): e is Error =>
   e instanceof AccionNoPermitida ||
+  e instanceof EstudioSinPreparar ||
   e instanceof HuecoOcupado ||
   e instanceof ConflictoCalendario ||
   e instanceof DatosNoValidos ||
   e instanceof AccesoDenegado ||
   e instanceof CalendarioNoDisponible;
 
+/** Las que se escriben solas según pida señal o no. */
+export const condicionesAutomaticas = (a: Pick<Ajustes, "usaSenal">) => (a.usaSenal ? CONDICIONES_INICIALES : CONDICIONES_SIN_SENAL);
+export const condicionesPropias = (a: Ajustes) => (a.condiciones === CONDICIONES_INICIALES ? "" : a.condiciones);
 export const condicionesVigentes = (a: Ajustes) =>
-  a.condiciones.replaceAll("{horas}", String(a.reglas.cancelacionGratisH));
+  (condicionesPropias(a) || condicionesAutomaticas(a)).replaceAll("{horas}", String(a.reglas.cancelacionGratisH));
+
+/** Con la puesta en marcha a medias no se aceptan solicitudes. */
+export class EstudioSinPreparar extends Error {}
+async function exigirPreparado(ctx: Ctx, a: Ajustes) {
+  if ((await faltaPorHacer(ctx, a)).some((f) => f.donde !== "calendario")) // El calendario da su propio error al leerlo.
+    throw new EstudioSinPreparar("Ahora mismo no se pueden pedir sesiones. Vuelve a intentarlo más tarde.");
+}
 
 /**
  * La agenda que ve el cliente: las horas de inicio libres para una duración y qué tramos están ocupados.
  * De lo ocupado solo se sabe cuándo, nunca qué es.
  */
 export async function huecosLibres(ctx: Ctx, minutos: number): Promise<Dia[]> {
-  const { reglas } = await leerAjustes(ctx.db);
+  const a = await leerAjustes(ctx.db);
+  const { reglas } = a;
+  await exigirPreparado(ctx, a);
   if (!duracionValida(minutos, reglas)) throw new DatosNoValidos("Elige una duración de la lista.");
   await caducarVencidas(ctx);
   const ocupado = await ocupados(ctx, ctx.ahora, sumarHoras(ctx.ahora, (reglas.antelacionMaxDias + 1) * 24));
@@ -65,6 +80,7 @@ export interface DatosSolicitud {
 
 export async function solicitar(ctx: Ctx, d: DatosSolicitud): Promise<Reserva> {
   const a = await leerAjustes(ctx.db);
+  await exigirPreparado(ctx, a);
   const [tipo] = await ctx.db
     .select()
     .from(tiposSesion)
