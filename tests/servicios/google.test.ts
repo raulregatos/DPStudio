@@ -80,7 +80,7 @@ describe("conexión", () => {
     expect(g.valor).not.toContain("permiso");
     // Las tareas de conexión usan el reloj real, anterior a la sesión.
     expect(google.vivos()).toMatchObject([
-      { id: r.id.replaceAll("-", ""), summary: "Ana · Grabación", description: expect.stringContaining(`/panel/reservas/${r.id}`) },
+      { id: r.id.replaceAll("-", ""), summary: "@ana · Grabación", description: expect.stringContaining(`/panel/reservas/${r.id}`) },
     ]);
   });
 
@@ -168,9 +168,9 @@ describe("reservas en Google", () => {
   it("no duplica el evento y lo actualiza al confirmar", async () => {
     const r = await reserva("solicitada");
     await Promise.all([sincronizar(ctx, r.id), sincronizar(ctx, r.id)]);
-    expect(google.vivos()).toMatchObject([{ summary: "PENDIENTE · Ana · Grabación" }]);
+    expect(google.vivos()).toMatchObject([{ summary: "PENDIENTE · @ana · Grabación" }]);
     await ejecutar(ctx, r.id, { tipo: "confirmar" });
-    expect(google.vivos()).toMatchObject([{ summary: "Ana · Grabación" }]);
+    expect(google.vivos()).toMatchObject([{ summary: "@ana · Grabación" }]);
   });
 
   it("borra el evento al rechazar, también si ya no estaba", async () => {

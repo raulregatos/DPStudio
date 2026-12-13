@@ -45,7 +45,7 @@ describe("solicitud", () => {
   it("bloquea el hueco, lo lleva al calendario y avisa a los dos", async () => {
     const r = await pedir(base, "ana@x.test");
     const [ev] = await base.db.select().from(calendarioSimulado);
-    expect(ev).toMatchObject({ reservaId: r.id, firme: false, titulo: "PENDIENTE · Ana · " + r.tipoNombre });
+    expect(ev).toMatchObject({ reservaId: r.id, firme: false, titulo: "PENDIENTE · @ana.canta · " + r.tipoNombre });
     expect(await asuntos("ana@x.test")).toContain("Solicitud enviada, pendiente de confirmar");
     expect(await asuntos(PROD)).toEqual(["Ana pide sesión el jueves 21 de enero, 16:00-19:00"]);
     const dia = (await huecosLibres(base, 120)).find((d) => d.fecha === "2027-01-21")!;
@@ -221,7 +221,7 @@ describe("tarea periódica", () => {
     expect(await asuntos("a@x.test")).toContain("¿Sigue en pie la sesión del jueves?");
     await ejecutarTareas(en(r.fin));
     await ejecutar(en(r.fin), r.id, { tipo: "no_presentado" });
-    expect(await antecedentes(en(r.fin), r.clienteId, 12)).toEqual({ realizadas: 0, ausencias: 1, tardias: 0 });
+    expect((await antecedentes(en(r.fin), [r.clienteId], 12))(r.clienteId)).toEqual({ realizadas: 0, ausencias: 1, tardias: 0 });
   });
 
   it("detecta que el productor ha movido o borrado el evento, sin cancelar nada", async () => {

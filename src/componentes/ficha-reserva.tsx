@@ -3,12 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { diasAbiertos } from "@/dominio/disponibilidad";
 import { dinero, duracionMin, fechaHora, precioSesion } from "@/dominio/formato";
-import { DIAS_PARA_MARCAR_AUSENCIA, ESTADOS_PENDIENTES } from "@/dominio/tipos";
+import { DIAS_PARA_MARCAR_AUSENCIA, ESTADOS_PENDIENTES, ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import { pideAsistencia } from "@/dominio/transiciones";
 import { conflictosManuales } from "@/servicios/agenda";
 import { enlaceChat, enlacePerfil, textoCausa, textoSenal, type Reserva } from "@/servicios/avisos";
 import { leerAjustes, type Ajustes, type Ctx } from "@/servicios/contexto";
-import { antecedentes, caducarVencidas, leerHistorial, leerReserva } from "@/servicios/reservas";
+import type { EventoCalendario } from "@/integraciones/calendario";
+import { antecedentes, caducarVencidas, leerHistorial, leerReserva, type Antecedentes, type Ficha } from "@/servicios/reservas";
 import { Cuando } from "./cuando";
 import { Desplegable, Formulario, type AccionFormulario } from "./formulario";
 import { PistaReserva } from "./pista-reserva";
@@ -37,7 +38,7 @@ const HISTORIAL: Record<string, string> = {
   recrear: "Recuperaste la reserva caducada",
 };
 
-function situacion(r: Reserva, a: Ajustes): string {
+export function situacion(r: Reserva, a: Ajustes): string {
   const limite = r.venceEn ? fechaHora(r.venceEn, a.reglas.zona) : "";
   switch (r.estado) {
     case "solicitada":
@@ -128,30 +129,77 @@ export async function FichaReserva({
     );
 
   const [previas, historial] = await Promise.all([
-    antecedentes(ctx, c.id, a.reglas.conservacionMeses),
+    antecedentes(ctx, [c.id], a.reglas.conservacionMeses),
     leerHistorial(ctx, r.id),
   ]);
-  const activa = ["solicitada", "esperando_senal", "confirmada"].includes(r.estado);
+  const activa = ESTADOS_QUE_BLOQUEAN.includes(r.estado);
   // Sin conexión con el calendario, la ficha sigue abriéndose.
   const otros = activa ? await conflictosManuales(ctx, r).catch(() => []) : [];
+
+  return (
+    <div className="@container grid grid-cols-1 gap-7">
+      {cabecera}
+      {cuando}
+      <DetalleReserva ficha={ficha} ajustes={a} ahora={ctx.ahora} previas={previas(c.id)} otros={otros} accion={accion} directo={directo} />
+      {directo ? (
+        alPanel
+      ) : (
+        <section>
+          <h2>Qué ha pasado</h2>
+          <ol className="mt-3 grid gap-1.5">
+            {historial.map((h) => (
+              <li key={h.id} className="grid sm:grid-cols-[17rem_1fr]">
+                <time className="text-tenue tabular-nums" dateTime={h.en.toISOString()}>
+                  {fechaHora(h.en, z)}
+                </time>
+                {HISTORIAL[h.accion] ?? h.accion}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** Qué se sabe del cliente y todo lo que se puede hacer. Lo comparten la ficha y la lista del panel. */
+export function DetalleReserva({
+  ficha: { reserva: r, cliente: c },
+  ajustes: a,
+  ahora,
+  previas,
+  otros,
+  accion,
+  directo = false,
+  enLista = false,
+}: {
+  ficha: Ficha;
+  ajustes: Ajustes;
+  ahora: Date;
+  previas: Antecedentes;
+  otros: EventoCalendario[];
+  accion: (nombre: string) => AccionFormulario;
+  directo?: boolean;
+  /** En la lista, aceptar y el aviso de que coincide con otro evento ya están a la vista. */
+  enLista?: boolean;
+}) {
+  const z = a.reglas.zona;
+  const activa = ESTADOS_QUE_BLOQUEAN.includes(r.estado);
   const precio = r.precioHora === null ? null : precioSesion(r.precioHora, r.inicio, r.fin);
   const sugerida = precio === null ? "" : String(Math.round((precio * a.reglas.porcentajeSenal) / 10_000));
   const porResponder = r.estado === "solicitada" && !r.propuestaPendiente;
-  const empezada = ctx.ahora >= r.inicio;
+  const empezada = ahora >= r.inicio;
   const puedeMarcarAusencia =
     (r.estado === "realizada" || (r.estado === "confirmada" && empezada)) &&
-    ctx.ahora.getTime() <= r.fin.getTime() + DIAS_PARA_MARCAR_AUSENCIA * 86_400_000;
+    ahora.getTime() <= r.fin.getTime() + DIAS_PARA_MARCAR_AUSENCIA * 86_400_000;
   const visto = otros.length > 0 && <input type="hidden" name="visto" value="1" />;
   const minutos = (r.fin.getTime() - r.inicio.getTime()) / 60_000;
   const local = DateTime.fromJSDate(r.inicio, { zone: z });
-  const dias = diasAbiertos(a.reglas, ctx.ahora);
+  const dias = diasAbiertos(a.reglas, ahora);
 
   return (
-    <div className="grid grid-cols-1 gap-7">
-      {cabecera}
-      {cuando}
-
-      {otros.length > 0 && (
+    <>
+      {!enLista && otros.length > 0 && (
         <p className="aviso">
           Tienes {otros.map((o) => `«${o.titulo}»`).join(", ")} en el calendario a esa hora. Si sigues, se solaparán.
         </p>
@@ -167,7 +215,7 @@ export async function FichaReserva({
         </section>
       )}
 
-      <section className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+      <section className="grid grid-cols-2 gap-x-6 gap-y-4 @lg:grid-cols-3">
         <div className="col-span-full empty:hidden">
           {r.descripcion && <p className="max-w-[65ch] whitespace-pre-line">«{r.descripcion}»</p>}
           {r.referenciaUrl && (
@@ -194,7 +242,7 @@ export async function FichaReserva({
             <p>{dinero(precio)}</p>
           </div>
         )}
-        <div className="max-sm:col-span-full">
+        <div className="@max-lg:col-span-full">
           <p className="text-tenue">Contacto</p>
           <p className="break-words">
             <a className="enlace" href={enlacePerfil(c.instagram)} target="_blank" rel="noreferrer">
@@ -210,12 +258,12 @@ export async function FichaReserva({
 
       <section className="grid grid-cols-1 gap-4">
         <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-start">
-          {porResponder && (
-            <Formulario accion={accion("confirmar")} boton={otros.length ? "Confirmar de todas formas" : "Confirmar"}>
+          {!enLista && porResponder && (
+            <Formulario accion={accion("confirmar")} boton={otros.length ? "Aceptar de todas formas" : "Aceptar"}>
               {visto}
             </Formulario>
           )}
-          {r.estado === "esperando_senal" && <Formulario accion={accion("senal_recibida")} boton="Señal recibida" />}
+          {r.estado === "esperando_senal" && !(enLista && r.senalDeclaradaEn) && <Formulario accion={accion("senal_recibida")} boton="Señal recibida" />}
           {r.estado === "esperando_senal" && r.senalDeclaradaEn && (
             <Formulario accion={accion("senal_no_llegada")} boton="No me ha llegado" clase="boton boton-claro" />
           )}
@@ -240,7 +288,7 @@ export async function FichaReserva({
             <Desplegable titulo="Proponer otra hora">
               <p className="max-w-[60ch]">El hueco actual quedará libre y guardaremos el nuevo hasta que el cliente conteste.</p>
               <Formulario accion={accion("proponer")} boton="Proponer esta hora">
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-4 @lg:grid-cols-3">
                   <label className="grid gap-1.5">
                     <span className="font-semibold">Día</span>
                     <input className="campo" type="date" name="fecha" required defaultValue={local.toISODate()!} min={dias[0]} />
@@ -300,25 +348,7 @@ export async function FichaReserva({
           )}
         </div>
       </section>
-
-      {directo ? (
-        alPanel
-      ) : (
-        <section>
-          <h2>Qué ha pasado</h2>
-          <ol className="mt-3 grid gap-1.5">
-            {historial.map((h) => (
-              <li key={h.id} className="grid sm:grid-cols-[17rem_1fr]">
-                <time className="text-tenue tabular-nums" dateTime={h.en.toISOString()}>
-                  {fechaHora(h.en, z)}
-                </time>
-                {HISTORIAL[h.accion] ?? h.accion}
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-    </div>
+    </>
   );
 }
 

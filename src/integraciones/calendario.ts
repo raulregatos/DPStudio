@@ -14,6 +14,8 @@ export interface EventoCalendario {
 export interface EventoReserva {
   reservaId: string;
   titulo: string;
+  /** Su nombre, que en el título no cabe. */
+  cliente: string;
   inicio: Date;
   fin: Date;
   firme: boolean;

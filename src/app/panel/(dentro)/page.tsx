@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { clipDe, PistaReserva } from "@/componentes/pista-reserva";
-import { fechaCorta, fechaHora, hora } from "@/dominio/formato";
-import type { Estado, Reglas } from "@/dominio/tipos";
+import { AgendaProductor, FilaReserva, RespuestaRapida, type Bloque } from "@/componentes/agenda-productor";
+import { DetalleReserva, situacion } from "@/componentes/ficha-reserva";
+import { Desplegable } from "@/componentes/formulario";
+import { dinero, fechaCorta, hora, precioSesion } from "@/dominio/formato";
+import { ESTADOS_QUE_BLOQUEAN, type Estado } from "@/dominio/tipos";
 import { pideAsistencia } from "@/dominio/transiciones";
-import { leerAjustes } from "@/servicios/contexto";
-import { caducarVencidas, listarPanel, type Ficha } from "@/servicios/reservas";
+import { esBeta } from "@/servicios/contexto";
+import { leerPanel, type Ficha } from "@/servicios/reservas";
 import { paginaDelProductor } from "@/servicios/sesion-web";
+import { accionProductor } from "./acciones";
 
 export const dynamic = "force-dynamic";
 
@@ -22,124 +25,161 @@ const esperaRespuesta = ({ reserva: r }: Ficha) =>
 
 export default async function Agenda() {
   const ctx = await paginaDelProductor("/panel");
-  await caducarVencidas(ctx);
-  const { reglas, estudio } = await leerAjustes(ctx.db);
-  const { activas, cerradas } = await listarPanel(ctx);
-  const z = reglas.zona;
+  const { ajustes: a, activas, cerradas, previas, agenda, propios } = await leerPanel(ctx);
+  const z = a.reglas.zona;
   const porResponder = activas
     .filter(esperaRespuesta)
-    .sort((a, b) => (a.reserva.venceEn?.getTime() ?? 0) - (b.reserva.venceEn?.getTime() ?? 0));
+    .sort((x, y) => (x.reserva.venceEn?.getTime() ?? 0) - (y.reserva.venceEn?.getTime() ?? 0));
   const delCliente = activas.filter((f) => f.reserva.estado !== "confirmada" && !esperaRespuesta(f));
   const confirmadas = activas.filter((f) => f.reserva.estado === "confirmada");
-  const limite = (f: Ficha) => (f.reserva.venceEn ? `antes del ${fechaHora(f.reserva.venceEn, z)}` : "");
+  const limite = (f: Ficha) => (f.reserva.venceEn ? `antes del ${fechaCorta(f.reserva.venceEn, z)}, ${hora(f.reserva.venceEn, z)}` : "");
+
+  const bloques = agenda.colocadas.map(({ cosa, fecha, desde, hasta, nivel }): Bloque => {
+    const sitio = { fecha, desde, hasta, nivel };
+    if (!cosa.reserva) return { ...sitio, id: cosa.evento.id, reserva: false, titulo: cosa.evento.titulo, detalle: "", aspecto: "propio" };
+    const { reserva: r, cliente: c } = cosa.ficha;
+    const pendiente = r.estado === "solicitada" || r.estado === "esperando_senal";
+    return { ...sitio, id: r.id, reserva: true, titulo: `@${c.instagram}`, detalle: r.tipoNombre, aspecto: pendiente ? "pendiente" : "firme" };
+  });
+
+  const fila = (f: Ficha, nota: string) => {
+    const { reserva: r, cliente: c } = f;
+    const otros = ESTADOS_QUE_BLOQUEAN.includes(r.estado) ? (propios ?? []).filter((e) => e.inicio < r.fin && e.fin > r.inicio) : [];
+    const rapida = esperaRespuesta(f);
+    const precio = r.precioHora === null ? null : precioSesion(r.precioHora, r.inicio, r.fin);
+    const cuando = `${fechaCorta(r.inicio, z)}, ${hora(r.inicio, z)}-${hora(r.fin, z)}`;
+    return (
+      <FilaReserva
+        key={r.id}
+        id={r.id}
+        resumen={
+          <span className="grid min-w-0 gap-0.5">
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+              <strong className="font-bold break-all">@{c.instagram}</strong>
+              <span>{c.nombre}</span>
+            </span>
+            <span className="tabular-nums">{cuando}</span>
+            <span className="text-tenue">
+              {r.tipoNombre}
+              {precio !== null && `, ${dinero(precio)}`}
+            </span>
+            {nota && <span className={rapida ? "font-medium" : "text-tenue"}>{nota}</span>}
+            {rapida && otros.length > 0 && (
+              <span className="font-medium">Tienes {otros.map((o) => `«${o.titulo}»`).join(", ")} a esa hora.</span>
+            )}
+          </span>
+        }
+        accion={
+          rapida &&
+          (r.estado === "solicitada" ? (
+            <RespuestaRapida
+              accion={accionProductor.bind(null, r.id, "confirmar")}
+              boton={otros.length > 0 ? "Aceptar de todas formas" : "Aceptar"}
+              visto={otros.length > 0}
+              hecho={`Aceptada: @${c.instagram}, ${cuando}. Le llega un email.`}
+            />
+          ) : (
+            <RespuestaRapida
+              accion={accionProductor.bind(null, r.id, "senal_recibida")}
+              boton="Señal recibida"
+              visto={false}
+              hecho={`Confirmada: @${c.instagram}, ${cuando}. Le llega un email.`}
+            />
+          ))
+        }
+      >
+        {!rapida && <p>{situacion(r, a)}</p>}
+        <DetalleReserva
+          ficha={f}
+          ajustes={a}
+          ahora={ctx.ahora}
+          previas={previas(c.id)}
+          otros={otros}
+          accion={(nombre) => accionProductor.bind(null, r.id, nombre)}
+          enLista
+        />
+      </FilaReserva>
+    );
+  };
 
   return (
-    <div className="grid gap-10">
-      <h1>
-        {porResponder.length === 0
-          ? "Nada por responder"
-          : porResponder.length === 1
-            ? "Una solicitud espera tu respuesta"
-            : `${porResponder.length} solicitudes esperan tu respuesta`}
-      </h1>
-
-      {porResponder.length > 0 && (
-        <Lista fichas={porResponder} reglas={reglas} grande nota={(f) =>
-          f.reserva.senalDeclaradaEn ? `Dice que ha pagado. Compruébalo ${limite(f)}` : `Responde ${limite(f)}`
-        } />
-      )}
-
-      {delCliente.length > 0 && (
-        <section className="grid gap-3">
-          <h2>Esperando al cliente</h2>
-          <Lista fichas={delCliente} reglas={reglas} nota={(f) =>
-            f.reserva.propuestaPendiente ? `Tiene que aceptar la otra hora ${limite(f)}` : `Tiene que enviar la señal ${limite(f)}`
-          } />
-        </section>
-      )}
-
-      <section className="grid gap-3">
-        <h2>Próximas sesiones</h2>
-        {confirmadas.length === 0 ? (
-          <p className="max-w-[60ch]">
-            Aún no hay ninguna. Pon el enlace de {estudio} en tu bio de Instagram y en la respuesta automática para que
-            lleguen solicitudes.
-          </p>
-        ) : (
-          <Lista fichas={confirmadas} reglas={reglas} nota={({ reserva: r }) =>
-            r.desajuste
-              ? "El evento del calendario ha cambiado. Revísala"
-              : r.asistenciaEn
-                ? "Ha confirmado que viene"
-                : pideAsistencia(r)
-                  ? "Aún no ha contestado al recordatorio"
-                  : ""
-          } />
-        )}
-      </section>
-
-      {cerradas.length > 0 && (
-        <section className="grid gap-3">
-          <h2>Últimos 30 días</h2>
-          <Lista fichas={cerradas} reglas={reglas} nota={({ reserva: r }) => CERRADA[r.estado] ?? ""} />
-        </section>
-      )}
-    </div>
-  );
-}
-
-function Lista({
-  fichas,
-  reglas,
-  nota,
-  grande = false,
-}: {
-  fichas: Ficha[];
-  reglas: Reglas;
-  nota: (f: Ficha) => string;
-  grande?: boolean;
-}) {
-  const z = reglas.zona;
-  return (
-    <ul className={grande ? "" : "-mx-(--lado) divide-y divide-tinta border-y border-tinta"}>
-      {fichas.map((f) => {
-        const { reserva: r, cliente: c } = f;
-        const cuando = `${fechaCorta(r.inicio, z)}, ${hora(r.inicio, z)}-${hora(r.fin, z)}`;
-        return (
-          <li key={r.id}>
-            <Link
-              href={`/panel/reservas/${r.id}`}
-              className={grande ? "panel grid grid-cols-1 gap-3 hover:bg-gris" : "grid gap-x-6 px-(--lado) py-3 hover:bg-gris sm:grid-cols-[15rem_1fr]"}
-            >
-              {grande ? (
-                <>
-                  <span className="text-xl font-semibold tracking-tight">{c.nombre}, {r.tipoNombre.toLowerCase()}</span>
-                  <span>{cuando}</span>
-                  <PistaReserva reserva={r} reglas={reglas} />
-                  <span className="font-medium">{nota(f)}</span>
-                </>
-              ) : (
-                <>
-                  <span className="flex items-center gap-2 tabular-nums">
-                    <Muestra aspecto={clipDe(r).aspecto} />
-                    {cuando}
-                  </span>
-                  <span>
-                    <strong className="font-semibold">{c.nombre}</strong>, {r.tipoNombre.toLowerCase()}
-                    {nota(f) && <span className="block text-tenue">{nota(f)}</span>}
-                  </span>
-                </>
-              )}
+    <AgendaProductor
+      dias={agenda.dias}
+      escala={agenda.escala}
+      bloques={bloques}
+      aviso={
+        propios === null && (
+          <p className="agenda-aviso">
+            {esBeta() && !ctx.google
+              ? "Todavía nadie puede pedir sesiones: falta conectar tu Google Calendar. "
+              : "Ahora no se ve tu Google Calendar, y sin él nadie puede pedir sesiones. "}
+            <Link href="/panel/ajustes" className="enlace">
+              Ir a Ajustes
             </Link>
-          </li>
-        );
-      })}
-    </ul>
+          </p>
+        )
+      }
+      pendientes={
+        <>
+          <h1>
+            {porResponder.length === 0
+              ? "Nada por responder"
+              : porResponder.length === 1
+                ? "Una solicitud espera tu respuesta"
+                : `${porResponder.length} solicitudes esperan tu respuesta`}
+          </h1>
+          {porResponder.length > 0 && (
+            <ul>
+              {porResponder.map((f) =>
+                fila(f, f.reserva.senalDeclaradaEn ? `Dice que ha pagado. Compruébalo ${limite(f)}` : `Responde ${limite(f)}`),
+              )}
+            </ul>
+          )}
+        </>
+      }
+      resto={
+        <>
+          {delCliente.length > 0 && (
+            <section>
+              <h2>Esperando al cliente</h2>
+              <ul>
+                {delCliente.map((f) =>
+                  fila(f, f.reserva.propuestaPendiente ? `Tiene que aceptar la otra hora ${limite(f)}` : `Tiene que enviar la señal ${limite(f)}`),
+                )}
+              </ul>
+            </section>
+          )}
+          <section>
+            <h2>Próximas sesiones</h2>
+            {confirmadas.length === 0 ? (
+              <p className="agenda-vacio">Aún no hay ninguna. Aparecerán aquí cuando aceptes una solicitud.</p>
+            ) : (
+              <ul>
+                {confirmadas.map((f) => {
+                  const r = f.reserva;
+                  return fila(
+                    f,
+                    r.desajuste
+                      ? "El evento del calendario ha cambiado. Revísala"
+                      : r.asistenciaEn
+                        ? "Ha confirmado que viene"
+                        : pideAsistencia(r)
+                          ? "Aún no ha contestado al recordatorio"
+                          : "",
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+          {cerradas.length > 0 && (
+            <section className="agenda-cerradas">
+              <Desplegable titulo="Últimos 30 días">
+                <ul>{cerradas.map((f) => fila(f, CERRADA[f.reserva.estado] ?? ""))}</ul>
+              </Desplegable>
+            </section>
+          )}
+        </>
+      }
+    />
   );
 }
-
-/** El piloto: encendido cuando la sesión es firme. */
-const COLOR = { pendiente: "border-3 border-rojo", firme: "bg-rojo", cerrado: "bg-[#9a9a9a]" };
-const Muestra = ({ aspecto }: { aspecto: "pendiente" | "firme" | "cerrado" }) => (
-  <span aria-hidden="true" className={`size-3 shrink-0 ${COLOR[aspecto]}`} />
-);

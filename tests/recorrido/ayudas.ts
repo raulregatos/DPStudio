@@ -71,6 +71,14 @@ export async function codigo(page: Page, email: string) {
   await page.getByRole("button", { name: "Enviar solicitud" }).click();
 }
 
+/** La reserva de alguien en la lista del panel. */
+export const enLista = (page: Page, quien: string) => page.locator(".agenda-fila").filter({ hasText: quien });
+export async function desplegar(page: Page, quien: string) {
+  const boton = enLista(page, quien).locator(".agenda-resumen");
+  await boton.click();
+  await expect(boton).toHaveAttribute("aria-expanded", "true");
+}
+
 export async function entrar(page: Page) {
   await page.goto("/panel");
   await page.getByLabel("Email del estudio").fill(PRODUCTOR);

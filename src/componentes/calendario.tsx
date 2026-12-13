@@ -1,9 +1,10 @@
 "use client";
 
-import { animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { animate, motion, useMotionValue } from "motion/react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { duracionMin } from "@/dominio/formato";
 import { escalaComun, inicioEn, masCercano, reloj, zonaEn, type DiaCal, type Inicio } from "@/dominio/semana";
+import { Cabeceras, Columnas, Tira, useTira } from "./rejilla";
 
 interface Props {
   dias: DiaCal[];
@@ -38,9 +39,6 @@ interface Gesto {
 const BORDE = 28;
 const ESPERA_BORDE = 300;
 const ELASTICO = 0.2;
-const mes = new Intl.DateTimeFormat("es-ES", { month: "short", timeZone: "UTC" });
-const semana = new Intl.DateTimeFormat("es-ES", { weekday: "short", timeZone: "UTC" });
-const mediodia = (fecha: string) => new Date(`${fecha}T12:00:00Z`);
 const limitar = (v: number, max: number) => (v < 0 ? v * ELASTICO : v > max ? max + (v - max) * ELASTICO : v);
 
 /**
@@ -49,8 +47,10 @@ const limitar = (v: number, max: number) => (v < 0 ? v * ELASTICO : v > max ? ma
  * Quien no pueda usar el puntero elige el día y la hora debajo del calendario.
  */
 export function Calendario({ dias, minutos, titulo, fecha, inicio, elegir, avisar, children }: Props) {
+  const escala = useMemo(() => escalaComun(dias), [dias]);
   const tira = useRef<HTMLDivElement>(null);
   const zona = useRef<HTMLDivElement>(null);
+  const { medida, quieto, enseñarDia, alDesplazar, fechas } = useTira(dias, escala, tira, zona);
   const bloque = useRef<HTMLDivElement>(null);
   const sombra = useRef<HTMLDivElement>(null);
   const gesto = useRef<Gesto | null>(null);
@@ -59,25 +59,9 @@ export function Calendario({ dias, minutos, titulo, fecha, inicio, elegir, avisa
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const texto = useMotionValue("");
-  const quieto = useReducedMotion();
-  const [medida, setMedida] = useState<{ ancho: number; hora: number; visibles: number } | null>(null);
-  const [primera, setPrimera] = useState(0);
 
-  const escala = useMemo(() => escalaComun(dias), [dias]);
   const col = dias.findIndex((d) => d.inicios.some((i) => i.iso === inicio));
   const elegido = dias[col]?.inicios.find((i) => i.iso === inicio);
-
-  useEffect(() => {
-    const medir = () => {
-      const [z, t] = [zona.current!, tira.current!];
-      const ancho = z.getBoundingClientRect().width / dias.length;
-      setMedida({ ancho, hora: (z.clientHeight / (escala.hasta - escala.desde)) * 60, visibles: Math.round((t.clientWidth - z.offsetLeft) / ancho) });
-    };
-    const o = new ResizeObserver(medir);
-    o.observe(zona.current!);
-    o.observe(tira.current!);
-    return () => o.disconnect();
-  }, [dias.length, escala]);
 
   const punto = (c: number, min: number) => ({ px: c * medida!.ancho, py: ((min - escala.desde) / 60) * medida!.hora });
   const franja = (min: number) => `${reloj(min)} – ${reloj(min + minutos)}`;
@@ -129,15 +113,10 @@ export function Calendario({ dias, minutos, titulo, fecha, inicio, elegir, avisa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [medida, elegido?.iso, col, minutos]);
 
-  const irA = (c: number, suave = true) =>
-    tira.current!.scrollTo({ left: c * medida!.ancho, behavior: suave && !quieto ? "smooth" : "instant" });
-
   // Si el día se elige fuera del calendario, hay que enseñarlo.
   const colFecha = dias.findIndex((d) => d.fecha === fecha);
   useEffect(() => {
-    if (!medida || colFecha < 0 || gesto.current) return;
-    const desde = Math.round(tira.current!.scrollLeft / medida.ancho);
-    if (colFecha < desde || colFecha >= desde + medida.visibles) irA(Math.min(colFecha, dias.length - medida.visibles));
+    if (!gesto.current) enseñarDia(colFecha);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [colFecha, medida]);
 
@@ -253,39 +232,20 @@ export function Calendario({ dias, minutos, titulo, fecha, inicio, elegir, avisa
     elegir(d.fecha, i.iso);
   };
 
-  const ultima = dias.length - (medida?.visibles ?? dias.length);
-  const a = mediodia(dias[primera].fecha);
-  const b = mediodia(dias[Math.min(primera + (medida?.visibles ?? 1), dias.length) - 1].fecha);
-  const mover = (pasos: number) => irA(Math.min(Math.max(primera + pasos * medida!.visibles, 0), ultima));
-
   return (
     <div className="cal">
       <div className="cal-mandos">
         {children}
-        <div className="cal-fechas">
-          <button type="button" className="boton-icono" aria-label="Días anteriores" disabled={primera <= 0} onClick={() => mover(-1)}>
-            <Flecha trazo="M13 4 7 10l6 6" />
-          </button>
-          <p className="min-w-28 text-center font-semibold uppercase">
-            {a.getUTCDate()}
-            {a.getUTCMonth() !== b.getUTCMonth() && ` ${mes.format(a)}`} – {b.getUTCDate()} {mes.format(b)}
-          </p>
-          <button type="button" className="boton-icono" aria-label="Días siguientes" disabled={primera >= ultima} onClick={() => mover(1)}>
-            <Flecha trazo="m7 4 6 6-6 6" />
-          </button>
-        </div>
+        {fechas}
       </div>
 
-      <div
+      <Tira
         ref={tira}
-        className="cal-tira"
-        role="group"
+        dias={dias}
+        escala={escala}
         aria-label="Calendario. Elige también el día y la hora debajo"
-        tabIndex={-1}
-        onScroll={() => medida && setPrimera(Math.min(Math.max(Math.round(tira.current!.scrollLeft / medida.ancho), 0), Math.max(ultima, 0)))}
-        style={{ "--n": dias.length, "--horas-dia": (escala.hasta - escala.desde) / 60 } as React.CSSProperties}
+        onScroll={alDesplazar}
       >
-        <Horas {...escala} />
         <div className="cal-cuerpo" aria-hidden="true">
           <Cabeceras dias={dias} />
           <div
@@ -349,58 +309,7 @@ export function Calendario({ dias, minutos, titulo, fecha, inicio, elegir, avisa
             )}
           </div>
         </div>
-      </div>
+      </Tira>
     </div>
   );
 }
-
-export const Flecha = ({ trazo }: { trazo: string }) => (
-  <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-[1.5]">
-    <path d={trazo} />
-  </svg>
-);
-
-const Horas = memo(function Horas({ desde, hasta }: { desde: number; hasta: number }) {
-  return (
-    <div className="cal-horas" aria-hidden="true">
-      {Array.from({ length: (hasta - desde) / 60 }, (_, i) => (
-        <span key={i}>{desde / 60 + i}</span>
-      ))}
-    </div>
-  );
-});
-
-const Cabeceras = memo(function Cabeceras({ dias }: { dias: DiaCal[] }) {
-  return (
-    <div className="cal-cabeceras">
-      {dias.map((d) => (
-        <div key={d.fecha} data-fecha={d.fecha}>
-          {semana.format(mediodia(d.fecha))} <strong>{Number(d.fecha.slice(8))}</strong>
-        </div>
-      ))}
-    </div>
-  );
-});
-
-const Columnas = memo(function Columnas({ dias, desde, hasta }: { dias: DiaCal[]; desde: number; hasta: number }) {
-  const lugar = (a: number, b: number) => ({
-    top: `${((a - desde) / (hasta - desde)) * 100}%`,
-    height: `${((b - a) / (hasta - desde)) * 100}%`,
-  });
-  return (
-    <div className="cal-columnas">
-      {dias.map((d) => (
-        <div key={d.fecha}>
-          {d.abre > desde && <i className="cerrado" style={lugar(desde, d.abre)} />}
-          {d.cierra < hasta && <i className="cerrado" style={lugar(d.cierra, hasta)} />}
-          {d.pronto > d.abre && <i className="cerrado" style={lugar(d.abre, d.pronto)} />}
-          {d.ocupados.map(([a, b]) => (
-            <i key={a} className="ocupado" style={lugar(a, b)}>
-              <span>Ocupado</span>
-            </i>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-});
