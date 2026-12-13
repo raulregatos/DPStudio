@@ -186,10 +186,10 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
               <p>{new Intl.ListFormat("es-ES").format(tipos.map((t, i) => (i ? t.nombre.toLowerCase() : t.nombre)))}</p>
               <p className="portada-con">Sesiones con {productor}</p>
               <a href="#reservar">Reservar &gt;</a>
-              <a className="portada-beats" href={BEATS} target="_blank" rel="noreferrer">
-                Catálogo de beats &gt;
-              </a>
             </div>
+            <a className="portada-beats" href={BEATS} target="_blank" rel="noreferrer">
+              Catálogo de beats &gt;
+            </a>
           </div>
 
           <section id="reservar" aria-labelledby="titulo-reserva">
