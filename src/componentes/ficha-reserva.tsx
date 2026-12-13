@@ -1,14 +1,13 @@
 import { DateTime } from "luxon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { diasAbiertos } from "@/dominio/disponibilidad";
+import { diasAbiertos, type Intervalo } from "@/dominio/disponibilidad";
 import { dinero, duracionMin, fechaHora, precioSesion } from "@/dominio/formato";
 import { DIAS_PARA_MARCAR_AUSENCIA, ESTADOS_PENDIENTES, ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import { pideAsistencia } from "@/dominio/transiciones";
 import { conflictosManuales } from "@/servicios/agenda";
 import { enlaceChat, enlacePerfil, textoCausa, textoSenal, type Reserva } from "@/servicios/avisos";
 import { leerAjustes, type Ajustes, type Ctx } from "@/servicios/contexto";
-import type { EventoCalendario } from "@/integraciones/calendario";
 import { antecedentes, caducarVencidas, leerHistorial, leerReserva, type Antecedentes, type Ficha } from "@/servicios/reservas";
 import { Cuando } from "./cuando";
 import { Desplegable, Formulario, type AccionFormulario } from "./formulario";
@@ -177,7 +176,8 @@ export function DetalleReserva({
   ajustes: Ajustes;
   ahora: Date;
   previas: Antecedentes;
-  otros: EventoCalendario[];
+  /** Lo que tiene en su calendario a la misma hora. */
+  otros: Intervalo[];
   accion: (nombre: string) => AccionFormulario;
   directo?: boolean;
   /** En la lista, aceptar y el aviso de que coincide con otro evento ya están a la vista. */
@@ -201,7 +201,7 @@ export function DetalleReserva({
     <>
       {!enLista && otros.length > 0 && (
         <p className="aviso">
-          Tienes {otros.map((o) => `«${o.titulo}»`).join(", ")} en el calendario a esa hora. Si sigues, se solaparán.
+          Ya tienes algo en tu calendario a esa hora. Si sigues, se solaparán.
         </p>
       )}
       {!directo && r.desajuste && activa && (

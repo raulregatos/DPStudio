@@ -36,11 +36,9 @@ export default async function Agenda() {
   const limite = (f: Ficha) => (f.reserva.venceEn ? `antes del ${fechaCorta(f.reserva.venceEn, z)}, ${hora(f.reserva.venceEn, z)}` : "");
 
   const bloques = agenda.colocadas.map(({ cosa, fecha, desde, hasta, nivel }): Bloque => {
-    const sitio = { fecha, desde, hasta, nivel };
-    if (!cosa.reserva) return { ...sitio, id: cosa.evento.id, reserva: false, titulo: cosa.evento.titulo, detalle: "", aspecto: "propio" };
     const { reserva: r, cliente: c } = cosa.ficha;
     const pendiente = r.estado === "solicitada" || r.estado === "esperando_senal";
-    return { ...sitio, id: r.id, reserva: true, titulo: `@${c.instagram}`, detalle: r.tipoNombre, aspecto: pendiente ? "pendiente" : "firme" };
+    return { fecha, desde, hasta, nivel, id: r.id, titulo: `@${c.instagram}`, detalle: r.tipoNombre, aspecto: pendiente ? "pendiente" : "firme" };
   });
 
   const fila = (f: Ficha, nota: string) => {
@@ -66,7 +64,7 @@ export default async function Agenda() {
             </span>
             {nota && <span className={rapida ? "font-medium" : "text-tenue"}>{nota}</span>}
             {rapida && otros.length > 0 && (
-              <span className="font-medium">Tienes {otros.map((o) => `«${o.titulo}»`).join(", ")} a esa hora.</span>
+              <span className="font-medium">Ya tienes algo en tu calendario a esa hora.</span>
             )}
           </span>
         }

@@ -31,11 +31,14 @@ export async function ocupados(ctx: Ctx, desde: Date, hasta: Date, excluir?: str
   return [...activas.filter((r) => r.id !== excluir), ...manuales];
 }
 
-/** Lo que el productor ha apuntado a mano en su calendario: todo menos las reservas. */
-export async function eventosPropios(ctx: Ctx, desde: Date, hasta: Date): Promise<EventoCalendario[]> {
+/**
+ * Cuándo está ocupado por algo que no es una reserva. Solo las horas: qué es se queda en su Google Calendar
+ * y no sale de aquí.
+ */
+export async function eventosPropios(ctx: Ctx, desde: Date, hasta: Date): Promise<Intervalo[]> {
   const eventos = await ctx.calendario.eventos(desde, hasta);
   const conocidas = await reservasConocidas(ctx, eventos);
-  return eventos.filter((e) => !e.reservaId || !conocidas.has(e.reservaId));
+  return eventos.filter((e) => !e.reservaId || !conocidas.has(e.reservaId)).map(({ inicio, fin }) => ({ inicio, fin }));
 }
 
 export const conflictosManuales = (ctx: Ctx, r: Intervalo) => eventosPropios(ctx, r.inicio, r.fin);

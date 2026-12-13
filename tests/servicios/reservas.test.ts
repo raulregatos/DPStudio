@@ -171,7 +171,7 @@ describe("respuesta del productor", () => {
   it("avisa si hay otro evento a esa hora antes de confirmar", async () => {
     const r = await pedir(base, "a@x.test");
     await base.db.insert(calendarioSimulado).values({ titulo: "Dentista", inicio: JUEVES_16, fin: sumarHoras(JUEVES_16, 1) });
-    await expect(ejecutar(tras(1), r.id, { tipo: "confirmar" })).rejects.toThrow("Dentista");
+    await expect(ejecutar(tras(1), r.id, { tipo: "confirmar" })).rejects.toThrow("Ya tienes algo en tu calendario");
     await expect(ejecutar(tras(1), r.id, { tipo: "confirmar" }, { conflictoVisto: true })).resolves.toBeTruthy();
   });
 

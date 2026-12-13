@@ -3,6 +3,7 @@ import { leerPortada, leerTipos } from "@/servicios/ajustes";
 import { crearContexto, esPrueba, leerAjustes } from "@/servicios/contexto";
 import { condicionesVigentes } from "@/servicios/reservas";
 import { Barra } from "@/componentes/barra";
+import { CambiarTema } from "@/componentes/tema";
 import { enlaceChat, enlacePerfil } from "@/servicios/avisos";
 import { Solicitud } from "./solicitud";
 
@@ -49,6 +50,7 @@ export default async function Inicio() {
             </a>
           )}
           <a href="/privacidad">Privacidad</a>
+          <CambiarTema />
         </p>
       </footer>
     </>

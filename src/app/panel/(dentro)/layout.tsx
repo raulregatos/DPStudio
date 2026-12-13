@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Barra } from "@/componentes/barra";
+import { CambiarTema } from "@/componentes/tema";
 import { crearContexto, leerAjustes } from "@/servicios/contexto";
 import { accionSalir } from "./acciones";
 
@@ -20,6 +21,7 @@ export default async function Marco({ children }: { children: React.ReactNode })
           </>
         }
       >
+        <CambiarTema corto />
         <form action={accionSalir}>
           <button>Salir</button>
         </form>
