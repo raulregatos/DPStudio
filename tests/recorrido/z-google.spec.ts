@@ -57,4 +57,6 @@ test("Google Calendar: conectar, usar, perder el permiso y desconectar", async (
 test("Google Calendar: la vuelta exige haber entrado en el panel", async ({ page }) => {
   await page.goto("/panel/calendario/vuelta?code=bueno&state=x");
   await expect(page).toHaveURL(/\/panel\/entrar/);
+  const r = await page.request.get("/panel/calendario/vuelta?code=bueno&state=x", { maxRedirects: 0 });
+  expect(r.headers().location).toBe("/panel/ajustes");
 });

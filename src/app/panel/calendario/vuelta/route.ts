@@ -15,10 +15,8 @@ export async function GET(peticion: NextRequest) {
   const esperado = galletas.get(COOKIE_GOOGLE)?.value;
   galletas.delete({ name: COOKIE_GOOGLE, path: "/panel/calendario" });
   let aviso = "";
-  let base = peticion.nextUrl.origin;
   try {
     const ctx = await contextoDelProductor();
-    base = ctx.urlBase;
     const codigo = q.get("code");
     // Solo vale la vuelta de una conexión que empezó en este navegador.
     if (!esperado || !coincide(esperado, q.get("state") ?? "")) aviso = "La conexión ha caducado. Empieza de nuevo.";
@@ -30,5 +28,6 @@ export async function GET(peticion: NextRequest) {
   const nombre = `${COOKIE_GOOGLE}_aviso`;
   if (aviso) galletas.set(nombre, aviso, { httpOnly: true, sameSite: "lax", path: "/panel", maxAge: 60 });
   else galletas.delete({ name: nombre, path: "/panel" });
-  return NextResponse.redirect(new URL("/panel/ajustes", base));
+  // Sin dominio: detrás de un alojamiento, el servidor solo conoce su dirección interna.
+  return new NextResponse(null, { status: 307, headers: { Location: "/panel/ajustes" } });
 }
