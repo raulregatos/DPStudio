@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["@electric-sql/pglite"],
+  serverExternalPackages: ["@electric-sql/pglite", "pg"],
   // Las pruebas usan otra carpeta para poder correr con la web abierta.
   distDir: process.env.CARPETA_NEXT || ".next",
   poweredByHeader: false,
@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
           // Los enlaces privados llevan la clave en la dirección: no debe salir del sitio.
           { key: "Referrer-Policy", value: "same-origin" },
           { key: "X-Frame-Options", value: "DENY" },
+          // Que no salga en los buscadores. Quitar al abrirla a clientes de verdad.
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
           { key: "X-Content-Type-Options", value: "nosniff" },
         ],
       },

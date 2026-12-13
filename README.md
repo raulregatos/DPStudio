@@ -2,7 +2,7 @@
 
 El cliente llega desde Instagram, pide un hueco libre y el productor decide. Qué hace y por qué está en [docs/definicion-producto.md](docs/definicion-producto.md).
 
-> **Esta versión es solo para probar en tu equipo.** La web no está publicada y los emails no se envían, así que no sirve todavía para reservas reales. El calendario es de prueba hasta que [conectes Google Calendar](docs/conectar-google-calendar.md). Para enseñarla a otras personas durante un rato, con emails de verdad, sigue [la guía de la sesión de prueba](docs/sesion-de-prueba.md).
+> **Está en pruebas.** Con `pnpm dev` todo es local: los emails no se envían y el calendario es de prueba hasta que [conectes Google Calendar](docs/conectar-google-calendar.md). Para enseñarla un rato desde tu equipo, sigue [la guía de la sesión de prueba](docs/sesion-de-prueba.md). Para dejarla encendida con gente de confianza, [la de la beta](docs/beta.md).
 
 ## Arrancar
 
@@ -54,13 +54,13 @@ Los datos se guardan en `.datos/`. Para empezar de cero, usa el botón del final
 
 ## Qué falta para publicarla
 
-La versión de producción se niega a arrancar las páginas hasta que existan estas conexiones, para que nadie la use con un calendario de mentira.
+Con `BETA=1` ya funciona publicada, para gente de confianza. Para clientes de verdad falta:
 
 - [x] **Google Calendar:** [conectado](docs/conectar-google-calendar.md) y probado con una cuenta real. Al publicar, hay que autorizar también la dirección real en Google y sacar el proyecto del modo de pruebas.
-- [ ] **Email:** para la sesión de prueba sale desde Gmail. Para clientes, una clase que cumpla `Correo` (`src/integraciones/correo.ts`) y un dominio verificado.
-- [ ] **Base de datos:** cambiar PGlite por un Postgres alojado en `src/db/index.ts`. El esquema no cambia.
-- [ ] **Tarea periódica:** algo que ejecute `ejecutarTareas` cada pocos minutos. En local lo hace el propio servidor (`src/instrumentation.ts`).
-- [ ] **Alojamiento y dominio**, con `URL_BASE` apuntando a la dirección real.
+- [ ] **Email:** en la beta sale de una cuenta de Gmail. Para clientes, una clase que cumpla `Correo` (`src/integraciones/correo.ts`) y un dominio verificado.
+- [x] **Base de datos:** Postgres alojado (`abrirPostgres` en `src/db/index.ts`). Faltan copias automáticas: ahora se hacen con `pnpm copia`.
+- [x] **Tarea periódica:** dentro del propio servidor (`src/instrumentation.ts`), que debe estar siempre encendido.
+- [ ] **Alojamiento de pago y dominio:** el plan gratuito de Render no es para producción.
 - [ ] **Revisión legal** de la señal, la cancelación y la privacidad.
 - [ ] **Prueba en Instagram:** respuesta automática en conversaciones nuevas y antiguas, y el enlace directo al chat en iPhone y Android.
 

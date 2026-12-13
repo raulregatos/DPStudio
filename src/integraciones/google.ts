@@ -49,7 +49,7 @@ export function urlPermiso(c: Credenciales, vuelta: string, estado: string): str
   return url.toString();
 }
 
-async function pedir(url: string, opciones: RequestInit): Promise<Response> {
+export async function pedir(url: string, opciones: RequestInit): Promise<Response> {
   try {
     return await fetch(url, { ...opciones, cache: "no-store", signal: AbortSignal.timeout(10_000) });
   } catch (e) {
@@ -130,42 +130,40 @@ interface Lista {
 // Claves de una hora, compartidas entre peticiones. Van con el reloj real, no con el de pruebas.
 const claves = new Map<string, { valor: string; caduca: number }>();
 
+/** Cambia el permiso duradero por una clave de una hora. */
+export async function claveDeAcceso(credenciales: Credenciales | null, permiso: string | null): Promise<string> {
+  if (!credenciales || !permiso) throw new PermisoRetirado();
+  const guardada = claves.get(permiso);
+  if (guardada && guardada.caduca > Date.now()) return guardada.valor;
+  const r = await pedir(
+    CLAVES(),
+    formulario({ client_id: credenciales.id, client_secret: credenciales.secreto, refresh_token: permiso, grant_type: "refresh_token" }),
+  );
+  const d = (await r.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error?: string };
+  if (d.error === "invalid_grant" || d.error === "invalid_client" || d.error === "unauthorized_client") throw new PermisoRetirado();
+  if (!r.ok || !d.access_token) throw new CalendarioNoDisponible();
+  claves.set(permiso, { valor: d.access_token, caduca: Date.now() + ((d.expires_in ?? 3600) - 60) * 1000 });
+  return d.access_token;
+}
+export const olvidarClave = (permiso: string) => claves.delete(permiso);
+
 export class CalendarioGoogle implements Calendario {
   constructor(
     private credenciales: Credenciales | null,
     private permiso: string | null,
   ) {}
 
-  private async clave(): Promise<string> {
-    if (!this.credenciales || !this.permiso) throw new PermisoRetirado();
-    const guardada = claves.get(this.permiso);
-    if (guardada && guardada.caduca > Date.now()) return guardada.valor;
-    const r = await pedir(
-      CLAVES(),
-      formulario({
-        client_id: this.credenciales.id, client_secret: this.credenciales.secreto,
-        refresh_token: this.permiso, grant_type: "refresh_token",
-      }),
-    );
-    const d = (await r.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error?: string };
-    if (d.error === "invalid_grant" || d.error === "invalid_client" || d.error === "unauthorized_client")
-      throw new PermisoRetirado();
-    if (!r.ok || !d.access_token) throw new CalendarioNoDisponible();
-    claves.set(this.permiso, { valor: d.access_token, caduca: Date.now() + ((d.expires_in ?? 3600) - 60) * 1000 });
-    return d.access_token;
-  }
-
   /** Devuelve la respuesta si va bien o si el código está entre los `admitidos`. */
   private async llamar(ruta: string, opciones: RequestInit = {}, admitidos: number[] = []): Promise<Response> {
     for (let intento = 0; ; intento++) {
       const r = await pedir(EVENTOS() + ruta, {
         ...opciones,
-        headers: { Authorization: `Bearer ${await this.clave()}`, "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${await claveDeAcceso(this.credenciales, this.permiso)}`, "Content-Type": "application/json" },
       });
       if (r.ok || admitidos.includes(r.status)) return r;
       if (r.status === 401) {
         // La clave puede haberse anulado antes de tiempo: se pide otra una vez.
-        claves.delete(this.permiso!);
+        olvidarClave(this.permiso!);
         if (intento === 0) continue;
         throw new PermisoRetirado();
       }

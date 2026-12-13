@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { asc, eq } from "drizzle-orm";
 import { tiposSesion } from "@/db/esquema";
-import { crearContexto, leerAjustes } from "@/servicios/contexto";
+import { crearContexto, esPrueba, leerAjustes } from "@/servicios/contexto";
 import { condicionesVigentes } from "@/servicios/reservas";
 import { Barra } from "@/componentes/barra";
 import { enlaceChat, enlacePerfil } from "@/servicios/avisos";
@@ -38,7 +38,7 @@ export default async function Inicio() {
         maximo={a.reglas.duracionMaxH * 60}
       />
       <footer className="pie">
-        <p className="flex min-h-11 items-center">© {a.estudio}</p>
+        <p className="flex min-h-11 items-center">© {a.estudio}{esPrueba() && ". Versión de prueba"}</p>
         <p className="flex flex-wrap gap-x-6">
           <a href={enlaceChat(a.instagram)} target="_blank" rel="noreferrer">
             Contacto por Instagram

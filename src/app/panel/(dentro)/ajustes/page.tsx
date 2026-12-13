@@ -1,7 +1,7 @@
 import { Desplegable, Formulario } from "@/componentes/formulario";
 import { DIAS, leerTipos, NUMEROS } from "@/servicios/ajustes";
 import { direccionDeVuelta, estadoConexion, type EstadoConexion } from "@/servicios/conexion";
-import { esPrototipo, leerAjustes } from "@/servicios/contexto";
+import { esBeta, esPrueba, leerAjustes } from "@/servicios/contexto";
 import { PLANTILLAS, type Plantilla } from "@/servicios/plantillas";
 import { leerAvisoGoogle, paginaDelProductor } from "@/servicios/sesion-web";
 import type { Horario } from "@/dominio/tipos";
@@ -33,9 +33,9 @@ export default async function Ajustes() {
           Copia este mensaje en la respuesta instantánea de tu cuenta profesional, desde Meta Business Suite. Pon también
           el enlace en tu bio.
         </p>
-        {(esPrototipo() || new URL(ctx.urlBase).hostname === "localhost") && (
+        {(esPrueba() || new URL(ctx.urlBase).hostname === "localhost") && (
           <p className="aviso">
-            Todavía no lo copies: este enlace es temporal, hasta que publiques la herramienta.
+            Todavía no lo copies: la web está en pruebas, solo para gente de confianza.
           </p>
         )}
         <p className="max-w-[65ch] border border-tinta p-4 whitespace-pre-line select-all">{respuestaInstagram}</p>
@@ -164,8 +164,8 @@ function Conexion({ estado: e, aviso, vuelta }: { estado: EstadoConexion; aviso?
   const desconectar = (
     <Desplegable titulo="Desconectar">
       <p className="max-w-[65ch]">
-        La herramienta dejará de ver tu agenda y volverá al calendario de prueba. Los eventos que ya están en Google se
-        quedan ahí.
+        La herramienta dejará de ver tu agenda{esBeta() ? " y nadie podrá pedir sesiones hasta que conectes otra" : " y volverá al calendario de prueba"}.
+        Los eventos que ya están en Google se quedan ahí.
       </p>
       <Formulario accion={accionDesconectar} boton="Desconectar Google Calendar" clase="boton boton-rec" />
     </Desplegable>
@@ -195,8 +195,9 @@ function Conexion({ estado: e, aviso, vuelta }: { estado: EstadoConexion; aviso?
       return (
         <>
           <p className="max-w-[65ch]">
-            Ahora se usa un calendario de prueba. Conecta el tuyo para que tus eventos quiten huecos y las sesiones
-            aparezcan en él. Se usa el calendario principal de la cuenta que elijas.
+            {esBeta() ? "Todavía nadie puede pedir sesiones." : "Ahora se usa un calendario de prueba."} Conecta el tuyo para
+            que tus eventos quiten huecos y las sesiones aparezcan en él. Se usa el calendario principal de la cuenta que
+            elijas.
           </p>
           {e.reservasActivas > 0 && (
             <p className="aviso">

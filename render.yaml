@@ -1,0 +1,30 @@
+# Cómo publica Render la beta. Pasos en docs/beta.md. Aquí no va ninguna clave: las que llevan «sync: false» se escriben en Render.
+services:
+  - type: web
+    name: studio-mantotheplug
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: commit # Subir a main es publicar.
+    # Render instala en modo producción y faltarían TypeScript y Tailwind.
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm build
+    startCommand: pnpm exec next start -H 0.0.0.0
+    healthCheckPath: /api/salud
+    envVars:
+      - key: BETA
+        value: "1"
+      - key: NODE_VERSION
+        value: 24.14.1
+      - key: DATABASE_URL
+        sync: false
+      - key: EMAIL_PRODUCTOR
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_USUARIO
+        sync: false
+      - key: GMAIL_PERMISO
+        sync: false

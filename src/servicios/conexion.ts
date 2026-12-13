@@ -58,7 +58,7 @@ export type EstadoConexion =
   | { tipo: "fallo"; mensaje: string };
 
 export async function estadoConexion(ctx: Ctx): Promise<EstadoConexion> {
-  if (!(ctx.calendario instanceof CalendarioGoogle)) {
+  if (!ctx.google || !(ctx.calendario instanceof CalendarioGoogle)) {
     if (!leerCredenciales()) return { tipo: "sin_credenciales" };
     const [{ n }] = await ctx.db.select({ n: count() }).from(reservas).where(activas(ctx));
     return { tipo: "prueba", reservasActivas: n };
