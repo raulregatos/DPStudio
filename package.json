@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev -H localhost",
     "prototipo": "node scripts/prototipo.mjs",
+    "permiso-correo": "node scripts/permiso-correo.mjs",
     "build": "next build",
     "start": "next start -H localhost",
     "lint": "eslint",
