@@ -19,8 +19,8 @@ export default async function Ajustes() {
   const [conexion, avisoGoogle] = await Promise.all([estadoConexion(ctx), leerAvisoGoogle()]);
   const respuestaInstagram = `¡Hola! Gracias por escribir 🎙️\nSi quieres sesión en el estudio, mira los huecos libres y haz tu solicitud aquí:\n${ctx.urlBase}\nTe confirmo yo personalmente. Si es por otra cosa, cuéntame por aquí y te leo en cuanto pueda.`;
   return (
-    <div className="grid grid-cols-1 gap-4">
-      <h1 className="mb-1">Ajustes</h1>
+    <div className="grid grid-cols-1">
+      <h1 className="mb-6">Ajustes</h1>
 
       <section className="panel grid grid-cols-1 gap-5">
         <h2>Google Calendar</h2>
@@ -38,7 +38,7 @@ export default async function Ajustes() {
             Todavía no lo copies: este enlace solo funciona en tu equipo, hasta que publiques la herramienta.
           </p>
         )}
-        <p className="max-w-[65ch] rounded-lg bg-pieza p-4 whitespace-pre-line select-all">{respuestaInstagram}</p>
+        <p className="max-w-[65ch] border border-tinta p-4 whitespace-pre-line select-all">{respuestaInstagram}</p>
       </section>
 
       <section className="panel grid grid-cols-1 gap-5">
@@ -65,7 +65,7 @@ export default async function Ajustes() {
       <section className="panel grid grid-cols-1 gap-5">
         <h2>Tipos de sesión</h2>
         {[...tipos, null].map((s) => (
-          <div key={s?.id ?? `nuevo-${tipos.length}`} className="rounded-lg bg-pieza p-4">
+          <div key={s?.id ?? `nuevo-${tipos.length}`} className="border-t border-tinta pt-4">
             <Formulario accion={accionTipo.bind(null, s?.id ?? null)} boton={s ? "Guardar" : "Añadir tipo de sesión"} clase="boton boton-claro">
               <div className="grid items-end gap-4 sm:grid-cols-[1fr_10rem_auto]">
                 <Campo nombre="nombre" etiqueta={s ? "Nombre" : "Nombre del nuevo tipo"} valor={s?.nombre ?? ""} />
@@ -132,8 +132,8 @@ export default async function Ajustes() {
           Los campos entre llaves, como {"{nombre}"}, se rellenan solos. Los botones se añaden al final del mensaje.
         </p>
         {(["cliente", "productor"] as const).map((para) => (
-          <div key={para} className="grid grid-cols-1 gap-1">
-            <h3 className="mb-1 font-semibold">{para === "cliente" ? "Para el cliente" : "Para ti"}</h3>
+          <div key={para} className="grid grid-cols-1">
+            <h3 className="mb-2 font-semibold">{para === "cliente" ? "Para el cliente" : "Para ti"}</h3>
             {(Object.keys(PLANTILLAS) as Plantilla[])
               .filter((p) => PLANTILLAS[p].para === para)
               .map((p) => {

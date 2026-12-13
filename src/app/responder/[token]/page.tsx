@@ -19,7 +19,7 @@ export default async function Responder({ params }: { params: Promise<{ token: s
   return (
     <>
       <Barra estudio={estudio} />
-      <main className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
+      <main className="pagina">
         <FichaReserva ctx={ctx} id={id} accion={(nombre) => accionDirecta.bind(null, token, nombre)} directo />
       </main>
     </>

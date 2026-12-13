@@ -28,7 +28,7 @@ async function sembrar(db: Db) {
   const nuevos = await db
     .insert(esquema.ajustes)
     .values({
-      estudio: "Tu estudio",
+      estudio: "MANTOTHEPLUGG",
       productor: "Álex",
       emailProductor: "productor@ejemplo.test",
       instagram: "tu_estudio",

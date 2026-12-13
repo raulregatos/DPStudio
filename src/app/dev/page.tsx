@@ -2,7 +2,7 @@ import { desc, eq, gt } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Barra } from "@/componentes/barra";
+import { Barra, IrAReservar } from "@/componentes/barra";
 import { Formulario } from "@/componentes/formulario";
 import { calendarioSimulado, correos, entorno } from "@/db/esquema";
 import { fechaCorta, fechaHora, hora } from "@/dominio/formato";
@@ -30,8 +30,8 @@ export default async function Pruebas() {
 
   return (
     <>
-      <Barra estudio={a.estudio} ancho="max-w-5xl" />
-      <main className="mx-auto grid max-w-5xl grid-cols-1 gap-10 px-4 py-6 sm:py-8">
+      <Barra estudio={a.estudio} izquierda={<IrAReservar />} />
+      <main className="pagina pagina-ancha grid grid-cols-1 content-start gap-10">
         <div>
           <h1>Banco de pruebas</h1>
           <p className="mt-3 max-w-[65ch]">
@@ -62,7 +62,7 @@ export default async function Pruebas() {
             <h2>Buzón</h2>
             {mensajes.length === 0 && <p>Vacío. Haz una solicitud desde la página del cliente.</p>}
             {mensajes.map((m) => (
-              <article key={m.id} className="panel grid gap-2" data-para={m.para}>
+              <article key={m.id} className="grid gap-2 border-t border-tinta pt-4" data-para={m.para}>
                 <p className="text-base text-tenue">
                   Para {m.para === a.emailProductor ? "el productor" : m.para}, {fechaHora(m.creadoEn, z)}
                 </p>
@@ -90,11 +90,11 @@ export default async function Pruebas() {
               </p>
             ) : (
               <>
-                {caido && <p className="font-medium text-rec">Desconectado: el cliente no puede pedir sesiones.</p>}
-                <ul className="grid gap-1">
-                  {eventos.length === 0 && <li className="text-tenue">No hay ningún evento.</li>}
+                {caido && <p className="font-medium underline">Desconectado: el cliente no puede pedir sesiones.</p>}
+                <ul className="divide-y divide-tinta border-y border-tinta">
+                  {eventos.length === 0 && <li className="py-3 text-tenue">No hay ningún evento.</li>}
                   {eventos.map((e) => (
-                    <li key={e.id} className="grid gap-2 rounded-lg bg-pista px-4 py-3">
+                    <li key={e.id} className="grid gap-2 py-3">
                       <span>
                         <strong>{e.titulo}</strong>
                         <br />

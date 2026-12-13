@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Barra } from "@/componentes/barra";
+import { Barra, IrAReservar } from "@/componentes/barra";
 import { Formulario } from "@/componentes/formulario";
 import { rutaSegura } from "@/servicios/acceso";
 import { crearContexto, leerAjustes } from "@/servicios/contexto";
@@ -15,8 +15,8 @@ export default async function Entrar({ searchParams }: { searchParams: Busqueda 
   const { estudio } = await leerAjustes((await crearContexto()).db);
   return (
     <>
-      <Barra estudio={estudio} ancho="max-w-md" />
-      <main className="mx-auto grid max-w-md gap-6 px-4 py-10 sm:py-20">
+      <Barra estudio={estudio} izquierda={<IrAReservar />} />
+      <main className="pagina pagina-estrecha grid content-start gap-6">
         {typeof token === "string" ? (
           <>
             <h1>Entra en tu panel</h1>

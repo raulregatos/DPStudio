@@ -8,7 +8,7 @@ export function Cuando({ inicio, fin, zona, tachado = false }: { inicio: Date; f
         <span className="sr-only">, </span>
       </span>
       <span className="contador block">
-        de {hora(inicio, zona)} a {hora(fin, zona)}
+        {hora(inicio, zona)} a {hora(fin, zona)}
       </span>
     </p>
   );

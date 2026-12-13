@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Barra } from "@/componentes/barra";
+import { Barra, IrAReservar } from "@/componentes/barra";
 import { Cuando } from "@/componentes/cuando";
 import { Desplegable, Formulario } from "@/componentes/formulario";
 import { PistaReserva } from "@/componentes/pista-reserva";
@@ -74,8 +74,8 @@ export default async function PaginaReserva({ params }: { params: Promise<{ toke
 
   return (
     <>
-      <Barra estudio={a.estudio} ancho="max-w-2xl" />
-      <main className="mx-auto grid max-w-2xl grid-cols-1 gap-7 px-4 py-6 sm:py-10">
+      <Barra estudio={a.estudio} izquierda={<IrAReservar />} />
+      <main className="pagina grid grid-cols-1 content-start gap-7">
         <div>
           <h1>{titulo}</h1>
           <p className="mt-2 max-w-[60ch] text-tenue">{detalle}</p>
@@ -117,7 +117,7 @@ export default async function PaginaReserva({ params }: { params: Promise<{ toke
           </section>
         )}
         {r.estado === "confirmada" && r.asistenciaEn && ctx.ahora < r.inicio && (
-          <p className="font-medium text-firme">Has confirmado que vienes.</p>
+          <p className="font-semibold">Has confirmado que vienes.</p>
         )}
 
         {activa && !r.propuestaPendiente && (

@@ -1,0 +1,198 @@
+import { expect, test, type Page } from "@playwright/test";
+import { elegirDia, elegirHora, pulsarEnDev } from "./ayudas";
+
+const bloque = (page: Page) => page.getByTestId("sesion");
+const dia = (page: Page) => page.getByLabel("Día", { exact: true });
+const hora = (page: Page) => page.getByLabel("Hora", { exact: true });
+const horaElegida = (page: Page) => hora(page).locator("option:checked");
+
+/** Centro de una hora en la columna visible número `col`. El estudio abre a las 11. */
+async function punto(page: Page, col: number, h: number) {
+  const zona = (await page.locator(".cal-zona").boundingBox())!;
+  const tira = (await page.locator(".cal-tira").boundingBox())!;
+  const ancho = (await page.locator(".cal-cabeceras > div").first().boundingBox())!.width;
+  const alto = zona.height / 10;
+  const izquierda = tira.x + (await page.locator(".cal-horas").boundingBox())!.width;
+  return { x: izquierda + ancho * (col + 0.5), y: zona.y + (h - 11) * alto + 4 };
+}
+async function pulsar(page: Page, col: number, h: number) {
+  const p = await punto(page, col, h);
+  await page.mouse.click(p.x, p.y);
+}
+async function arrastrar(page: Page, desde: { x: number; y: number }, hasta: { x: number; y: number }, soltar = true) {
+  await page.mouse.move(desde.x, desde.y);
+  await page.mouse.down();
+  await page.mouse.move(hasta.x, hasta.y, { steps: 12 });
+  if (soltar) await page.mouse.up();
+}
+/** El bloque, ya quieto, está donde dice el desplegable. */
+async function quietoEn(page: Page, col: number, h: number) {
+  const p = await punto(page, col, h);
+  await expect(async () => {
+    const b = (await bloque(page).boundingBox())!;
+    expect(Math.abs(b.y - (p.y - 4))).toBeLessThan(2);
+    expect(Math.abs(b.x + b.width / 2 - p.x)).toBeLessThan(2);
+  }).toPass({ timeout: 4000 });
+}
+
+async function abrir(page: Page) {
+  await page.goto("/");
+  await expect(page.locator(".cal-zona")).toBeVisible();
+  // Arriba del todo: abajo lo taparía el resumen, que está fijo.
+  await page.locator(".cal").evaluate((e) => e.scrollIntoView({ block: "start", behavior: "instant" }));
+}
+
+test.beforeEach(async ({ page }) => {
+  await pulsarEnDev(page, "Vaciar los datos de prueba", "Todo vacío");
+  await abrir(page);
+});
+
+/** Apunta un evento en el segundo día que se ve y vuelve al calendario. */
+async function ocupar(page: Page, desde: string, horas: number) {
+  const fecha = (await dia(page).locator("option").nth(1).getAttribute("value"))!;
+  await page.goto("/dev");
+  await page.getByLabel("Título").fill("Cita con el médico");
+  await page.getByLabel("Día").fill(fecha);
+  await page.getByLabel("Hora", { exact: true }).fill(desde);
+  await page.getByLabel("Horas", { exact: true }).fill(String(horas));
+  await page.getByRole("button", { name: "Apuntar evento" }).click();
+  await expect(page.getByText("Cita con el médico", { exact: true })).toBeVisible();
+  await abrir(page);
+}
+
+for (const [nombre, width] of [["móvil", 375], ["escritorio", 1280]] as const)
+  test(`pulsar y arrastrar en ${nombre}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const dias = await dia(page).locator("option").evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value));
+    await expect(page.getByRole("button", { name: "Continuar" })).toBeDisabled();
+
+    await pulsar(page, 1, 12);
+    await expect(horaElegida(page)).toHaveText("12:00 a 14:00");
+    await expect(dia(page)).toHaveValue(dias[1]);
+    await quietoEn(page, 1, 12);
+
+    // Pulsar en otra zona la cambia.
+    await pulsar(page, 2, 17);
+    await expect(horaElegida(page)).toHaveText("17:00 a 19:00");
+    await quietoEn(page, 2, 17);
+
+    // A otro día y otra hora. Se suelta entre dos medias horas y encaja.
+    const agarre = await punto(page, 2, 17.5);
+    const destino = await punto(page, 0, 14.6);
+    await arrastrar(page, agarre, destino, false);
+    await expect(bloque(page)).toContainText("14:00 – 16:00"); // La hora cambia en directo.
+    await page.mouse.up();
+    await expect(dia(page)).toHaveValue(dias[0]);
+    await expect(horaElegida(page)).toHaveText("14:00 a 16:00");
+    await quietoEn(page, 0, 14);
+
+    // Escape la devuelve a su sitio, y soltar después no hace nada.
+    await arrastrar(page, await punto(page, 0, 14.5), await punto(page, 2, 18), false);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(horaElegida(page)).toHaveText("14:00 a 16:00");
+    await quietoEn(page, 0, 14);
+    await expect(page.getByRole("button", { name: "Continuar" })).toBeEnabled();
+  });
+
+test("lo ocupado se ve, no se puede elegir y no dice qué es", async ({ page }) => {
+  await ocupar(page, "14:00", 3);
+  await expect(page.locator(".ocupado", { hasText: "Ocupado" })).toHaveCount(1);
+  const respuesta = await (await page.request.get("/api/huecos?minutos=120")).text();
+  expect(respuesta).toContain("ocupados");
+  expect(respuesta).not.toContain("médico");
+
+  await pulsar(page, 1, 15);
+  await expect(page.getByText("Esa hora está ocupada")).toBeVisible();
+  await expect(bloque(page)).toHaveCount(0);
+
+  // Al soltar encima, va a la hora libre más próxima: media hora después de lo ocupado.
+  await pulsar(page, 0, 18);
+  await arrastrar(page, await punto(page, 0, 18.5), await punto(page, 1, 16.5));
+  await expect(horaElegida(page)).toHaveText("17:30 a 19:30");
+  await quietoEn(page, 1, 17.5);
+});
+
+test("un día completo se ve ocupado y no se ofrece", async ({ page }) => {
+  await ocupar(page, "11:00", 10);
+  await expect(dia(page).locator("option").nth(1)).toBeDisabled();
+  await pulsar(page, 0, 18);
+  await arrastrar(page, await punto(page, 0, 18.5), await punto(page, 1, 14));
+  await expect(page.getByText("Ese día no queda ningún hueco de 2 h")).toBeVisible();
+  await expect(horaElegida(page)).toHaveText("18:00 a 20:00");
+  await quietoEn(page, 0, 18);
+});
+
+test("arrastrar hasta el borde pasa a los días siguientes", async ({ page }) => {
+  await pulsar(page, 1, 15);
+  const antes = await dia(page).inputValue();
+  const tira = (await page.locator(".cal-tira").boundingBox())!;
+  const p = await punto(page, 1, 15.5);
+  await arrastrar(page, p, { x: tira.x + tira.width - 6, y: p.y }, false);
+  await expect(async () => expect(await page.locator(".cal-tira").evaluate((e) => e.scrollLeft)).toBeGreaterThan(300)).toPass();
+  await page.mouse.up();
+  const despues = await dia(page).inputValue();
+  expect(Date.parse(despues) - Date.parse(antes)).toBeGreaterThan(2 * 86_400_000);
+  await expect(horaElegida(page)).toHaveText("15:00 a 17:00");
+  await expect(bloque(page)).toBeInViewport();
+});
+
+test("la duración cambia el bloque, y avisa si ya no cabe", async ({ page }) => {
+  await pulsar(page, 0, 16);
+  const alto = async () => Math.round((await bloque(page).boundingBox())!.height);
+  const dos = await alto();
+  await page.getByRole("button", { name: "Una hora más" }).click();
+  await expect(horaElegida(page)).toHaveText("16:00 a 19:00");
+  await expect(bloque(page)).toContainText("16:00 – 19:00");
+  await expect.poll(alto).toBe(Math.round(dos * 1.5));
+  await elegirHora(page, "18:00");
+  await page.getByRole("button", { name: "Una hora más" }).click();
+  await expect(page.getByText("A esa hora no caben 4 h. Elige otro hueco.")).toBeVisible();
+  await expect(bloque(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continuar" })).toBeDisabled();
+});
+
+test("sin arrastrar: desplegables, flechas y franja", async ({ page }) => {
+  // Un día que no se ve: el calendario va hasta él.
+  await elegirDia(page, 10);
+  await elegirHora(page, "16:00");
+  await expect(bloque(page)).toBeInViewport();
+  // Al cambiar de día se conserva la hora si está libre.
+  await elegirDia(page, 3);
+  await expect(horaElegida(page)).toHaveText("16:00 a 18:00");
+  await expect(bloque(page)).toBeInViewport();
+
+  await page.getByRole("button", { name: "Días siguientes" }).press("Enter");
+  await expect(bloque(page)).not.toBeInViewport();
+  await page.getByRole("button", { name: /Próximo hueco libre/ }).click();
+  await expect(dia(page).locator("option:checked")).toHaveText((await dia(page).locator("option").first().innerText()).trim());
+  await expect(bloque(page)).toBeInViewport();
+});
+
+test.describe("con el dedo", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test("el dedo arrastra el bloque, y fuera de él desplaza la agenda", async ({ page, context }) => {
+    const p = await punto(page, 0, 13);
+    await page.touchscreen.tap(p.x, p.y);
+    await expect(horaElegida(page)).toHaveText("13:00 a 15:00");
+    await quietoEn(page, 0, 13);
+
+    const cdp = await context.newCDPSession(page);
+    const dedo = async (a: { x: number; y: number }, b: { x: number; y: number }) => {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [a] });
+      for (let i = 1; i <= 12; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: a.x + ((b.x - a.x) * i) / 12, y: a.y + ((b.y - a.y) * i) / 12 }] });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    await dedo(await punto(page, 0, 13.5), await punto(page, 1, 16.5));
+    await expect(horaElegida(page)).toHaveText("16:00 a 18:00");
+    await quietoEn(page, 1, 16);
+
+    const antes = await page.locator(".cal-tira").evaluate((e) => e.scrollLeft);
+    await dedo(await punto(page, 2, 12), await punto(page, 0, 12));
+    await expect.poll(() => page.locator(".cal-tira").evaluate((e) => e.scrollLeft)).toBeGreaterThan(antes + 50);
+    await expect(horaElegida(page)).toHaveText("16:00 a 18:00");
+  });
+});

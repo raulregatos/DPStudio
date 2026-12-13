@@ -224,7 +224,7 @@ export async function FichaReserva({
           </a>
         </div>
 
-        <div className="grid gap-2 empty:hidden">
+        <div className="empty:hidden">
           {porResponder && (
             <Desplegable titulo="Pedir señal">
               <p className="max-w-[60ch]">

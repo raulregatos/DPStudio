@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Barra } from "@/componentes/barra";
+import { Barra, IrAReservar } from "@/componentes/barra";
 import { crearContexto, leerAjustes } from "@/servicios/contexto";
 
 export const dynamic = "force-dynamic";
@@ -9,8 +9,8 @@ export default async function Privacidad() {
   const a = await leerAjustes((await crearContexto()).db);
   return (
     <>
-      <Barra estudio={a.estudio} ancho="max-w-2xl" />
-      <main className="mx-auto grid max-w-2xl gap-5 px-4 py-6 sm:py-10">
+      <Barra estudio={a.estudio} izquierda={<IrAReservar />} />
+      <main className="pagina grid content-start gap-5">
         <h1>Qué hacemos con tus datos</h1>
         <p className="aviso">
           Borrador. Este texto necesita una revisión legal antes de usarse con clientes reales.

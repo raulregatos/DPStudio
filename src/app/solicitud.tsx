@@ -4,12 +4,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Desplegable, Mensaje } from "@/componentes/formulario";
 import { Cuando } from "@/componentes/cuando";
-import { Pista } from "@/componentes/pista";
-import { Semana } from "@/componentes/semana";
-import { franjaDelDia } from "@/dominio/disponibilidad";
-import { diaSemana, dinero, duracionMin, hora } from "@/dominio/formato";
-import { diasVisibles, huecosDelDia, type Dia } from "@/dominio/semana";
-import { REGLAS_INICIALES, type Horario } from "@/dominio/tipos";
+import { Calendario } from "@/componentes/calendario";
+import { dinero, duracionMin, fechaLarga } from "@/dominio/formato";
+import { prepararDias, reloj, type DiaCal } from "@/dominio/semana";
+import type { Horario } from "@/dominio/tipos";
 import { enviarCodigo, enviarSolicitud } from "./acciones";
 
 interface Props {
@@ -20,23 +18,30 @@ interface Props {
   horario: Horario;
   minimo: number;
   maximo: number;
+  cabecera: React.ReactNode;
 }
 const VACIO = { nombre: "", instagram: "", email: "", descripcion: "" };
 
-export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo, maximo }: Props) {
+export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo, maximo, cabecera }: Props) {
   const router = useRouter();
   const [paso, setPaso] = useState<"hueco" | "datos" | "codigo">("hueco");
   const [tipo, setTipo] = useState(tipos[0]?.id ?? "");
   const [minutos, setMinutos] = useState(minimo);
-  const [dias, setDias] = useState<Dia[] | null>(null);
+  /** Los huecos y la duración para la que se calcularon van juntos: el bloque cambia de tamaño cuando se sabe si cabe. */
+  const [agenda, setAgenda] = useState<{ dias: DiaCal[]; minutos: number } | null>(null);
   const [fecha, setFecha] = useState<string | null>(null);
   const [inicio, setInicio] = useState<string | null>(null);
   const [datos, setDatos] = useState(VACIO);
   const [codigo, setCodigo] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState("");
   const [recarga, setRecarga] = useState(0);
   const [enviando, empezar] = useTransition();
   const titulo = useRef<HTMLHeadingElement>(null);
+  const inicioRef = useRef(inicio);
+  useEffect(() => {
+    inicioRef.current = inicio;
+  }, [inicio]);
 
   useEffect(() => {
     const control = new AbortController();
@@ -44,19 +49,23 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
       .then(async (r) => {
         const cuerpo = await r.json();
         if (!r.ok) throw new Error(cuerpo.error);
-        const nuevos = diasVisibles(cuerpo.dias, horario);
-        setDias(nuevos);
+        const dias = prepararDias(cuerpo.dias, horario, zona);
+        setAgenda({ dias, minutos });
         // Conserva lo elegido solo si sigue libre con la duración nueva.
-        setFecha((f) => (nuevos.some((d) => d.fecha === f && d.inicios.length) ? f : (nuevos.find((d) => d.inicios.length)?.fecha ?? null)));
-        setInicio((i) => (nuevos.some((d) => i !== null && d.inicios.includes(i)) ? i : null));
+        setFecha((f) => (dias.some((d) => d.fecha === f) ? f : (dias[0]?.fecha ?? null)));
+        const sigue = dias.some((d) => d.inicios.some((i) => i.iso === inicioRef.current));
+        if (inicioRef.current && !sigue) {
+          setInicio(null);
+          setAviso(`A esa hora no caben ${duracionMin(minutos)}. Elige otro hueco.`);
+        }
       })
       .catch((e: Error) => {
         if (control.signal.aborted) return;
-        setDias([]);
+        setAgenda({ dias: [], minutos });
         setError(e.message || "No se han podido cargar los huecos. Revisa tu conexión y recarga la página.");
       });
     return () => control.abort();
-  }, [minutos, recarga, horario]);
+  }, [minutos, recarga, horario, zona]);
 
   const ir = (p: typeof paso) => {
     setPaso(p);
@@ -67,26 +76,21 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
   const elegido = tipos.find((t) => t.id === tipo);
   const ini = inicio ? new Date(inicio) : null;
   const fin = ini ? new Date(ini.getTime() + minutos * 60_000) : null;
-  const inicios = dias?.find((d) => d.fecha === fecha)?.inicios ?? [];
-  const jornada = fecha ? franjaDelDia(fecha, { ...REGLAS_INICIALES, zona, horario }) : null;
-  const pista = jornada && (
-    <Pista
-      desde={jornada.inicio.getTime()}
-      hasta={jornada.fin.getTime()}
-      zona={zona}
-      huecos={huecosDelDia(inicios.map(Date.parse), minutos * 60_000)}
-      clips={ini && fin ? [{ inicio: ini.getTime(), fin: fin.getTime(), aspecto: "pendiente" }] : []}
-    />
-  );
-  const resumen = ini && fin && (
-    <div>
-      <Cuando inicio={ini} fin={fin} zona={zona} />
-      <p className="text-tenue">
-        {elegido?.nombre}
-        {elegido?.precioHora != null && <>, unos {dinero((elegido.precioHora * minutos) / 60)}</>}
-      </p>
-    </div>
-  );
+  const dias = agenda?.dias ?? [];
+  const dia = dias.find((d) => d.fecha === fecha);
+  const primero = dias[0]?.inicios[0];
+  const largo = (f: string) => fechaLarga(new Date(`${f}T12:00:00Z`), "UTC");
+  const precio = elegido?.precioHora == null ? null : dinero((elegido.precioHora * minutos) / 60);
+  const elegir = (f: string, iso: string | null) => {
+    setFecha(f);
+    setInicio(iso);
+    setAviso("");
+  };
+  const elegirDia = (f: string) => {
+    // Si el día nuevo tiene libre la misma hora, se queda.
+    const antes = dia?.inicios.find((i) => i.iso === inicio)?.min;
+    elegir(f, dias.find((d) => d.fecha === f)?.inicios.find((i) => i.min === antes)?.iso ?? null);
+  };
 
   const pedirCodigo = (despues?: () => void) =>
     empezar(async () => {
@@ -116,105 +120,167 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
       setError(r.error);
     });
 
-  if (tipos.length === 0) return <p className="mt-6">{productor} no acepta solicitudes en este momento.</p>;
+  const mandos = (
+    <>
+      <fieldset className="tipos">
+        <legend className="sr-only">Qué quieres hacer</legend>
+        {tipos.map((t) => (
+          <label key={t.id}>
+            <input type="radio" name="tipo" className="sr-only" checked={tipo === t.id} onChange={() => setTipo(t.id)} />
+            <span>{t.nombre}</span>
+            {t.precioHora !== null && <small>{dinero(t.precioHora)}/h</small>}
+          </label>
+        ))}
+      </fieldset>
+      <div role="group" aria-label="Cuánto tiempo" className="duracion">
+        <button type="button" className="boton-icono" aria-label="Una hora menos" disabled={minutos - 60 < minimo} onClick={() => setMinutos(minutos - 60)}>
+          −
+        </button>
+        <output className="min-w-12 text-center font-semibold uppercase">{duracionMin(minutos)}</output>
+        <button type="button" className="boton-icono" aria-label="Una hora más" disabled={minutos + 60 > maximo} onClick={() => setMinutos(minutos + 60)}>
+          +
+        </button>
+      </div>
+    </>
+  );
+
+  if (tipos.length === 0)
+    return (
+      <>
+        {cabecera}
+        <main className="pagina">
+          <p>{productor} no acepta solicitudes en este momento.</p>
+        </main>
+      </>
+    );
 
   if (paso === "hueco") {
     return (
-      <div className="mt-5 grid grid-cols-1 gap-6 sm:mt-6">
-        <h2 ref={titulo} tabIndex={-1} className="sr-only">
-          Elige la sesión
-        </h2>
-        <div className="grid grid-cols-1 gap-x-12 gap-y-5 sm:flex sm:flex-wrap">
-          <fieldset>
-            <legend className="mb-2 font-semibold">Qué quieres hacer</legend>
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-              {tipos.map((t) => (
-                <label key={t.id} className="opcion flex-col px-4 py-1.5 sm:flex-row sm:gap-3">
-                  <input type="radio" name="tipo" className="sr-only" checked={tipo === t.id} onChange={() => setTipo(t.id)} />
-                  <span>{t.nombre}</span>
-                  {t.precioHora !== null && <span className="text-base font-normal opacity-75">{dinero(t.precioHora)} la hora</span>}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-
-          <div role="group" aria-labelledby="duracion" className="max-sm:flex max-sm:items-center max-sm:justify-between">
-            <p id="duracion" className="font-semibold sm:mb-2">
-              Cuánto tiempo
-            </p>
-            <div className="flex items-center gap-2">
-              <button type="button" className="opcion w-12 text-2xl" aria-label="Una hora menos" disabled={minutos - 60 < minimo} onClick={() => setMinutos(minutos - 60)}>
-                −
-              </button>
-              <output className="min-w-16 text-center text-xl font-semibold">{duracionMin(minutos)}</output>
-              <button type="button" className="opcion w-12 text-2xl" aria-label="Una hora más" disabled={minutos + 60 > maximo} onClick={() => setMinutos(minutos + 60)}>
-                +
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {dias === null ? (
-          <p className="min-h-96 text-tenue">Cargando huecos…</p>
-        ) : dias.length === 0 ? (
-          !error && <p>No queda ningún hueco de {duracionMin(minutos)}. Prueba con menos tiempo.</p>
-        ) : (
-          <>
-            <Semana
-              dias={dias}
-              horario={horario}
-              zona={zona}
-              minutos={minutos}
-              fecha={fecha}
-              inicio={inicio}
-              elegir={(f) => {
-                if (f !== fecha) setInicio(null);
-                setFecha(f);
+      <>
+        <div className="franja">
+          {primero ? (
+            <button
+              type="button"
+              onClick={() => {
+                elegir(dias[0].fecha, primero.iso);
+                document.getElementById("reservar")?.scrollIntoView({ block: "start" });
               }}
-            />
-            <div role="group" aria-labelledby="hora" className="grid grid-cols-1 gap-2">
-              <p>
-                <span id="hora" className="font-semibold">
-                  A qué hora empiezas
-                </span>{" "}
-                <span className="text-tenue">{fecha && `el ${diaSemana(new Date(`${fecha}T12:00:00Z`), "UTC")} ${Number(fecha.slice(8))}`}</span>
-              </p>
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))]">
-                {inicios.map((i) => (
-                  <button key={i} type="button" className="opcion" aria-pressed={inicio === i} onClick={() => setInicio(i)}>
-                    {hora(new Date(i), zona)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
-
-        <div className="grid grid-cols-1 gap-4 sm:flex sm:flex-row-reverse sm:flex-wrap sm:items-end sm:justify-between">
-          <div className="grid gap-2 sm:justify-items-end">
-            <button type="button" className="boton w-full sm:w-fit" disabled={!inicio} onClick={() => ir("datos")}>
-              Continuar
+            >
+              Próximo hueco libre: <strong>{largo(dias[0].fecha)}, {reloj(primero.min)}</strong>
             </button>
-            <p className="text-base text-tenue">{productor} tiene que confirmarte la hora.</p>
-          </div>
-          <div aria-live="polite" className="max-sm:order-first">
-            {resumen}
-          </div>
+          ) : (
+            agenda && !error && "Ahora mismo no quedan huecos"
+          )}
         </div>
-        <Mensaje respuesta={error ? { error } : null} />
-      </div>
+        {cabecera}
+        <main>
+          <div className="portada">
+            <p>{new Intl.ListFormat("es-ES").format(tipos.map((t, i) => (i ? t.nombre.toLowerCase() : t.nombre)))}</p>
+            <p className="portada-con">Sesiones con {productor}</p>
+            <a href="#reservar">Reservar &gt;</a>
+          </div>
+
+          <section id="reservar" aria-labelledby="titulo-reserva">
+            <h2 id="titulo-reserva" ref={titulo} tabIndex={-1} className="sr-only">
+              Elige tu sesión
+            </h2>
+            {agenda === null ? (
+              <p className="fila min-h-[36rem] text-tenue">Cargando la agenda…</p>
+            ) : (
+              <>
+                {dias.length > 0 ? (
+                  <Calendario
+                    dias={dias}
+                    minutos={agenda.minutos}
+                    titulo={elegido?.nombre ?? ""}
+                    fecha={fecha}
+                    inicio={inicio}
+                    elegir={elegir}
+                    avisar={setAviso}
+                  >
+                    {mandos}
+                  </Calendario>
+                ) : (
+                  <>
+                    <div className="cal-mandos">{mandos}</div>
+                    {!error && <p className="fila">No queda ningún hueco de {duracionMin(minutos)}. Prueba con menos tiempo.</p>}
+                  </>
+                )}
+                {dias.length > 0 && (
+                  <ul className="fila leyenda" aria-hidden="true">
+                    <li><i />Libre</li>
+                    <li><i className="ocupado" />Ocupado</li>
+                    <li><i className="cerrado" />No disponible</li>
+                    <li><i className="tuya" />Tu sesión</li>
+                  </ul>
+                )}
+                {error && (
+                  <div className="fila">
+                    <Mensaje respuesta={{ error }} />
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+
+          {dias.length > 0 && (
+            <section className="resumen" aria-label="Tu sesión">
+              <p aria-live="polite" className={`resumen-aviso ${aviso ? "resumen-aviso-fuerte" : ""}`}>
+                {aviso || (inicio ? "Arrastra tu sesión o pulsa otro hueco" : "Pulsa un hueco en blanco")}
+              </p>
+              <label>
+                <span>Día</span>
+                <select aria-label="Día" value={fecha ?? ""} onChange={(e) => elegirDia(e.target.value)}>
+                  {dias.map((d) => (
+                    <option key={d.fecha} value={d.fecha} disabled={d.inicios.length === 0}>
+                      {largo(d.fecha)}
+                      {d.inicios.length === 0 && ", completo"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>Hora</span>
+                <select aria-label="Hora" value={inicio ?? ""} onChange={(e) => elegir(fecha!, e.target.value)}>
+                  <option value="" disabled>
+                    Elige hora
+                  </option>
+                  {dia?.inicios.map((i) => (
+                    <option key={i.iso} value={i.iso}>
+                      {reloj(i.min)} a {reloj(i.min + agenda!.minutos)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p>
+                <span>{precio ? "Precio orientativo" : "Sesión"}</span>
+                <strong>{precio ?? elegido?.nombre}</strong>
+              </p>
+              <button type="button" className="boton" disabled={!inicio} onClick={() => ir("datos")}>
+                Continuar
+              </button>
+            </section>
+          )}
+          <p className="p-3 text-tenue">{productor} tiene que confirmarte la hora. Te avisará por email.</p>
+        </main>
+      </>
     );
   }
 
   return (
-    <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-16">
-      <div className="grid content-start gap-4">
-        {pista}
-        {resumen}
-        <button type="button" className="enlace w-fit" onClick={() => ir("hueco")}>
-          Cambiar el hueco
-        </button>
-      </div>
+    <>
+      {cabecera}
+      <main className="dos-columnas">
+        <div className="grid content-start gap-4">
+          {ini && fin && <Cuando inicio={ini} fin={fin} zona={zona} />}
+          <p>
+            {elegido?.nombre}
+            {precio && <>, unos {precio}</>}
+          </p>
+          <button type="button" className="enlace w-fit" onClick={() => ir("hueco")}>
+            Cambiar el hueco
+          </button>
+        </div>
 
       {paso === "datos" ? (
         <form
@@ -312,7 +378,8 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
           </div>
         </form>
       )}
-    </div>
+      </main>
+    </>
   );
 }
 

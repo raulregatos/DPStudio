@@ -1,8 +1,9 @@
 import { and, count, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { esSolape, type Tx } from "@/db";
 import { clientes, codigosAcceso, historialReserva, reservas, tiposSesion } from "@/db/esquema";
-import { chocan, diasAbiertos, duracionValida, huecoValido, iniciosLibres } from "@/dominio/disponibilidad";
+import { chocan, diasAbiertos, duracionValida, huecoValido, iniciosLibres, ocupadosDelDia } from "@/dominio/disponibilidad";
 import { HORA, MINUTO, plazoRespuesta, sumarHoras } from "@/dominio/plazos";
+import type { Dia } from "@/dominio/semana";
 import { ESTADOS_PENDIENTES, ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import { AccionNoPermitida, aplicar, estaVencida, type Accion } from "@/dominio/transiciones";
 import { CalendarioNoDisponible } from "@/integraciones/calendario";
@@ -32,13 +33,11 @@ export const esErrorPrevisto = (e: unknown): e is Error =>
 export const condicionesVigentes = (a: Ajustes) =>
   a.condiciones.replaceAll("{horas}", String(a.reglas.cancelacionGratisH));
 
-export interface DiaLibre {
-  fecha: string;
-  inicios: string[];
-}
-
-/** Horas de inicio libres para una duración. No revela nada de lo que hay en el calendario. */
-export async function huecosLibres(ctx: Ctx, minutos: number): Promise<DiaLibre[]> {
+/**
+ * La agenda que ve el cliente: las horas de inicio libres para una duración y qué tramos están ocupados.
+ * De lo ocupado solo se sabe cuándo, nunca qué es.
+ */
+export async function huecosLibres(ctx: Ctx, minutos: number): Promise<Dia[]> {
   const { reglas } = await leerAjustes(ctx.db);
   if (!duracionValida(minutos, reglas)) throw new DatosNoValidos("Elige una duración de la lista.");
   await caducarVencidas(ctx);
@@ -46,6 +45,8 @@ export async function huecosLibres(ctx: Ctx, minutos: number): Promise<DiaLibre[
   return diasAbiertos(reglas, ctx.ahora).map((fecha) => ({
     fecha,
     inicios: iniciosLibres(fecha, minutos, reglas, ocupado, ctx.ahora).map((d) => d.toISOString()),
+    ocupados: ocupadosDelDia(fecha, reglas, ocupado).map((o): [string, string] => [o.inicio.toISOString(), o.fin.toISOString()]),
+    desde: sumarHoras(ctx.ahora, reglas.antelacionMinH).toISOString(),
   }));
 }
 
