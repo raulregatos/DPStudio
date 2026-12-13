@@ -101,7 +101,7 @@ function Lista({
 }) {
   const z = reglas.zona;
   return (
-    <ul className={grande ? "grid gap-3" : "grid gap-1"}>
+    <ul className={grande ? "" : "-mx-(--lado) divide-y divide-tinta border-y border-tinta"}>
       {fichas.map((f) => {
         const { reserva: r, cliente: c } = f;
         const cuando = `${fechaCorta(r.inicio, z)}, ${hora(r.inicio, z)}-${hora(r.fin, z)}`;
@@ -109,7 +109,7 @@ function Lista({
           <li key={r.id}>
             <Link
               href={`/panel/reservas/${r.id}`}
-              className={grande ? "panel grid grid-cols-1 gap-3 hover:bg-libre" : "grid gap-x-6 rounded-lg bg-pista px-4 py-3 hover:bg-libre sm:grid-cols-[15rem_1fr]"}
+              className={grande ? "panel grid grid-cols-1 gap-3 hover:bg-gris" : "grid gap-x-6 px-(--lado) py-3 hover:bg-gris sm:grid-cols-[15rem_1fr]"}
             >
               {grande ? (
                 <>
@@ -138,11 +138,8 @@ function Lista({
   );
 }
 
-const COLOR = { pendiente: "fill-clip", firme: "fill-firme", cerrado: "fill-cerrado" };
+/** El piloto: encendido cuando la sesión es firme. */
+const COLOR = { pendiente: "border-3 border-rojo", firme: "bg-rojo", cerrado: "bg-[#9a9a9a]" };
 const Muestra = ({ aspecto }: { aspecto: "pendiente" | "firme" | "cerrado" }) => (
-  <svg aria-hidden="true" viewBox="0 0 13 16" className="h-4 w-auto shrink-0">
-    {[7, 16, 10, 5].map((h, i) => (
-      <rect key={i} x={i * 3.5} y={8 - h / 2} width="2" height={h} rx="1" className={COLOR[aspecto]} />
-    ))}
-  </svg>
+  <span aria-hidden="true" className={`size-3 shrink-0 ${COLOR[aspecto]}`} />
 );

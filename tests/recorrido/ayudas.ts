@@ -20,15 +20,17 @@ export async function abrirEmail(page: Page, para: string, asunto: RegExp, boton
   await page.goto((await enlace.getAttribute("href"))!);
 }
 
-/** Elige el día con hueco número `saltar`, pasando las páginas que hagan falta. */
+/** Elige el día con hueco número `saltar` en el desplegable. */
 export async function elegirDia(page: Page, saltar = 8) {
-  const libres = page.getByRole("group", { name: "Qué día" }).locator("button:enabled");
-  await expect(libres.first()).toBeVisible();
-  for (let n = await libres.count(); saltar >= n; n = await libres.count()) {
-    saltar -= n;
-    await page.getByRole("button", { name: "Días siguientes" }).click();
-  }
-  await libres.nth(saltar).click();
+  const dia = page.getByLabel("Día", { exact: true });
+  const libre = dia.locator("option:not(:disabled)").nth(saltar);
+  await expect(libre).toBeAttached();
+  await dia.selectOption(await libre.getAttribute("value"));
+}
+/** Elige la hora de inicio en el desplegable. */
+export async function elegirHora(page: Page, hora: string) {
+  const opcion = page.getByLabel("Hora", { exact: true }).locator("option").filter({ hasText: new RegExp(`^${hora} a`) });
+  await page.getByLabel("Hora", { exact: true }).selectOption(await opcion.getAttribute("value"));
 }
 
 /** Pide la sesión a partir del día `saltar` de los que tienen hueco. */
@@ -36,7 +38,7 @@ export async function pedir(page: Page, nombre: string, saltar = 8) {
   const email = `${nombre.toLowerCase()}@cliente.test`;
   await page.goto("/");
   await elegirDia(page, saltar);
-  await page.getByRole("group", { name: "A qué hora empiezas" }).getByRole("button", { name: "16:00" }).click();
+  await elegirHora(page, "16:00");
   await page.getByRole("button", { name: "Continuar" }).click();
   await rellenar(page, nombre, email);
   await codigo(page, email);

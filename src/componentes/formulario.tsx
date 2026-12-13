@@ -52,14 +52,14 @@ export function Mensaje({ respuesta }: { respuesta: Respuesta }) {
 /** Acción que pide confirmación: primero explica qué pasará. */
 export function Desplegable({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <details className="group rounded-lg bg-pieza px-4">
+    <details className="group -mt-px border-y border-tinta">
       <summary className="flex min-h-12 items-center justify-between gap-3 py-2 font-semibold">
         {titulo}
         <span aria-hidden="true" className="text-xl leading-none group-open:rotate-45">
           +
         </span>
       </summary>
-      <div className="grid gap-4 pt-1 pb-4">{children}</div>
+      <div className="grid gap-4 pt-1 pb-5">{children}</div>
     </details>
   );
 }

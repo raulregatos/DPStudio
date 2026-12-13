@@ -50,6 +50,9 @@ describe("solicitud", () => {
     const dia = (await huecosLibres(base, 120)).find((d) => d.fecha === "2027-01-21")!;
     const h = dia.inicios.map((i) => DateTime.fromISO(i, { zone: "Europe/Madrid" }).toFormat("HH:mm"));
     expect(h.at(-1)).toBe("13:30");
+    // El cliente ve que está ocupado, pero no con qué ni con quién.
+    expect(dia.ocupados).toEqual([[r.inicio.toISOString(), r.fin.toISOString()]]);
+    expect(Object.keys(dia).sort()).toEqual(["desde", "fecha", "inicios", "ocupados"]);
   });
 
   it("no interpreta lo que el cliente escribe entre llaves", async () => {

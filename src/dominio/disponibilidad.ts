@@ -55,6 +55,22 @@ export function iniciosLibres(
   return libres;
 }
 
+/** Lo ocupado dentro del horario de un día, uniendo lo que se toca: no se distingue un evento de otro. */
+export function ocupadosDelDia(fecha: string, reglas: Reglas, ocupados: Intervalo[]): Intervalo[] {
+  const dia = franjaDelDia(fecha, reglas);
+  if (!dia) return [];
+  const tramos: Intervalo[] = [];
+  for (const o of [...ocupados].sort((a, b) => a.inicio.getTime() - b.inicio.getTime())) {
+    const inicio = o.inicio > dia.inicio ? o.inicio : dia.inicio;
+    const fin = o.fin < dia.fin ? o.fin : dia.fin;
+    if (inicio >= fin) continue;
+    const ultimo = tramos.at(-1);
+    if (ultimo && inicio <= ultimo.fin) ultimo.fin = fin > ultimo.fin ? fin : ultimo.fin;
+    else tramos.push({ inicio, fin });
+  }
+  return tramos;
+}
+
 /** Fechas locales que entran en la antelación máxima. */
 export function diasAbiertos(reglas: Reglas, ahora: Date): string[] {
   const hoy = DateTime.fromJSDate(ahora, { zone: reglas.zona }).startOf("day");
