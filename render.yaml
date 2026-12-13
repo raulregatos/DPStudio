@@ -1,7 +1,7 @@
 # Cómo publica Render la beta. Pasos en docs/beta.md. Aquí no va ninguna clave: las que llevan «sync: false» se escriben en Render.
 services:
   - type: web
-    name: studio-mantotheplug
+    name: dpstudio
     runtime: node
     plan: free
     region: frankfurt
