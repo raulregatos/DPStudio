@@ -78,7 +78,7 @@ test("5. dos clientes quieren el mismo hueco", async ({ page, context }) => {
   await titulo(otra, "Solicitud enviada");
   await codigo(page, "eva@cliente.test");
   await expect(page.getByText("Ese hueco acaba de ocuparse")).toBeVisible();
-  await expect(page.getByLabel("Hora", { exact: true }).locator("option", { hasText: "16:00 a" })).toHaveCount(0);
+  await expect(page.getByLabel("Hora", { exact: true })).toHaveText("Elige hora");
   await elegirHora(page, "12:00");
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByLabel("Nombre")).toHaveValue("Eva"); // No pierde lo escrito.
@@ -135,7 +135,7 @@ test("el botón atrás vuelve al paso anterior sin perder nada", async ({ page }
   await page.getByRole("main").getByRole("link", { name: "Reservar" }).click(); // Deja una entrada propia en el historial.
   await elegirDia(page, 2);
   await elegirHora(page, "16:00");
-  const hora = page.getByLabel("Hora", { exact: true }).locator("option:checked");
+  const hora = page.getByLabel("Hora", { exact: true });
   await page.getByRole("button", { name: "Continuar" }).click();
   await rellenar(page, "Nora", "nora@cliente.test");
   await page.getByRole("button", { name: "Recibir código por email" }).click();

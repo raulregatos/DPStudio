@@ -46,7 +46,7 @@ const limitar = (v: number, max: number) => (v < 0 ? v * ELASTICO : v > max ? ma
 /**
  * La agenda en columnas. Se pulsa un hueco para colocar la sesión y se arrastra para moverla.
  * Mientras se arrastra no se vuelve a dibujar nada con React: el bloque es el dedo.
- * Quien no pueda usar el puntero elige día y hora en los desplegables de la página.
+ * Quien no pueda usar el puntero elige el día y la hora debajo del calendario.
  */
 export function Calendario({ dias, minutos, titulo, fecha, inicio, elegir, avisar, children }: Props) {
   const tira = useRef<HTMLDivElement>(null);
@@ -55,6 +55,7 @@ export function Calendario({ dias, minutos, titulo, fecha, inicio, elegir, avisa
   const sombra = useRef<HTMLDivElement>(null);
   const gesto = useRef<Gesto | null>(null);
   const colocado = useRef<string | null>(null);
+  const colocadoCol = useRef(-1);
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const texto = useMotionValue("");
@@ -81,7 +82,7 @@ export function Calendario({ dias, minutos, titulo, fecha, inicio, elegir, avisa
   const punto = (c: number, min: number) => ({ px: c * medida!.ancho, py: ((min - escala.desde) / 60) * medida!.hora });
   const franja = (min: number) => `${reloj(min)} – ${reloj(min + minutos)}`;
 
-  /** Lleva el bloque a su sitio. Con un gesto, con muelle; desde los desplegables, sin animación. */
+  /** Lleva el bloque a su sitio. Con un gesto o con las flechas de la hora, con muelle; al cambiar de día desde fuera, sin animación. */
   const colocar = (c: number, i: Inicio, rebote: number | null) => {
     const { px, py } = punto(c, i.min);
     texto.set(franja(i.min));
@@ -97,6 +98,15 @@ export function Calendario({ dias, minutos, titulo, fecha, inicio, elegir, avisa
     animate(y, py, muelle);
   };
 
+  /** La hora también se cambia desde debajo del calendario: si el bloque queda fuera de la pantalla, la página va hasta él. */
+  const enseñar = (min: number) => {
+    const arriba = zona.current!.getBoundingClientRect().top + punto(0, min).py;
+    const abajo = arriba + (minutos / 60) * medida!.hora;
+    const limite = window.innerHeight - (document.querySelector<HTMLElement>(".resumen")?.offsetHeight ?? 0) - 8;
+    const salto = arriba < 8 ? arriba - 8 : abajo > limite ? Math.min(abajo - limite, arriba - 8) : 0;
+    if (salto) window.scrollBy({ top: salto, behavior: quieto ? "instant" : "smooth" });
+  };
+
   useLayoutEffect(() => {
     if (!medida || !elegido) {
       colocado.current = null;
@@ -104,12 +114,17 @@ export function Calendario({ dias, minutos, titulo, fecha, inicio, elegir, avisa
     }
     const porGesto = colocado.current === elegido.iso && !gesto.current;
     if (porGesto && bloque.current?.dataset.medida === `${medida.ancho}`) {
+      colocadoCol.current = col;
       texto.set(franja(elegido.min));
       return;
     }
+    const nueva = colocado.current !== elegido.iso;
+    const mismoDia = nueva && colocado.current !== null && colocadoCol.current === col && bloque.current?.dataset.medida === `${medida.ancho}`;
     if (bloque.current) bloque.current.dataset.medida = `${medida.ancho}`;
     colocado.current = elegido.iso;
-    colocar(col, elegido, null);
+    colocadoCol.current = col;
+    colocar(col, elegido, mismoDia ? 0 : null);
+    if (nueva) enseñar(elegido.min);
     // Solo cuando cambia lo elegido o el tamaño.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [medida, elegido?.iso, col, minutos]);
@@ -265,7 +280,7 @@ export function Calendario({ dias, minutos, titulo, fecha, inicio, elegir, avisa
         ref={tira}
         className="cal-tira"
         role="group"
-        aria-label="Calendario. Elige también el día y la hora en los desplegables de debajo"
+        aria-label="Calendario. Elige también el día y la hora debajo"
         tabIndex={-1}
         onScroll={() => medida && setPrimera(Math.min(Math.max(Math.round(tira.current!.scrollLeft / medida.ancho), 0), Math.max(ultima, 0)))}
         style={{ "--n": dias.length, "--horas-dia": (escala.hasta - escala.desde) / 60 } as React.CSSProperties}
@@ -339,7 +354,7 @@ export function Calendario({ dias, minutos, titulo, fecha, inicio, elegir, avisa
   );
 }
 
-const Flecha = ({ trazo }: { trazo: string }) => (
+export const Flecha = ({ trazo }: { trazo: string }) => (
   <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-[1.5]">
     <path d={trazo} />
   </svg>
