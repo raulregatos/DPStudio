@@ -62,7 +62,7 @@ export default async function Pruebas() {
             <h2>Buzón</h2>
             {mensajes.length === 0 && <p>Vacío. Haz una solicitud desde la página del cliente.</p>}
             {mensajes.map((m) => (
-              <article key={m.id} className="grid gap-2 border-t border-tinta pt-4" data-para={m.para}>
+              <article key={m.id} className="grid gap-2 border-t border-linea pt-4" data-para={m.para}>
                 <p className="text-base text-tenue">
                   Para {m.para === a.emailProductor ? "el productor" : m.para}, {fechaHora(m.creadoEn, z)}
                 </p>
@@ -91,7 +91,7 @@ export default async function Pruebas() {
             ) : (
               <>
                 {caido && <p className="font-medium underline">Desconectado: el cliente no puede pedir sesiones.</p>}
-                <ul className="divide-y divide-tinta border-y border-tinta">
+                <ul className="divide-y divide-linea border-y border-linea">
                   {eventos.length === 0 && <li className="py-3 text-tenue">No hay ningún evento.</li>}
                   {eventos.map((e) => (
                     <li key={e.id} className="grid gap-2 py-3">

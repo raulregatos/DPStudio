@@ -169,7 +169,7 @@ export async function ejecutar(
     const [r] = await ctx.db.select().from(reservas).where(eq(reservas.id, id));
     const [otro] = r ? await conflictosManuales(ctx, r) : [];
     if (otro)
-      throw new ConflictoCalendario(`Tienes «${otro.titulo}» en el calendario a esa hora. Revísalo antes de seguir.`);
+      throw new ConflictoCalendario("Ya tienes algo en tu calendario a esa hora. Revísalo antes de seguir.");
   }
 
   const resultado = await traducirSolape(() =>
@@ -340,10 +340,8 @@ export async function leerPanel(ctx: Ctx) {
   const agenda = prepararAgenda(
     fechas,
     a.reglas,
-    [
-      ...[...deHoy, ...activas].map((f) => ({ reserva: true as const, inicio: f.reserva.inicio, fin: f.reserva.fin, ficha: f })),
-      ...(propios ?? []).map((e) => ({ reserva: false as const, inicio: e.inicio, fin: e.fin, evento: e })),
-    ],
+    [...deHoy, ...activas].map((ficha) => ({ inicio: ficha.reserva.inicio, fin: ficha.reserva.fin, ficha })),
+    propios ?? [],
     ctx.ahora,
   );
   return { ajustes: a, activas, cerradas, previas, agenda, propios };

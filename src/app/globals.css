@@ -2,17 +2,63 @@
 
 /* Blanco, líneas negras finas de lado a lado y un solo color: el rojo del piloto de grabación.
    El rojo es siempre la sesión o la acción principal. Contorno: pendiente. Macizo: confirmada.
-   Los errores van en negro para que no se confundan con la marca. */
+   Los errores van en negro para que no se confundan con la marca.
+   En oscuro, papel y tinta se cambian el sitio y el rojo se queda. Los colores van siempre por su papel, nunca a mano. */
+:root {
+  color-scheme: light;
+}
 @theme {
   --color-papel: #ffffff;
   --color-tinta: #111111;
+  --color-tinta-viva: #3a3a3a; /* tinta al pasar el ratón */
+  --color-linea: #111111;
   --color-tenue: #5c5c5c;
+  --color-apagado: #a8a8a8; /* lo que no se puede pulsar */
   --color-gris: #ececec; /* cerrado o no disponible */
   --color-hora: #dedede; /* líneas de las horas */
+  --color-trama: #8c8c8c; /* rayas de lo ocupado */
+  --color-trama-fondo: #f3f3f3;
   --color-rojo: #e10600;
   --color-rojo-vivo: #b90500;
+  --color-rojo-letra: #e10600;
+  --color-rojo-letra-viva: #b90500;
+  --color-sobre-rojo: #ffffff;
   --font-sans: var(--font-archivo), system-ui, sans-serif;
   --ease-sale: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Sin elegir nada, manda el dispositivo. Las dos listas son iguales. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) {
+    color-scheme: dark;
+    --color-papel: #121212;
+    --color-tinta: #f2f2f2;
+    --color-tinta-viva: #cfcfcf;
+    --color-linea: #6e6e6e;
+    --color-tenue: #a6a6a6;
+    --color-apagado: #5f5f5f;
+    --color-gris: #282828;
+    --color-hora: #2b2b2b;
+    --color-trama: #666666;
+    --color-trama-fondo: #1c1c1c;
+    --color-rojo-letra: #ff6257;
+    --color-rojo-letra-viva: #ff8a81;
+  }
+}
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --color-papel: #121212;
+  --color-tinta: #f2f2f2;
+  --color-tinta-viva: #cfcfcf;
+  --color-linea: #6e6e6e;
+  --color-tenue: #a6a6a6;
+  --color-apagado: #5f5f5f;
+  --color-gris: #282828;
+  --color-hora: #2b2b2b;
+  --color-trama: #666666;
+  --color-trama-fondo: #1c1c1c;
+  --color-rojo-letra: #ff6257;
+  --color-rojo-letra-viva: #ff8a81;
 }
 
 @layer base {
@@ -26,7 +72,6 @@
     }
   }
   html {
-    color-scheme: light;
     scroll-behavior: smooth;
   }
   body {
@@ -57,7 +102,7 @@
   }
   ::selection {
     background: var(--color-rojo);
-    color: var(--color-papel);
+    color: var(--color-sobre-rojo);
   }
   button:not(:disabled),
   select:not(:disabled),
@@ -77,7 +122,7 @@
     min-height: 3.5rem;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    border-bottom: 1px solid var(--color-tinta);
+    border-bottom: 1px solid var(--color-linea);
     padding-inline: var(--margen);
   }
   .marca {
@@ -110,7 +155,7 @@
     .cabecera-panel > nav {
       grid-area: 2 / 1 / 3 / 3;
       margin-inline: calc(var(--margen) * -1);
-      border-top: 1px solid var(--color-tinta);
+      border-top: 1px solid var(--color-linea);
       padding-inline: var(--margen);
     }
   }
@@ -131,7 +176,7 @@
     justify-content: center;
     background: var(--color-rojo);
     padding-inline: var(--margen);
-    color: var(--color-papel);
+    color: var(--color-sobre-rojo);
     font-size: 0.875rem;
     letter-spacing: 0.04em;
     text-align: center;
@@ -212,10 +257,28 @@
       justify-content: center;
       margin-top: 1.25rem;
       background: var(--color-rojo);
-      color: var(--color-papel);
+      color: var(--color-sobre-rojo);
       font-size: 1rem;
       letter-spacing: 0.06em;
     }
+  }
+  /* El servidor no sabe qué prefiere el dispositivo: están los dos nombres y se ve el que toca. */
+  .tema-claro {
+    display: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-tema="claro"]) .tema-oscuro {
+      display: none;
+    }
+    :root:not([data-tema="claro"]) .tema-claro {
+      display: inline;
+    }
+  }
+  :root[data-tema="oscuro"] .tema-oscuro {
+    display: none;
+  }
+  :root[data-tema="oscuro"] .tema-claro {
+    display: inline;
   }
   .pie {
     display: flex;
@@ -223,17 +286,17 @@
     justify-content: space-between;
     gap: 0 2rem;
     margin-top: -1px; /* Justo encima ya hay una línea: que no se vean dos. */
-    border-top: 1px solid var(--color-tinta);
+    border-top: 1px solid var(--color-linea);
     padding: 0.5rem var(--margen) 2rem;
     font-size: 0.875rem;
   }
-  .pie a {
+  .pie :is(a, button) {
     display: inline-flex;
     min-height: 2.75rem;
     align-items: center;
   }
   .fila {
-    border-bottom: 1px solid var(--color-tinta);
+    border-bottom: 1px solid var(--color-linea);
     padding: 0.75rem var(--margen);
     font-size: 0.9375rem;
   }
@@ -248,7 +311,7 @@
   @media (min-width: 52rem) {
     .pagina {
       min-height: calc(100dvh - 3.5rem - 1px);
-      border-inline: 1px solid var(--color-tinta);
+      border-inline: 1px solid var(--color-linea);
     }
   }
   .pagina-ancha {
@@ -259,7 +322,7 @@
   }
   .panel {
     margin-inline: calc(var(--lado, 0.75rem) * -1);
-    border-block: 1px solid var(--color-tinta);
+    border-block: 1px solid var(--color-linea);
     padding: 1.25rem var(--lado, 0.75rem);
   }
   .panel + .panel,
@@ -276,7 +339,7 @@
     padding: 1.5rem var(--margen);
   }
   .dos-columnas > :first-child {
-    border-bottom: 1px solid var(--color-tinta);
+    border-bottom: 1px solid var(--color-linea);
   }
   @media (max-width: 51.99rem) {
     .dos-columnas > * {
@@ -314,7 +377,7 @@
       padding: 2.5rem 1.5rem;
     }
     .dos-columnas > :first-child {
-      border-right: 1px solid var(--color-tinta);
+      border-right: 1px solid var(--color-linea);
       border-bottom: 0;
     }
   }
@@ -327,7 +390,7 @@
     justify-content: center;
     padding: 0.5rem 1.5rem;
     background: var(--color-rojo);
-    color: var(--color-papel);
+    color: var(--color-sobre-rojo);
     font-size: 0.875rem;
     font-weight: 600;
     letter-spacing: 0.06em;
@@ -340,11 +403,12 @@
   }
   .boton-claro {
     background: var(--color-papel);
-    box-shadow: inset 0 0 0 1px var(--color-tinta);
+    box-shadow: inset 0 0 0 1px var(--color-linea);
     color: var(--color-tinta);
   }
   .boton-rec {
     background: var(--color-tinta);
+    color: var(--color-papel);
   }
   .boton:disabled {
     background: var(--color-gris);
@@ -364,7 +428,7 @@
     transform: scale(0.92);
   }
   .boton-icono:disabled {
-    color: #a8a8a8;
+    color: var(--color-apagado);
   }
   @media (hover: hover) and (pointer: fine) {
     .boton:hover:not(:disabled) {
@@ -374,12 +438,12 @@
       background: var(--color-gris);
     }
     .boton-rec:hover:not(:disabled) {
-      background: #3a3a3a;
+      background: var(--color-tinta-viva);
     }
     .menu :is(a, button):hover,
     .portada a:hover,
     .franja button:hover,
-    .pie a:hover {
+    .pie :is(a, button):hover {
       text-decoration: underline;
       text-underline-offset: 4px;
     }
@@ -391,12 +455,12 @@
     width: 100%;
     min-height: 3rem;
     padding: 0.6rem 0.75rem;
-    border: 1px solid var(--color-tinta);
+    border: 1px solid var(--color-linea);
     border-radius: 0;
     background: var(--color-papel);
   }
   .campo::placeholder {
-    color: #707070;
+    color: var(--color-tenue);
   }
   .enlace {
     text-decoration: underline;
@@ -412,7 +476,7 @@
   }
   .aviso-firme {
     background: var(--color-papel);
-    box-shadow: inset 0 0 0 1px var(--color-tinta);
+    box-shadow: inset 0 0 0 1px var(--color-linea);
     color: var(--color-tinta);
   }
   .contador {
@@ -427,7 +491,7 @@
     position: relative;
     display: block;
     height: 2.75rem;
-    border: 1px solid var(--color-tinta);
+    border: 1px solid var(--color-linea);
     background: repeating-linear-gradient(to right, transparent 0 calc(100% / var(--horas) - 1px), var(--color-hora) 0 calc(100% / var(--horas)));
   }
   .clip {
@@ -449,7 +513,7 @@
     --col-horas: 2.25rem;
     --visibles: 3;
     container-type: inline-size;
-    border-block: 1px solid var(--color-tinta);
+    border-block: 1px solid var(--color-linea);
   }
   @media (min-width: 40rem) {
     .cal {
@@ -467,13 +531,13 @@
   .cal-mandos {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    border-bottom: 1px solid var(--color-tinta);
+    border-bottom: 1px solid var(--color-linea);
     font-size: 0.875rem;
     letter-spacing: 0.04em;
   }
   /* Sin días que enseñar, va suelto y le falta la línea del calendario. */
   #reservar > .cal-mandos {
-    border-top: 1px solid var(--color-tinta);
+    border-top: 1px solid var(--color-linea);
   }
   .cal-fechas,
   .duracion {
@@ -482,7 +546,7 @@
     justify-content: center;
   }
   .duracion:not(:last-child) {
-    border-right: 1px solid var(--color-tinta);
+    border-right: 1px solid var(--color-linea);
   }
   .duracion:last-child {
     grid-column: 1 / -1;
@@ -503,7 +567,7 @@
     min-width: 0;
     flex-wrap: wrap;
     grid-column: 1 / -1;
-    border-bottom: 1px solid var(--color-tinta);
+    border-bottom: 1px solid var(--color-linea);
     padding-inline: var(--margen);
   }
   .tipos label {
@@ -522,7 +586,7 @@
     font-size: inherit;
   }
   .tipos label:has(:checked) span {
-    color: var(--color-rojo);
+    color: var(--color-rojo-letra);
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 5px;
@@ -541,7 +605,7 @@
     .duracion,
     .duracion:last-child {
       grid-column: 2;
-      border-inline: 1px solid var(--color-tinta);
+      border-inline: 1px solid var(--color-linea);
       padding-inline: 0.75rem;
     }
     .cal-fechas {
@@ -565,7 +629,7 @@
       gap: 0;
     }
     .tipos label + label {
-      border-left: 1px solid var(--color-tinta);
+      border-left: 1px solid var(--color-linea);
     }
     .tipos label + label::before {
       content: none;
@@ -585,7 +649,7 @@
     }
     .duracion:not(:last-child) {
       border-right: 0;
-      border-bottom: 1px solid var(--color-tinta);
+      border-bottom: 1px solid var(--color-linea);
     }
     .duracion output {
       min-width: 6rem;
@@ -612,7 +676,7 @@
     flex: none;
     width: var(--col-horas);
     margin-right: -1px; /* Al avanzar, la línea del día queda justo debajo de esta y no se ven dos juntas. */
-    border-right: 1px solid var(--color-tinta);
+    border-right: 1px solid var(--color-linea);
     background: var(--color-papel);
     padding-top: 2.5rem;
     color: var(--color-tenue);
@@ -643,7 +707,7 @@
   }
   .cal-cabeceras {
     height: 2.5rem;
-    border-bottom: 1px solid var(--color-tinta);
+    border-bottom: 1px solid var(--color-linea);
     font-size: 0.875rem;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -657,7 +721,7 @@
   }
   .cal-cabeceras > div + div,
   .cal-columnas > div + div {
-    border-left: 1px solid var(--color-tinta);
+    border-left: 1px solid var(--color-linea);
   }
   .cal-cabeceras strong {
     font-weight: 700;
@@ -685,18 +749,18 @@
   }
   .ocupado {
     overflow: hidden;
-    background: repeating-linear-gradient(-45deg, #8c8c8c 0 1px, #f3f3f3 1px 7px);
+    background: repeating-linear-gradient(-45deg, var(--color-trama) 0 1px, var(--color-trama-fondo) 1px 7px);
     box-shadow:
-      0 -1px var(--color-tinta),
-      0 1px var(--color-tinta);
+      0 -1px var(--color-linea),
+      0 1px var(--color-linea);
   }
   .ocupado span {
     display: block;
     width: fit-content;
     background: var(--color-papel);
     padding: 0.125rem 0.5rem;
-    border-right: 1px solid var(--color-tinta);
-    border-bottom: 1px solid var(--color-tinta);
+    border-right: 1px solid var(--color-linea);
+    border-bottom: 1px solid var(--color-linea);
     font-size: 0.75rem;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -714,7 +778,7 @@
     padding: 0.25rem 0.5rem;
     background: color-mix(in srgb, var(--color-rojo) 7%, transparent);
     box-shadow: inset 0 0 0 2px var(--color-rojo);
-    color: var(--color-rojo-vivo);
+    color: var(--color-rojo-letra-viva);
     font-size: 0.8125rem;
     font-weight: 600;
     opacity: 0;
@@ -739,7 +803,7 @@
     flex-direction: column;
     background: var(--color-rojo);
     padding: 0.25rem 0.5rem;
-    color: var(--color-papel);
+    color: var(--color-sobre-rojo);
     font-size: 0.8125rem;
     line-height: 1.35;
     transition:
@@ -783,7 +847,7 @@
   .leyenda i {
     width: 1rem;
     height: 1rem;
-    box-shadow: inset 0 0 0 1px var(--color-tinta);
+    box-shadow: inset 0 0 0 1px var(--color-linea);
   }
   .leyenda .tuya {
     background: var(--color-rojo);
@@ -796,7 +860,7 @@
     border-top: 0;
   }
   .ajustes:first-of-type > .panel:first-child {
-    border-top: 1px solid var(--color-tinta);
+    border-top: 1px solid var(--color-linea);
   }
   .panel + .ajustes > .panel:first-child {
     border-top: 0;
@@ -807,7 +871,7 @@
   }
   .mas-opciones {
     margin-inline: calc(var(--lado) * -1);
-    border-bottom: 1px solid var(--color-tinta);
+    border-bottom: 1px solid var(--color-linea);
     padding-inline: var(--lado);
   }
   /* «!important»: las clases del propio desplegable van en una capa que gana a esta. */
@@ -825,7 +889,7 @@
     display: grid;
     max-width: 30rem;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    border: 1px solid var(--color-tinta);
+    border: 1px solid var(--color-linea);
   }
   .dias label {
     position: relative; /* Que la casilla oculta no se escape. */
@@ -835,7 +899,7 @@
     font-size: 0.875rem;
   }
   .dias label + label {
-    border-left: 1px solid var(--color-tinta);
+    border-left: 1px solid var(--color-linea);
   }
   .dias label:has(:checked) {
     background: var(--color-tinta);
@@ -864,9 +928,9 @@
     justify-content: space-between;
     gap: 0.5rem 1rem;
     margin-inline: calc(var(--lado) * -1);
-    border-bottom: 1px solid var(--color-tinta);
+    border-bottom: 1px solid var(--color-linea);
     background: var(--color-papel);
-    box-shadow: 0 -1px var(--color-tinta);
+    box-shadow: 0 -1px var(--color-linea);
     padding: 0.75rem var(--lado);
   }
   .ajustes-guardar .boton {
@@ -898,7 +962,7 @@
   }
   .agenda-resto > section + section,
   .agenda-fila {
-    border-top: 1px solid var(--color-tinta);
+    border-top: 1px solid var(--color-linea);
   }
   .agenda-hecho,
   .agenda-aviso {
@@ -962,7 +1026,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    border-bottom: 1px solid var(--color-tinta);
+    border-bottom: 1px solid var(--color-linea);
     letter-spacing: 0.04em;
   }
   .agenda-mandos .cal-fechas {
@@ -988,17 +1052,12 @@
   .tuya,
   .agenda-bloque[data-aspecto="firme"] {
     background: var(--color-rojo);
-    color: var(--color-papel);
+    color: var(--color-sobre-rojo);
   }
   .pendiente,
   .agenda-bloque[data-aspecto="pendiente"] {
     background: var(--color-papel);
     box-shadow: inset 0 0 0 3px var(--color-rojo);
-  }
-  .propio,
-  .agenda-bloque[data-aspecto="propio"] {
-    background: #dcdcdc;
-    box-shadow: inset 0 0 0 1px #8c8c8c;
   }
   .agenda-bloque {
     position: absolute;
@@ -1010,9 +1069,6 @@
     font-size: 0.8125rem;
     line-height: 1.35;
     text-align: left;
-  }
-  button.agenda-bloque {
-    z-index: 2;
   }
   .agenda-bloque > * {
     overflow: hidden;
@@ -1038,7 +1094,7 @@
     .agenda-mandos .cal-fechas {
       width: 100%;
       order: -1;
-      border-bottom: 1px solid var(--color-tinta);
+      border-bottom: 1px solid var(--color-linea);
     }
     .agenda .cal {
       --alto: 2.75rem;
@@ -1060,10 +1116,10 @@
     .agenda-pendientes,
     .agenda-resto {
       grid-column: 2;
-      border-left: 1px solid var(--color-tinta);
+      border-left: 1px solid var(--color-linea);
     }
     .agenda-resto {
-      border-top: 1px solid var(--color-tinta);
+      border-top: 1px solid var(--color-linea);
     }
     .agenda .cal {
       --visibles: 4;
@@ -1089,9 +1145,9 @@
     bottom: 0;
     display: grid;
     grid-template-columns: 1.35fr 1fr;
-    border-bottom: 1px solid var(--color-tinta);
+    border-bottom: 1px solid var(--color-linea);
     background: var(--color-papel);
-    box-shadow: 0 -1px var(--color-tinta);
+    box-shadow: 0 -1px var(--color-linea);
   }
   /* Solo se ve cuando hay algo que decir. Vacío sigue ahí para que los lectores de pantalla lo anuncien. */
   .resumen > .resumen-aviso {
@@ -1114,7 +1170,7 @@
     padding: 0.4rem 0.75rem;
   }
   .resumen > * + * + * {
-    border-left: 1px solid var(--color-tinta);
+    border-left: 1px solid var(--color-linea);
   }
   .resumen > :is(label, p) > span {
     color: var(--color-tenue);
@@ -1216,7 +1272,7 @@
     .resumen > .resumen-hora {
       grid-column: 1;
       grid-row: 3;
-      border-top: 1px solid var(--color-tinta);
+      border-top: 1px solid var(--color-linea);
       border-left: 0;
     }
     .resumen > label > span,

@@ -127,7 +127,7 @@ export default async function Ajustes() {
             {(esPrueba() || new URL(ctx.urlBase).hostname === "localhost") && (
               <p className="aviso">Todavía no lo copies: la web está en pruebas, solo para gente de confianza.</p>
             )}
-            <p className="max-w-[65ch] border border-tinta p-4 whitespace-pre-line select-all">{respuestaInstagram}</p>
+            <p className="max-w-[65ch] border border-linea p-4 whitespace-pre-line select-all">{respuestaInstagram}</p>
           </Desplegable>
         </div>
       </section>

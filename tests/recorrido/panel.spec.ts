@@ -28,8 +28,10 @@ test("el calendario y la lista del panel van juntos", async ({ page }) => {
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/panel");
-  // Él sí ve qué tiene. El cliente, no.
-  await expect(page.locator(".agenda-bloque", { hasText: "Cita con el médico" })).toHaveCount(1);
+  // Se ve que está ocupado, y en ningún sitio qué es: ni siquiera viaja al navegador.
+  await expect(page.locator(".cal-columnas .ocupado")).toHaveCount(1);
+  expect(await (await page.request.get("/panel")).text()).not.toContain("médico");
+  expect(await (await page.request.get(`/panel/reservas/${id}`)).text()).not.toContain("médico");
   expect(await (await page.request.get("/api/huecos?minutos=120")).text()).not.toContain("médico");
 
   // Al pulsar el bloque se abre su solicitud; no se cambia de página.
@@ -44,7 +46,7 @@ test("el calendario y la lista del panel van juntos", async ({ page }) => {
   await expect(page.getByRole("button", { name: /^@olga, / })).toBeInViewport();
 
   // Se acepta sabiendo que coincide con otra cosa.
-  await expect(enLista(page, "Olga")).toContainText("Tienes «Cita con el médico» a esa hora.");
+  await expect(enLista(page, "Olga")).toContainText("Ya tienes algo en tu calendario a esa hora.");
   await page.getByRole("button", { name: "Aceptar de todas formas" }).click();
   await expect(page.getByText("Aceptada: @olga")).toBeVisible();
   await expect(page.locator('.agenda-bloque[data-aspecto="firme"]', { hasText: "@olga" })).toHaveCount(1);

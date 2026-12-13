@@ -7,17 +7,16 @@ import { reloj, type DiaCal } from "@/dominio/semana";
 import { Mensaje, type AccionFormulario, type Respuesta } from "./formulario";
 import { Cabeceras, Columnas, Tira, useTira, type Escala } from "./rejilla";
 
-/** Lo que llega del servidor para dibujar un bloque. Sin `reserva`, es un evento suyo: se ve, pero no se abre. */
+/** Una sesión en el calendario. Lo demás que tenga ese día llega en `dias`, solo como ocupado. */
 export interface Bloque {
   id: string;
-  reserva: boolean;
   fecha: string;
   desde: number;
   hasta: number;
   nivel: number;
   titulo: string;
   detalle: string;
-  aspecto: "pendiente" | "firme" | "propio";
+  aspecto: "pendiente" | "firme";
 }
 
 const Panel = createContext<{
@@ -111,7 +110,7 @@ function Semana({
         <ul className="agenda-leyenda" aria-hidden="true">
           <li><i className="tuya" />Confirmada</li>
           <li><i className="pendiente" />Pendiente</li>
-          <li><i className="propio" />Tu calendario</li>
+          <li><i className="ocupado" />Ocupado</li>
         </ul>
         {fechas}
       </div>
@@ -128,31 +127,23 @@ function Semana({
                 top: `${((b.desde - escala.desde) / alto) * 100}%`,
                 height: `${((b.hasta - b.desde) / alto) * 100}%`,
               };
-              const texto = (
-                <>
-                  <strong>{b.titulo}</strong>
-                  <span>
-                    {reloj(b.desde)} – {reloj(b.hasta)}
-                  </span>
-                  {b.detalle && <span>{b.detalle}</span>}
-                </>
-              );
-              const comun = { className: "agenda-bloque", "data-aspecto": b.aspecto, style: sitio };
-              return b.reserva ? (
+              return (
                 <button
                   key={`${b.id}${b.fecha}`}
                   type="button"
-                  {...comun}
+                  className="agenda-bloque"
+                  data-aspecto={b.aspecto}
+                  style={sitio}
                   aria-label={`${b.titulo}, día ${Number(b.fecha.slice(8))}, de ${reloj(b.desde)} a ${reloj(b.hasta)}${b.aspecto === "pendiente" ? ", pendiente" : ""}. Ver detalles`}
                   aria-pressed={abierta === b.id}
                   onClick={() => abrir(b.id)}
                 >
-                  {texto}
+                  <strong>{b.titulo}</strong>
+                  <span>
+                    {reloj(b.desde)} – {reloj(b.hasta)}
+                  </span>
+                  <span>{b.detalle}</span>
                 </button>
-              ) : (
-                <div key={`${b.id}${b.fecha}`} {...comun}>
-                  {texto}
-                </div>
               );
             })}
           </div>
