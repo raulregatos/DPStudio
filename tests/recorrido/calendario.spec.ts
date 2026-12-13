@@ -196,3 +196,13 @@ test.describe("con el dedo", () => {
     await expect(horaElegida(page)).toHaveText("16:00 a 18:00");
   });
 });
+
+test("la duración queda centrada y nada se sale de la pantalla", async ({ page }) => {
+  for (const width of [320, 375, 768, 900, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width < 896) continue;
+    const d = (await page.getByRole("group", { name: "Cuánto tiempo" }).boundingBox())!;
+    expect(Math.abs(d.x + d.width / 2 - width / 2)).toBeLessThan(1);
+  }
+});
