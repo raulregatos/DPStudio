@@ -130,14 +130,52 @@
   .franja button {
     min-height: 2.5rem;
   }
+  /* La foto va de línea a línea, sin marco. Su altura deja ver el calendario en la primera pantalla. */
   .portada {
     display: grid;
-    gap: 0.25rem;
-    padding: 1.25rem 0.75rem 1.75rem;
+  }
+  .portada-foto {
+    width: 100%;
+    aspect-ratio: 15 / 8;
+    object-fit: cover;
+    object-position: center bottom; /* Que no se corten los pies. */
+  }
+  .portada-texto {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-content: start;
+    column-gap: 1rem;
+    padding: 0.75rem;
+  }
+  /* En el móvil, «Reservar» va al lado del texto para que el calendario quede más arriba. */
+  .portada-texto a {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: end;
   }
   @media (min-width: 40rem) {
     .portada {
-      padding-block: 3rem clamp(3rem, 14vh, 8.5rem);
+      grid-template-columns: minmax(15rem, 1fr) auto;
+    }
+    .portada-foto {
+      width: auto;
+      max-width: calc(100vw - 15rem);
+      height: clamp(15rem, 42vh, 26.5rem);
+      aspect-ratio: auto;
+      grid-area: 1 / 2;
+    }
+    .portada-texto {
+      grid-template-columns: 1fr;
+      row-gap: 0.25rem;
+      padding-block: 3rem 1.5rem;
+      grid-area: 1 / 1;
+    }
+    .portada-texto a {
+      grid-area: auto;
+    }
+  }
+  @media (min-width: 72rem) {
+    .portada {
+      grid-template-columns: 1fr auto 1fr;
     }
   }
   .portada-con {

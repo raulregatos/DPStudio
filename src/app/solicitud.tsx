@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Desplegable, Mensaje } from "@/componentes/formulario";
@@ -9,6 +10,7 @@ import { dinero, duracionMin, fechaLarga } from "@/dominio/formato";
 import { prepararDias, reloj, type DiaCal } from "@/dominio/semana";
 import type { Horario } from "@/dominio/tipos";
 import { enviarCodigo, enviarSolicitud } from "./acciones";
+import portada from "./portada.webp";
 
 interface Props {
   tipos: { id: string; nombre: string; precioHora: number | null }[];
@@ -177,9 +179,12 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
         {cabecera}
         <main>
           <div className="portada">
-            <p>{new Intl.ListFormat("es-ES").format(tipos.map((t, i) => (i ? t.nombre.toLowerCase() : t.nombre)))}</p>
-            <p className="portada-con">Sesiones con {productor}</p>
-            <a href="#reservar">Reservar &gt;</a>
+            <Image src={portada} alt="" preload sizes="(min-width: 40rem) 693px, 100vw" className="portada-foto" />
+            <div className="portada-texto">
+              <p>{new Intl.ListFormat("es-ES").format(tipos.map((t, i) => (i ? t.nombre.toLowerCase() : t.nombre)))}</p>
+              <p className="portada-con">Sesiones con {productor}</p>
+              <a href="#reservar">Reservar &gt;</a>
+            </div>
           </div>
 
           <section id="reservar" aria-labelledby="titulo-reserva">
