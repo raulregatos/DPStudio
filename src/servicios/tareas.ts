@@ -5,7 +5,7 @@ import { accionAutomatica, AccionNoPermitida } from "@/dominio/transiciones";
 import { CalendarioNoDisponible } from "@/integraciones/calendario";
 import { buscarDesajustes, sincronizar } from "./agenda";
 import { enviarPendientes, guardarAviso } from "./avisos";
-import { leerAjustes, type Ctx } from "./contexto";
+import { esBeta, leerAjustes, type Ctx } from "./contexto";
 import { PLANTILLAS } from "./plantillas";
 import { ejecutar, haceMeses } from "./reservas";
 
@@ -60,6 +60,7 @@ async function revisarCalendario(ctx: Ctx) {
     }
   } catch (e) {
     if (!(e instanceof CalendarioNoDisponible)) throw e;
+    if (esBeta() && !ctx.google) return; // Aún no se ha conectado ninguno: no hay nada que avisar.
     const { asunto, cuerpo } = a.textos.calendario_caido_productor ?? PLANTILLAS.calendario_caido_productor;
     await ctx.db
       .insert(correos)

@@ -2,25 +2,50 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { drizzle, type PgliteDatabase } from "drizzle-orm/pglite";
+import type { ExtractTablesWithRelations } from "drizzle-orm";
+import { drizzle as drizzlePostgres } from "drizzle-orm/node-postgres";
+import { migrate as migrarPostgres } from "drizzle-orm/node-postgres/migrator";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { Pool } from "pg";
 import * as esquema from "./esquema";
+import { opcionesPostgres } from "./postgres";
 import { CONDICIONES_INICIALES, REGLAS_INICIALES } from "@/dominio/iniciales";
 
-export type Db = PgliteDatabase<typeof esquema>;
+/** PGlite en este equipo o un Postgres alojado: el resto del código no los distingue. */
+export type Db = PgDatabase<PgQueryResultHKT, typeof esquema, ExtractTablesWithRelations<typeof esquema>>;
 /** Sirve igual dentro y fuera de una transacción. */
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0] | Db;
+
+const migraciones = () => path.join(/* turbopackIgnore: true */ process.cwd(), "src/db/migraciones");
 
 /** Abre la base de datos, aplica migraciones y carga los datos de ejemplo. Sin carpeta, en memoria. */
 export async function abrirDb(carpeta?: string): Promise<Db> {
   if (carpeta) mkdirSync(path.dirname(carpeta), { recursive: true });
   const db = drizzle(new PGlite(carpeta), { schema: esquema });
-  await migrate(db, { migrationsFolder: path.join(process.cwd(), "src/db/migraciones") });
+  await migrate(db, { migrationsFolder: migraciones() });
   await sembrar(db);
   return db;
 }
 
-async function sembrar(db: Db) {
+/** Lo mismo, en un Postgres alojado. El email es el único dato que no puede ser de ejemplo: con él se entra al panel. */
+export async function abrirPostgres(direccion: string, emailProductor?: string): Promise<Db> {
+  const grupo = new Pool(opcionesPostgres(direccion));
+  // Una conexión en reposo puede cortarse. Sin esto, se caería el servidor entero.
+  grupo.on("error", (e) => console.error("Conexión perdida con la base de datos", e.message));
+  try {
+    const db = drizzlePostgres(grupo, { schema: esquema });
+    await migrarPostgres(db, { migrationsFolder: migraciones() });
+    await sembrar(db, emailProductor && { emailProductor, instruccionesSenal: "Durante las pruebas no se piden señales. No envíes dinero." });
+    return db;
+  } catch (e) {
+    await grupo.end().catch(() => {});
+    throw e;
+  }
+}
+
+async function sembrar(db: Db, propios?: Partial<typeof esquema.ajustes.$inferInsert> | "") {
   await db
     .insert(esquema.entorno)
     .values({ clave: "secreto", valor: randomBytes(32).toString("base64url") })
@@ -36,6 +61,7 @@ async function sembrar(db: Db) {
       instruccionesSenal: "Envíala por Bizum al 600 000 000 y pon tu nombre en el concepto.",
       condiciones: CONDICIONES_INICIALES,
       reglas: REGLAS_INICIALES,
+      ...(propios || {}),
     })
     .onConflictDoNothing()
     .returning();

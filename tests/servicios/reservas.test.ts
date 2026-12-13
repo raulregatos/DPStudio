@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { beforeEach, describe, expect, it } from "vitest";
-import { abrirDb, esSolape } from "@/db";
+import { esSolape } from "@/db";
+import { baseNueva } from "./base";
 import { ajustes, calendarioSimulado, clientes, correos, entorno, reservas, tiposSesion } from "@/db/esquema";
 import { sumarHoras } from "@/dominio/plazos";
 import { entrar, pedirCodigo, pedirEnlace, rutaSegura, salir, sesionValida } from "@/servicios/acceso";
@@ -20,7 +21,7 @@ const en = (ahora: Date): Ctx => ({ ...base, ahora });
 const tras = (h: number) => en(sumarHoras(HOY, h));
 
 beforeEach(async () => {
-  base = { ...(await contextoDe(await abrirDb())), ahora: HOY };
+  base = { ...(await contextoDe(await baseNueva())), ahora: HOY };
 });
 
 async function codigoPara(ctx: Ctx, email: string) {

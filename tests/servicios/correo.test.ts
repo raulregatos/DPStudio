@@ -2,10 +2,10 @@ import { eq, isNull } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { createTransport } from "nodemailer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { abrirDb } from "@/db";
+import { baseNueva } from "./base";
 import { correos } from "@/db/esquema";
 import { sumarHoras } from "@/dominio/plazos";
-import { CorreoGmail, CorreoSimulado, enHtml, type Correo, type Mensaje } from "@/integraciones/correo";
+import { CorreoGmail, CorreoGmailApi, CorreoSimulado, enHtml, type Correo, type Mensaje } from "@/integraciones/correo";
 import { pedirCodigo } from "@/servicios/acceso";
 import { enviarPendientes } from "@/servicios/avisos";
 import { contextoDe, type Ctx } from "@/servicios/contexto";
@@ -19,7 +19,7 @@ let ctx: Ctx;
 
 beforeEach(async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
-  ctx = { ...(await contextoDe(await abrirDb())), ahora: HOY };
+  ctx = { ...(await contextoDe(await baseNueva())), ahora: HOY };
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -51,6 +51,53 @@ describe("email con Gmail", () => {
   it("lo que escribe un cliente no se convierte en HTML", () => {
     expect(enHtml(MENSAJE, "M & M")).toContain("Hola, &lt;b&gt;Ana&lt;/b&gt;.");
     expect(enHtml(MENSAJE, "M & M")).toContain("M &amp; M");
+  });
+});
+
+describe("email con la API de Gmail", () => {
+  const de = { nombre: "MANTOTHEPLUGG", responderA: "manto@x.test" };
+  /** Un Google de mentira: da claves numeradas y contesta al envío lo que se le diga. */
+  function google(...respuestas: number[]) {
+    let n = 0;
+    const envios: { clave: string | null; texto: string }[] = [];
+    vi.stubGlobal("fetch", async (url: string, o: RequestInit) => {
+      if (url.includes("/token")) return Response.json({ access_token: `clave-${++n}`, expires_in: 3600 });
+      envios.push({
+        clave: new Headers(o.headers).get("authorization"),
+        texto: Buffer.from(JSON.parse(o.body as string).raw, "base64url").toString(),
+      });
+      return new Response("{}", { status: respuestas.shift() ?? 200 });
+    });
+    return envios;
+  }
+  const correo = (permiso: string) => new CorreoGmailApi("estudio@gmail.test", { id: "i", secreto: "s" }, permiso);
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("manda el mismo mensaje que la vía normal", async () => {
+    const envios = google();
+    await correo("p1").enviar(MENSAJE, de);
+    expect(envios).toHaveLength(1);
+    expect(envios[0].texto).toContain("From: MANTOTHEPLUGG <estudio@gmail.test>");
+    expect(envios[0].texto).toContain("To: ana@x.test");
+    expect(envios[0].texto).toContain("Reply-To: manto@x.test");
+  });
+
+  it("si la clave ya no vale, pide otra una vez", async () => {
+    const envios = google(401, 200);
+    await correo("p2").enviar(MENSAJE, de);
+    expect(envios.map((e) => e.clave)).toEqual(["Bearer clave-1", "Bearer clave-2"]);
+  });
+
+  it("si Gmail lo rechaza, avisa para que se reintente", async () => {
+    const envios = google(429);
+    await expect(correo("p3").enviar(MENSAJE, de)).rejects.toThrow("Gmail ha respondido 429");
+    expect(envios).toHaveLength(1);
+  });
+
+  it("un asunto con saltos de línea no añade destinatarios", async () => {
+    const envios = google();
+    await correo("p4").enviar({ ...MENSAJE, asunto: "Hola\r\nBcc: otro@x.test" }, de);
+    expect(envios[0].texto).not.toMatch(/^Bcc:/m);
   });
 });
 

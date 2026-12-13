@@ -1,4 +1,5 @@
 import { createTransport, type Mail } from "nodemailer";
+import { claveDeAcceso, olvidarClave, pedir, type Credenciales } from "./google";
 
 export interface Mensaje {
   clave: string;
@@ -23,6 +24,15 @@ export class CorreoSimulado implements Correo {
   async enviar() {}
 }
 
+const componer = (usuario: string, m: Mensaje, de: Remitente) => ({
+  from: { name: de.nombre, address: usuario },
+  to: m.para,
+  ...(de.responderA !== m.para && { replyTo: de.responderA }),
+  subject: m.asunto,
+  text: [m.cuerpo, ...m.botones.map((b) => `${b.texto}: ${b.url}`)].join("\n\n"),
+  html: enHtml(m, de.nombre),
+});
+
 /** Envía desde una cuenta de Gmail con una contraseña de aplicación. Sirve para una prueba, no para clientes. */
 export class CorreoGmail implements Correo {
   constructor(
@@ -31,14 +41,38 @@ export class CorreoGmail implements Correo {
   ) {}
 
   async enviar(m: Mensaje, de: Remitente) {
-    await this.transporte.sendMail({
-      from: { name: de.nombre, address: this.usuario },
-      to: m.para,
-      ...(de.responderA !== m.para && { replyTo: de.responderA }),
-      subject: m.asunto,
-      text: [m.cuerpo, ...m.botones.map((b) => `${b.texto}: ${b.url}`)].join("\n\n"),
-      html: enHtml(m, de.nombre),
-    });
+    await this.transporte.sendMail(componer(this.usuario, m, de));
+  }
+}
+
+/**
+ * Envía desde la misma cuenta por la web de Google. Los alojamientos gratuitos bloquean la vía normal (SMTP).
+ * El permiso se consigue con «pnpm permiso-correo».
+ */
+export class CorreoGmailApi implements Correo {
+  constructor(
+    private usuario: string,
+    private credenciales: Credenciales | null,
+    private permiso: string,
+  ) {}
+
+  async enviar(m: Mensaje, de: Remitente) {
+    // Prepara el mensaje completo sin conectarse a ningún sitio.
+    const { message } = await createTransport({ streamTransport: true, buffer: true }).sendMail(componer(this.usuario, m, de));
+    const body = JSON.stringify({ raw: (message as Buffer).toString("base64url") });
+    for (let intento = 0; ; intento++) {
+      const r = await pedir("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${await claveDeAcceso(this.credenciales, this.permiso)}`, "Content-Type": "application/json" },
+        body,
+      });
+      if (r.ok) return;
+      if (r.status === 401 && intento === 0) {
+        olvidarClave(this.permiso);
+        continue;
+      }
+      throw new Error(`Gmail ha respondido ${r.status}: ${(await r.text()).slice(0, 300)}`);
+    }
   }
 }
 

@@ -470,6 +470,10 @@
     font-size: 0.875rem;
     letter-spacing: 0.04em;
   }
+  /* Sin días que enseñar, va suelto y le falta la línea del calendario. */
+  #reservar > .cal-mandos {
+    border-top: 1px solid var(--color-tinta);
+  }
   .cal-fechas,
   .duracion {
     display: flex;

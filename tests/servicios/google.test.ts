@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { abrirDb, type Db } from "@/db";
+import type { Db } from "@/db";
+import { baseNueva } from "./base";
 import { calendarioSimulado, clientes, correos, entorno, reservas } from "@/db/esquema";
 import { cifrar, descifrar } from "@/integraciones/google";
 import { ocupados, sincronizar } from "@/servicios/agenda";
@@ -27,7 +28,7 @@ beforeEach(async () => {
   vi.stubEnv("GOOGLE_CLIENT_ID", "cliente");
   vi.stubEnv("GOOGLE_CLIENT_SECRET", "secreto");
   vi.spyOn(console, "error").mockImplementation(() => {});
-  db = await abrirDb();
+  db = await baseNueva();
   await renovar();
 });
 afterEach(() => {
