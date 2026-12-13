@@ -87,8 +87,6 @@ export function problemasDeReglas(r: Reglas): string[] {
 
 /** Si el cliente dice que ha pagado, el hueco se guarda hasta estas horas antes de la sesión. */
 export const HORAS_LIMITE_RECLAMACION = 2;
-/** El recordatorio sin respuesta avisa al productor pasadas estas horas. */
-export const HORAS_SIN_RESPUESTA = 24;
 /** Aviso simple para reservas confirmadas con poca antelación. */
 export const HORAS_AVISO_SIMPLE = 24;
 /** Margen para marcar una ausencia después de la sesión. */

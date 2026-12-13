@@ -25,7 +25,3 @@ export function plazoSenalReabierto(ahora: Date, inicio: Date, r: Reglas): Date 
   const normal = plazoSenal(ahora, inicio, r);
   return normal > ahora ? normal : plazoReclamacion(inicio);
 }
-
-export function mitadDelPlazo(desde: Date, hasta: Date): Date {
-  return new Date((desde.getTime() + hasta.getTime()) / 2);
-}

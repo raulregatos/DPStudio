@@ -4,7 +4,6 @@ export type Plantilla =
   | Aviso
   | "solicitud_cliente"
   | "solicitud_productor"
-  | "desajuste_productor"
   | "calendario_caido_productor";
 
 export interface Texto {
@@ -93,18 +92,6 @@ export const PLANTILLAS: Record<Plantilla, Definicion> = {
     cuerpo:
       "{tipo}, @{instagram}\n\n«{descripcion}»\n\nResponde antes del {limite} o el hueco se liberará.",
   },
-  mitad_plazo_productor: {
-    titulo: "Plazo a punto de vencer",
-    para: "productor",
-    asunto: "{nombre} sigue esperando tu respuesta",
-    cuerpo: "Pidió sesión el {fecha}, de {inicio} a {fin}. El hueco se liberará el {limite}.",
-  },
-  propuesta_aceptada_productor: {
-    titulo: "Otra hora aceptada",
-    para: "productor",
-    asunto: "{nombre} acepta la hora que propusiste",
-    cuerpo: "La sesión queda para el {fecha}, de {inicio} a {fin}.\n\n{senal_pedida}",
-  },
   propuesta_rechazada_productor: {
     titulo: "Otra hora rechazada",
     para: "productor",
@@ -118,30 +105,11 @@ export const PLANTILLAS: Record<Plantilla, Definicion> = {
     cuerpo:
       "Son {importe} por la sesión del {fecha}. Comprueba el cobro en tu cuenta y márcalo para confirmar. Si no lo haces antes del {limite}, el hueco se liberará.",
   },
-  sin_respuesta_productor: {
-    titulo: "Cliente sin responder",
-    para: "productor",
-    asunto: "{nombre} no ha contestado al recordatorio",
-    cuerpo: "La sesión es el {fecha} a las {inicio}. Sigue confirmada, pero conviene que le escribas.",
-  },
-  caducada_productor: {
-    titulo: "Solicitud caducada",
-    para: "productor",
-    asunto: "Ha caducado la solicitud de {nombre}",
-    cuerpo: "{causa}\n\nEl hueco del {fecha}, de {inicio} a {fin}, vuelve a estar libre.",
-  },
   cancelada_productor: {
     titulo: "Cancelación",
     para: "productor",
     asunto: "Cancelada la sesión de {nombre} del {fecha}",
     cuerpo: "{quien} la sesión del {fecha}, de {inicio} a {fin}. El hueco ha quedado libre.\n\n{senal}",
-  },
-  desajuste_productor: {
-    titulo: "Cambio en el calendario",
-    para: "productor",
-    asunto: "Has cambiado en el calendario la sesión de {nombre}",
-    cuerpo:
-      "El evento del {fecha}, de {inicio} a {fin}, ya no está como estaba. La reserva no ha cambiado y el cliente no sabe nada. Entra para decidir qué hacer.",
   },
   calendario_caido_productor: {
     titulo: "Calendario sin conexión",
@@ -155,7 +123,7 @@ export const PLANTILLAS: Record<Plantilla, Definicion> = {
 export const CAMPOS = [
   "nombre", "productor", "estudio", "instagram", "tipo", "descripcion", "fecha", "dia", "inicio", "fin",
   "limite", "direccion", "importe", "instrucciones", "devolucion", "motivo", "causa", "quien", "senal",
-  "senal_propuesta", "senal_pedida",
+  "senal_propuesta",
 ] as const;
 export type Campo = (typeof CAMPOS)[number];
 
