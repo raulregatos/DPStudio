@@ -158,7 +158,7 @@
     }
     .portada-foto {
       width: auto;
-      max-width: calc(100vw - 15rem);
+      max-width: 100%;
       height: clamp(15rem, 42vh, 26.5rem);
       aspect-ratio: auto;
       grid-area: 1 / 2;
