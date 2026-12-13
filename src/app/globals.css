@@ -152,6 +152,9 @@
     grid-area: 1 / 2 / 3 / 3;
     align-self: end;
   }
+  .portada-texto .portada-beats {
+    grid-area: 3 / 1 / 4 / 3;
+  }
   @media (min-width: 40rem) {
     .portada {
       grid-template-columns: minmax(15rem, 1fr) auto;
@@ -165,11 +168,14 @@
     }
     .portada-texto {
       grid-template-columns: 1fr;
+      grid-template-rows: auto auto auto 1fr;
+      align-content: stretch;
       row-gap: 0.25rem;
-      padding-block: 3rem 1.5rem;
+      padding-block: 3rem 0.25rem;
       grid-area: 1 / 1;
     }
-    .portada-texto a {
+    .portada-texto a,
+    .portada-texto .portada-beats {
       grid-area: auto;
     }
   }
