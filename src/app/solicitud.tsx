@@ -136,7 +136,9 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
         <button type="button" className="boton-icono" aria-label="Una hora menos" disabled={minutos - 60 < minimo} onClick={() => setMinutos(minutos - 60)}>
           −
         </button>
-        <output className="min-w-12 text-center font-semibold uppercase">{duracionMin(minutos)}</output>
+        <output>
+          {minutos / 60} {minutos === 60 ? "hora" : "horas"}
+        </output>
         <button type="button" className="boton-icono" aria-label="Una hora más" disabled={minutos + 60 > maximo} onClick={() => setMinutos(minutos + 60)}>
           +
         </button>

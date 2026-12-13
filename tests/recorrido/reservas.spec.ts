@@ -220,7 +220,7 @@ test("ajustes: un error no borra lo escrito y los cambios llegan al cliente", as
   await page.getByRole("button", { name: "Guardar horario y plazos" }).click();
   await expect(page.getByText("Guardado.")).toBeVisible();
   await page.goto("/");
-  await expect(page.getByText("3 h", { exact: true })).toBeVisible();
+  await expect(page.getByText("3 horas", { exact: true })).toBeVisible();
   await page.goto("/panel/ajustes");
   await page.getByLabel("Duración mínima").fill("2");
   await page.getByRole("button", { name: "Guardar horario y plazos" }).click();

@@ -370,11 +370,10 @@
       --alto: 2.75rem;
     }
   }
+  /* La duración, siempre entre dos líneas. En pantallas anchas queda en el centro exacto. */
   .cal-mandos {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     border-bottom: 1px solid var(--color-tinta);
     font-size: 0.875rem;
     letter-spacing: 0.04em;
@@ -383,10 +382,31 @@
   .duracion {
     display: flex;
     align-items: center;
+    justify-content: center;
+  }
+  .duracion:not(:last-child) {
+    border-right: 1px solid var(--color-tinta);
+  }
+  .duracion:last-child {
+    grid-column: 1 / -1;
+  }
+  .duracion output {
+    min-width: 5rem;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+  .duracion .boton-icono {
+    font-weight: 600;
   }
   .tipos {
     display: flex;
+    min-width: 0;
     flex-wrap: wrap;
+    grid-column: 1 / -1;
+    border-bottom: 1px solid var(--color-tinta);
     padding-inline: 0.75rem;
   }
   .tipos label {
@@ -413,10 +433,34 @@
   .tipos label:has(:focus-visible) {
     outline: 2px solid var(--color-tinta);
   }
-  @media (max-width: 39.99rem) {
+  @media (min-width: 56rem) {
+    .cal-mandos {
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    }
     .tipos {
-      width: 100%;
+      grid-column: 1;
+      border-bottom: 0;
+    }
+    .duracion,
+    .duracion:last-child {
+      grid-column: 2;
+      border-inline: 1px solid var(--color-tinta);
+      padding-inline: 0.75rem;
+    }
+    .cal-fechas {
+      justify-content: flex-end;
+    }
+  }
+  @media (max-width: 22.99rem) {
+    .cal-mandos {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .duracion:not(:last-child) {
+      border-right: 0;
       border-bottom: 1px solid var(--color-tinta);
+    }
+    .cal-fechas {
+      justify-content: center;
     }
   }
   .cal-tira {
