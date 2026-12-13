@@ -24,11 +24,14 @@ interface Props {
 }
 /** Carpeta pública de Drive con los beats del productor. */
 const BEATS = "https://drive.google.com/drive/folders/171TbrNGSp7ZUvPEYHf6TEXrZUvPTqe68";
+const PASOS = ["hueco", "datos", "codigo"] as const;
+type Paso = (typeof PASOS)[number];
+const pasoDe = (hash: string): Paso => PASOS.find((p) => hash === `#${p}`) ?? "hueco";
 const VACIO = { nombre: "", instagram: "", email: "", descripcion: "" };
 
 export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo, maximo, cabecera }: Props) {
   const router = useRouter();
-  const [paso, setPaso] = useState<"hueco" | "datos" | "codigo">("hueco");
+  const [paso, setPaso] = useState<Paso>("hueco");
   const [tipo, setTipo] = useState(tipos[0]?.id ?? "");
   const [minutos, setMinutos] = useState(minimo);
   /** Los huecos y la duración para la que se calcularon van juntos: el bloque cambia de tamaño cuando se sabe si cabe. */
@@ -43,9 +46,34 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
   const [enviando, empezar] = useTransition();
   const titulo = useRef<HTMLHeadingElement>(null);
   const inicioRef = useRef(inicio);
+  const pasoRef = useRef(paso);
   useEffect(() => {
     inicioRef.current = inicio;
   }, [inicio]);
+
+  // Cada paso tiene su dirección (#datos, #codigo) para que el botón atrás del móvil vuelva al anterior sin perder nada.
+  // Se usa la almohadilla y no pushState: tras pulsar un enlace como #reservar, Next recarga la página al volver atrás.
+  useEffect(() => {
+    if (pasoDe(location.hash) !== "hueco") history.replaceState(history.state, "", location.pathname + location.search);
+    const alNavegar = () => {
+      const p = inicioRef.current ? pasoDe(location.hash) : "hueco";
+      if (p === pasoRef.current) return;
+      pasoRef.current = p;
+      setPaso(p);
+      setError(null);
+    };
+    window.addEventListener("popstate", alNavegar);
+    return () => window.removeEventListener("popstate", alNavegar);
+  }, []);
+
+  const antes = useRef(paso);
+  useEffect(() => {
+    if (antes.current === paso) return;
+    antes.current = paso;
+    titulo.current?.focus({ preventScroll: true });
+    if (paso === "hueco") document.getElementById("reservar")?.scrollIntoView({ block: "start", behavior: "instant" });
+    else window.scrollTo({ top: 0, behavior: "instant" });
+  }, [paso]);
 
   useEffect(() => {
     const control = new AbortController();
@@ -71,10 +99,13 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
     return () => control.abort();
   }, [minutos, recarga, horario, zona]);
 
-  const ir = (p: typeof paso) => {
+  const ir = (p: Paso) => {
+    const saltos = PASOS.indexOf(p) - PASOS.indexOf(pasoRef.current);
+    pasoRef.current = p;
     setPaso(p);
     setError(null);
-    requestAnimationFrame(() => titulo.current?.focus());
+    if (saltos > 0) location.hash = p;
+    else history.go(saltos);
   };
 
   const elegido = tipos.find((t) => t.id === tipo);
@@ -172,7 +203,10 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
                 document.getElementById("reservar")?.scrollIntoView({ block: "start" });
               }}
             >
-              Próximo hueco libre: <strong>{largo(dias[0].fecha)}, {reloj(primero.min)}</strong>
+              Próximo hueco libre: <strong>
+                {largo(dias[0].fecha).split(" de ")[0]}
+                <span className="max-sm:hidden"> de {largo(dias[0].fecha).split(" de ")[1]}</span>, {reloj(primero.min)}
+              </strong>
             </button>
           ) : (
             agenda && !error && "Ahora mismo no quedan huecos"
@@ -185,7 +219,9 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
             <div className="portada-texto">
               <p>{new Intl.ListFormat("es-ES").format(tipos.map((t, i) => (i ? t.nombre.toLowerCase() : t.nombre)))}</p>
               <p className="portada-con">Sesiones con {productor}</p>
-              <a href="#reservar">Reservar &gt;</a>
+              <a className="portada-reservar" href="#reservar">
+                Reservar<span className="max-sm:hidden">&nbsp;&gt;</span>
+              </a>
             </div>
             <a className="portada-beats" href={BEATS} target="_blank" rel="noreferrer">
               Catálogo de beats &gt;
@@ -236,16 +272,16 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
           </section>
 
           {dias.length > 0 && (
-            <section className="resumen" aria-label="Tu sesión">
-              <p aria-live="polite" className={`resumen-aviso ${aviso ? "resumen-aviso-fuerte" : ""}`}>
-                {aviso || (inicio ? "Arrastra tu sesión o pulsa otro hueco" : "Pulsa un hueco en blanco")}
+            <section className="resumen" aria-label="Tu sesión" data-fijo={inicio || aviso ? "" : undefined}>
+              <p aria-live="polite" className="resumen-aviso">
+                {aviso}
               </p>
               <label>
                 <span>Día</span>
                 <select aria-label="Día" value={fecha ?? ""} onChange={(e) => elegirDia(e.target.value)}>
                   {dias.map((d) => (
                     <option key={d.fecha} value={d.fecha} disabled={d.inicios.length === 0}>
-                      {largo(d.fecha)}
+                      {largo(d.fecha).replace(/ de (\p{L}{3})\p{L}*$/u, " $1")}
                       {d.inicios.length === 0 && ", completo"}
                     </option>
                   ))}
@@ -273,7 +309,7 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
               </button>
             </section>
           )}
-          <p className="p-3 text-tenue">{productor} tiene que confirmarte la hora. Te avisará por email.</p>
+          <p className="px-(--margen) py-5 text-tenue sm:py-3">{productor} tiene que confirmarte la hora. Te avisará por email.</p>
         </main>
       </>
     );
@@ -283,14 +319,14 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
     <>
       {cabecera}
       <main className="dos-columnas">
-        <div className="grid content-start gap-4">
+        <div className="sesion-elegida">
           {ini && fin && <Cuando inicio={ini} fin={fin} zona={zona} />}
           <p>
             {elegido?.nombre}
             {precio && <>, unos {precio}</>}
           </p>
-          <button type="button" className="enlace w-fit" onClick={() => ir("hueco")}>
-            Cambiar el hueco
+          <button type="button" className="enlace" onClick={() => ir("hueco")}>
+            Cambiar<span className="max-[51.99rem]:sr-only"> el hueco</span>
           </button>
         </div>
 
@@ -363,7 +399,7 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
           </h2>
           <p>
             Lo hemos mandado a <strong className="break-all">{datos.email}</strong>. Mira también en correo no deseado.{" "}
-            <button type="button" className="enlace" onClick={() => ir("datos")}>
+            <button type="button" className="enlace max-sm:block max-sm:min-h-11" onClick={() => ir("datos")}>
               Corregir el email
             </button>
           </p>

@@ -16,6 +16,15 @@
 }
 
 @layer base {
+  /* Margen de los lados. En el móvil es mayor: las líneas llegan al borde y el texto necesita aire. */
+  :root {
+    --margen: clamp(0.75rem, 5.5vw, 1.25rem);
+  }
+  @media (min-width: 40rem) {
+    :root {
+      --margen: 0.75rem;
+    }
+  }
   html {
     color-scheme: light;
     scroll-behavior: smooth;
@@ -69,7 +78,7 @@
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
     border-bottom: 1px solid var(--color-tinta);
-    padding-inline: 0.75rem;
+    padding-inline: var(--margen);
   }
   .marca {
     font-size: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
@@ -100,9 +109,9 @@
     }
     .cabecera-panel > nav {
       grid-area: 2 / 1 / 3 / 3;
-      margin-inline: -0.75rem;
+      margin-inline: calc(var(--margen) * -1);
       border-top: 1px solid var(--color-tinta);
-      padding-inline: 0.75rem;
+      padding-inline: var(--margen);
     }
   }
   .menu:last-child {
@@ -121,7 +130,7 @@
     align-items: center;
     justify-content: center;
     background: var(--color-rojo);
-    padding-inline: 0.75rem;
+    padding-inline: var(--margen);
     color: var(--color-papel);
     font-size: 0.875rem;
     letter-spacing: 0.04em;
@@ -142,18 +151,11 @@
   }
   .portada-texto {
     display: grid;
-    grid-template-columns: 1fr auto;
     align-content: start;
-    column-gap: 1rem;
-    padding: 0.75rem;
-  }
-  /* En el móvil, «Reservar» va al lado del texto para que el calendario quede más arriba. */
-  .portada-texto a {
-    grid-area: 1 / 2 / 3 / 3;
-    align-self: end;
+    padding: 1.5rem var(--margen) 0;
   }
   .portada-beats {
-    margin: -0.75rem 0.75rem 0.75rem;
+    margin: 0.5rem var(--margen) 1rem;
   }
   @media (min-width: 40rem) {
     .portada {
@@ -167,18 +169,14 @@
       grid-area: 1 / 2;
     }
     .portada-texto {
-      grid-template-columns: 1fr;
       row-gap: 0.25rem;
       padding-block: 3rem 4rem; /* Abajo, sitio para el enlace de beats. */
       grid-area: 1 / 1;
     }
-    .portada-texto a {
-      grid-area: auto;
-    }
     .portada-beats {
       grid-area: 1 / 1;
       align-self: end;
-      margin: 0.25rem 0.75rem;
+      margin: 0.25rem var(--margen);
     }
   }
   @media (min-width: 72rem) {
@@ -206,13 +204,26 @@
     letter-spacing: 0.02em;
     text-transform: uppercase;
   }
+  /* En el móvil, «Reservar» es el botón de la portada. */
+  @media (max-width: 39.99rem) {
+    .portada .portada-reservar {
+      width: 100%;
+      min-height: 3.25rem;
+      justify-content: center;
+      margin-top: 1.25rem;
+      background: var(--color-rojo);
+      color: var(--color-papel);
+      font-size: 1rem;
+      letter-spacing: 0.06em;
+    }
+  }
   .pie {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 0 2rem;
     border-top: 1px solid var(--color-tinta);
-    padding: 0.5rem 0.75rem 2rem;
+    padding: 0.5rem var(--margen) 2rem;
     font-size: 0.875rem;
   }
   .pie a {
@@ -222,13 +233,13 @@
   }
   .fila {
     border-bottom: 1px solid var(--color-tinta);
-    padding: 0.75rem;
+    padding: 0.75rem var(--margen);
     font-size: 0.9375rem;
   }
 
   /* Columna central entre dos líneas. Cada panel la cruza de lado a lado. */
   .pagina {
-    --lado: clamp(0.75rem, 3vw, 1.5rem);
+    --lado: max(var(--margen), clamp(0.75rem, 3vw, 1.5rem));
     max-width: 52rem;
     margin-inline: auto;
     padding: clamp(1.5rem, 4vw, 2.5rem) var(--lado) 4rem;
@@ -257,17 +268,46 @@
   .dos-columnas {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
     min-height: calc(100dvh - 3.5rem - 1px);
   }
   .dos-columnas > * {
-    padding: 1.5rem 0.75rem;
+    padding: 1.5rem var(--margen);
   }
   .dos-columnas > :first-child {
     border-bottom: 1px solid var(--color-tinta);
   }
+  @media (max-width: 51.99rem) {
+    .dos-columnas > * {
+      align-content: start;
+    }
+  }
+  /* La sesión elegida, junta para que el formulario empiece cuanto antes. */
+  .sesion-elegida {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-content: start;
+    gap: 0.25rem 1rem;
+    padding-block: 1rem;
+  }
+  .sesion-elegida .enlace {
+    grid-area: 1 / 2;
+    min-height: 2.75rem;
+    align-self: end;
+  }
   @media (min-width: 52rem) {
     .dos-columnas {
       grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto;
+    }
+    .sesion-elegida {
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+    .sesion-elegida .enlace {
+      width: fit-content;
+      min-height: 0;
+      grid-area: auto;
     }
     .dos-columnas > * {
       padding: 2.5rem 1.5rem;
@@ -459,7 +499,7 @@
     flex-wrap: wrap;
     grid-column: 1 / -1;
     border-bottom: 1px solid var(--color-tinta);
-    padding-inline: 0.75rem;
+    padding-inline: var(--margen);
   }
   .tipos label {
     display: flex;
@@ -503,16 +543,52 @@
       justify-content: flex-end;
     }
   }
-  @media (max-width: 22.99rem) {
+  /* En el móvil, una fila para cada decisión: qué, cuánto y qué días. */
+  @media (max-width: 39.99rem) {
     .cal-mandos {
       grid-template-columns: minmax(0, 1fr);
+      font-size: 0.9375rem;
+    }
+    .tipos {
+      padding-inline: 0;
+    }
+    .tipos label {
+      min-height: 4rem;
+      flex: 1 1 8.5rem;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0;
+    }
+    .tipos label + label {
+      border-left: 1px solid var(--color-tinta);
+    }
+    .tipos label + label::before {
+      content: none;
+    }
+    .tipos small {
+      font-size: 0.875rem;
+    }
+    .tipos label:has(:checked) {
+      box-shadow: inset 0 -3px var(--color-rojo);
+    }
+    .tipos label:has(:checked) span {
+      text-decoration: none;
+    }
+    .duracion {
+      min-height: 4rem;
+      gap: 1rem;
     }
     .duracion:not(:last-child) {
       border-right: 0;
       border-bottom: 1px solid var(--color-tinta);
     }
+    .duracion output {
+      min-width: 6rem;
+      font-size: 1.125rem;
+    }
     .cal-fechas {
-      justify-content: center;
+      min-height: 3rem;
+      justify-content: space-between;
     }
   }
   .cal-tira {
@@ -707,18 +783,19 @@
     background: var(--color-papel);
     box-shadow: 0 -1px var(--color-tinta);
   }
+  /* Solo se ve cuando hay algo que decir. Vacío sigue ahí para que los lectores de pantalla lo anuncien. */
   .resumen > .resumen-aviso {
     grid-column: 1 / -1;
     border-left: 0;
-    border-bottom: 1px solid var(--color-tinta);
-    padding-block: 0.3rem;
-    font-size: 0.8125rem;
-    color: var(--color-tenue);
-  }
-  .resumen > .resumen-aviso-fuerte {
     background: var(--color-tinta);
+    padding: 0.5rem var(--margen);
     color: var(--color-papel);
+    font-size: 0.875rem;
     font-weight: 600;
+  }
+  .resumen > .resumen-aviso:empty {
+    position: absolute;
+    padding: 0;
   }
   .resumen > :is(label, p) {
     display: grid;
@@ -755,12 +832,50 @@
   .resumen .boton {
     min-height: 3.25rem;
   }
+  /* En pantallas pequeñas, al final del calendario. Se fija abajo al elegir hueco o si hay un aviso. */
   @media (max-width: 55.99rem) {
-    .resumen > :nth-child(n + 4) {
-      border-top: 1px solid var(--color-tinta);
+    .resumen {
+      position: static;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+      grid-template-rows: auto repeat(2, minmax(3rem, auto)); /* Aviso, día y hora. */
     }
-    .resumen > :nth-child(4) {
+    .resumen[data-fijo] {
+      position: sticky;
+    }
+    .resumen > .resumen-aviso {
+      grid-row: 1;
+    }
+    .resumen > label {
+      grid-column: 1;
+      padding: 0 var(--margen);
+    }
+    .resumen > label:nth-child(2),
+    .resumen > label:nth-child(2) + label + p {
+      grid-row: 2;
+    }
+    .resumen > label:nth-child(3) {
+      grid-row: 3;
+      border-top: 1px solid var(--color-tinta);
       border-left: 0;
+    }
+    .resumen > label > span {
+      display: none; /* «lunes 14» y «14:00 a 16:00» se explican solos. */
+    }
+    .resumen select {
+      min-height: 3rem;
+    }
+    .resumen > label + p {
+      grid-column: 2;
+      padding: 0.25rem 0.75rem;
+      line-height: 1.25;
+    }
+    .resumen > label + p strong {
+      min-height: 0;
+    }
+    .resumen .boton {
+      min-height: 3rem;
+      grid-area: 3 / 2;
+      padding-inline: 0.5rem;
     }
   }
   @media (min-width: 56rem) {
