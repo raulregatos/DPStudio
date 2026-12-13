@@ -101,7 +101,7 @@ function Lista({
 }) {
   const z = reglas.zona;
   return (
-    <ul className={grande ? "grid gap-5" : "divide-y divide-linea border-y border-linea"}>
+    <ul className={grande ? "grid gap-3" : "grid gap-1"}>
       {fichas.map((f) => {
         const { reserva: r, cliente: c } = f;
         const cuando = `${fechaCorta(r.inicio, z)}, ${hora(r.inicio, z)}-${hora(r.fin, z)}`;
@@ -109,13 +109,13 @@ function Lista({
           <li key={r.id}>
             <Link
               href={`/panel/reservas/${r.id}`}
-              className={grande ? "panel grid grid-cols-1 gap-3 hover:border-borde" : "grid gap-x-6 py-3.5 hover:bg-pista sm:grid-cols-[13rem_1fr]"}
+              className={grande ? "panel grid grid-cols-1 gap-3 hover:bg-libre" : "grid gap-x-6 rounded-lg bg-pista px-4 py-3 hover:bg-libre sm:grid-cols-[15rem_1fr]"}
             >
               {grande ? (
                 <>
                   <span className="text-xl font-semibold tracking-tight">{c.nombre}, {r.tipoNombre.toLowerCase()}</span>
                   <span>{cuando}</span>
-                  <PistaReserva reserva={r} reglas={reglas} alto="bajo" />
+                  <PistaReserva reserva={r} reglas={reglas} />
                   <span className="font-medium">{nota(f)}</span>
                 </>
               ) : (
@@ -138,7 +138,7 @@ function Lista({
   );
 }
 
-const COLOR = { pendiente: "fill-clip", firme: "fill-firme", cerrado: "fill-borde" };
+const COLOR = { pendiente: "fill-clip", firme: "fill-firme", cerrado: "fill-cerrado" };
 const Muestra = ({ aspecto }: { aspecto: "pendiente" | "firme" | "cerrado" }) => (
   <svg aria-hidden="true" viewBox="0 0 13 16" className="h-4 w-auto shrink-0">
     {[7, 16, 10, 5].map((h, i) => (

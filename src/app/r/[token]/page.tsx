@@ -74,14 +74,14 @@ export default async function PaginaReserva({ params }: { params: Promise<{ toke
 
   return (
     <>
-      <Barra estudio={a.estudio} />
-      <main className="mx-auto grid max-w-2xl grid-cols-1 gap-7 px-4 py-10 sm:py-16">
+      <Barra estudio={a.estudio} ancho="max-w-2xl" />
+      <main className="mx-auto grid max-w-2xl grid-cols-1 gap-7 px-4 py-6 sm:py-10">
         <div>
           <h1>{titulo}</h1>
-          <p className="mt-4 max-w-[60ch] text-lg text-tenue">{detalle}</p>
+          <p className="mt-2 max-w-[60ch] text-tenue">{detalle}</p>
         </div>
 
-        <section className="panel grid grid-cols-1 gap-4">
+        <section className="grid grid-cols-1 gap-3">
           <Cuando inicio={r.inicio} fin={r.fin} zona={z} tachado={cerrada} />
           <PistaReserva reserva={r} reglas={a.reglas} />
           <p className="text-tenue">
@@ -141,7 +141,7 @@ export default async function PaginaReserva({ params }: { params: Promise<{ toke
           </Desplegable>
         )}
 
-        <div className="flex flex-wrap gap-x-6 gap-y-3 border-t border-linea pt-5">
+        <div className="flex flex-wrap gap-x-6 gap-y-3">
           {cerrada && (
             // eslint-disable-next-line @next/next/no-html-link-for-pages -- recarga completa: los huecos deben ser los de ahora
             <a className="boton" href="/">

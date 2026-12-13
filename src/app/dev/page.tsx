@@ -30,8 +30,8 @@ export default async function Pruebas() {
 
   return (
     <>
-      <Barra estudio={a.estudio} />
-      <main className="mx-auto grid max-w-5xl grid-cols-1 gap-10 px-4 py-8 sm:py-12">
+      <Barra estudio={a.estudio} ancho="max-w-5xl" />
+      <main className="mx-auto grid max-w-5xl grid-cols-1 gap-10 px-4 py-6 sm:py-8">
         <div>
           <h1>Banco de pruebas</h1>
           <p className="mt-3 max-w-[65ch]">
@@ -91,10 +91,10 @@ export default async function Pruebas() {
             ) : (
               <>
                 {caido && <p className="font-medium text-rec">Desconectado: el cliente no puede pedir sesiones.</p>}
-                <ul className="divide-y divide-linea border-y border-linea">
-                  {eventos.length === 0 && <li className="py-3">No hay ningún evento.</li>}
+                <ul className="grid gap-1">
+                  {eventos.length === 0 && <li className="text-tenue">No hay ningún evento.</li>}
                   {eventos.map((e) => (
-                    <li key={e.id} className="grid gap-2 py-3">
+                    <li key={e.id} className="grid gap-2 rounded-lg bg-pista px-4 py-3">
                       <span>
                         <strong>{e.titulo}</strong>
                         <br />
@@ -137,7 +137,7 @@ export default async function Pruebas() {
           </section>
         </div>
 
-        <section className="grid gap-3 border-t border-linea pt-6">
+        <section className="grid gap-3">
           <h2>Empezar de cero</h2>
           <p>Borra las reservas, los mensajes y el calendario de prueba. Los ajustes se conservan.</p>
           <Formulario accion={accionVaciar} boton="Vaciar los datos de prueba" clase="boton boton-rec" />

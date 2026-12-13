@@ -15,8 +15,8 @@ export default async function Entrar({ searchParams }: { searchParams: Busqueda 
   const { estudio } = await leerAjustes((await crearContexto()).db);
   return (
     <>
-      <Barra estudio={estudio} />
-      <main className="mx-auto grid max-w-md gap-6 px-4 py-14 sm:py-24">
+      <Barra estudio={estudio} ancho="max-w-md" />
+      <main className="mx-auto grid max-w-md gap-6 px-4 py-10 sm:py-20">
         {typeof token === "string" ? (
           <>
             <h1>Entra en tu panel</h1>

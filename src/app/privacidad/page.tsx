@@ -9,8 +9,8 @@ export default async function Privacidad() {
   const a = await leerAjustes((await crearContexto()).db);
   return (
     <>
-      <Barra estudio={a.estudio} />
-      <main className="mx-auto grid max-w-2xl gap-5 px-4 py-10 sm:py-16">
+      <Barra estudio={a.estudio} ancho="max-w-2xl" />
+      <main className="mx-auto grid max-w-2xl gap-5 px-4 py-6 sm:py-10">
         <h1>Qué hacemos con tus datos</h1>
         <p className="aviso">
           Borrador. Este texto necesita una revisión legal antes de usarse con clientes reales.
