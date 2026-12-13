@@ -1,11 +1,11 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import type { Tx } from "@/db";
 import { clientes, correos, reservas } from "@/db/esquema";
 import { dinero, diaSemana, fechaHora, fechaLarga, hora } from "@/dominio/formato";
 import { cancelacionConDevolucion, type Causa } from "@/dominio/transiciones";
-import { sumarHoras } from "@/dominio/plazos";
+import { HORA, sumarHoras } from "@/dominio/plazos";
 import { tokenReserva } from "./claves";
-import type { Ajustes, Ctx } from "./contexto";
+import { leerAjustes, type Ajustes, type Ctx } from "./contexto";
 import { PLANTILLAS, rellenar, type Campo, type Plantilla } from "./plantillas";
 
 export type Reserva = typeof reservas.$inferSelect;
@@ -141,18 +141,33 @@ export async function guardarAviso(
     .onConflictDoNothing();
 }
 
-/** Envía lo que quede pendiente. Si un envío falla, se reintenta en la siguiente pasada. */
+/**
+ * Envía lo que quede pendiente. Si un envío falla, se reintenta en las siguientes pasadas durante una hora:
+ * después, lo más probable es que la dirección esté mal escrita.
+ */
 export async function enviarPendientes(ctx: Ctx) {
-  const lista = await ctx.db.select().from(correos).where(isNull(correos.enviadoEn)).orderBy(asc(correos.creadoEn)).limit(50);
+  const haceUnaHora = new Date(ctx.ahora.getTime() - HORA);
+  const lista = await ctx.db
+    .select()
+    .from(correos)
+    .where(and(isNull(correos.enviadoEn), gt(correos.creadoEn, haceUnaHora)))
+    .orderBy(asc(correos.creadoEn))
+    .limit(50);
+  if (lista.length === 0) return;
+  const a = await leerAjustes(ctx.db);
   for (const m of lista) {
+    // Se marca antes de enviar: la tarea periódica puede coincidir con la petición y mandarlo dos veces.
+    const [mio] = await ctx.db
+      .update(correos)
+      .set({ enviadoEn: ctx.ahora })
+      .where(and(eq(correos.id, m.id), isNull(correos.enviadoEn)))
+      .returning({ id: correos.id });
+    if (!mio) continue;
     try {
-      await ctx.correo.enviar(m);
-      await ctx.db
-        .update(correos)
-        .set({ enviadoEn: ctx.ahora })
-        .where(and(eq(correos.id, m.id), isNull(correos.enviadoEn)));
+      await ctx.correo.enviar(m, { nombre: a.estudio, responderA: a.emailProductor });
     } catch (e) {
-      console.error(`No se pudo enviar el aviso ${m.clave}`, e);
+      console.error(`No se pudo enviar el aviso ${m.clave}`, e instanceof Error ? e.message : e);
+      await ctx.db.update(correos).set({ enviadoEn: null }).where(eq(correos.id, m.id));
     }
   }
 }

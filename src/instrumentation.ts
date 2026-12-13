@@ -1,6 +1,7 @@
-/** En local, la tarea periódica corre dentro del propio servidor. */
+/** En local y en la sesión de prueba, la tarea periódica corre dentro del propio servidor. */
 export async function register() {
-  if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.NODE_ENV === "production") return;
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  if (process.env.NODE_ENV === "production" && process.env.PROTOTIPO !== "1") return;
   const g = globalThis as unknown as { __tareas?: NodeJS.Timeout };
   if (g.__tareas) return;
   let ocupada = false;

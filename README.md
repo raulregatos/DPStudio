@@ -2,7 +2,7 @@
 
 El cliente llega desde Instagram, pide un hueco libre y el productor decide. Qué hace y por qué está en [docs/definicion-producto.md](docs/definicion-producto.md).
 
-> **Esta versión es solo para probar en tu equipo.** Los emails no se envían y la web no está publicada, así que no sirve todavía para reservas reales. El calendario es de prueba hasta que [conectes Google Calendar](docs/conectar-google-calendar.md).
+> **Esta versión es solo para probar en tu equipo.** La web no está publicada y los emails no se envían, así que no sirve todavía para reservas reales. El calendario es de prueba hasta que [conectes Google Calendar](docs/conectar-google-calendar.md). Para enseñarla a otras personas durante un rato, con emails de verdad, sigue [la guía de la sesión de prueba](docs/sesion-de-prueba.md).
 
 ## Arrancar
 
@@ -28,6 +28,8 @@ pnpm dev
 4. En `/dev`, adelanta el reloj para ver caducar un plazo o salir un recordatorio.
 5. También en `/dev`, apunta un evento, mueve o borra el de una reserva, o simula que el calendario se desconecta.
 
+Con `pnpm prototipo` otras personas pueden entrar desde su móvil mientras dure. Antes, lee [los pasos](docs/sesion-de-prueba.md).
+
 En **Panel > Ajustes** se cambian el nombre del estudio, el horario, los plazos, los precios, la señal y todos los mensajes.
 
 Los datos se guardan en `.datos/`. Para empezar de cero, usa el botón del final de `/dev`.
@@ -47,7 +49,7 @@ Los datos se guardan en `.datos/`. Para empezar de cero, usa el botón del final
 | `src/dominio` | Reglas puras. `transiciones.ts` es la única puerta para cambiar el estado de una reserva |
 | `src/db` | Esquema y migraciones. La restricción `reservas_sin_solapes` impide las dobles reservas |
 | `src/servicios` | Reservas, avisos, acceso y tarea periódica |
-| `src/integraciones` | Calendario (Google y de prueba) y email (de prueba) |
+| `src/integraciones` | Calendario (Google y de prueba) y email (Gmail y de prueba) |
 | `src/app` | Páginas |
 
 ## Qué falta para publicarla
@@ -55,7 +57,7 @@ Los datos se guardan en `.datos/`. Para empezar de cero, usa el botón del final
 La versión de producción se niega a arrancar las páginas hasta que existan estas conexiones, para que nadie la use con un calendario de mentira.
 
 - [x] **Google Calendar:** [conectado](docs/conectar-google-calendar.md) y probado con una cuenta real. Al publicar, hay que autorizar también la dirección real en Google y sacar el proyecto del modo de pruebas.
-- [ ] **Email:** una clase que cumpla `Correo` (`src/integraciones/correo.ts`) y un dominio verificado.
+- [ ] **Email:** para la sesión de prueba sale desde Gmail. Para clientes, una clase que cumpla `Correo` (`src/integraciones/correo.ts`) y un dominio verificado.
 - [ ] **Base de datos:** cambiar PGlite por un Postgres alojado en `src/db/index.ts`. El esquema no cambia.
 - [ ] **Tarea periódica:** algo que ejecute `ejecutarTareas` cada pocos minutos. En local lo hace el propio servidor (`src/instrumentation.ts`).
 - [ ] **Alojamiento y dominio**, con `URL_BASE` apuntando a la dirección real.
