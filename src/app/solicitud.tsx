@@ -22,6 +22,8 @@ interface Props {
   maximo: number;
   cabecera: React.ReactNode;
 }
+/** Carpeta pública de Drive con los beats del productor. */
+const BEATS = "https://ejemplo.test/beats";
 const VACIO = { nombre: "", instagram: "", email: "", descripcion: "" };
 
 export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo, maximo, cabecera }: Props) {
@@ -184,6 +186,9 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
               <p>{new Intl.ListFormat("es-ES").format(tipos.map((t, i) => (i ? t.nombre.toLowerCase() : t.nombre)))}</p>
               <p className="portada-con">Sesiones con {productor}</p>
               <a href="#reservar">Reservar &gt;</a>
+              <a className="portada-beats" href={BEATS} target="_blank" rel="noreferrer">
+                Catálogo de beats &gt;
+              </a>
             </div>
           </div>
 

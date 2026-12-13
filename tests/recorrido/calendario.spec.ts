@@ -172,10 +172,11 @@ test("sin arrastrar: desplegables, flechas y franja", async ({ page }) => {
 test.describe("con el dedo", () => {
   test.use({ hasTouch: true, isMobile: true });
   test("el dedo arrastra el bloque, y fuera de él desplaza la agenda", async ({ page, context }) => {
-    const p = await punto(page, 0, 13);
+    // El primer día no vale: según la hora, la antelación mínima ya ha cerrado parte.
+    const p = await punto(page, 1, 13);
     await page.touchscreen.tap(p.x, p.y);
     await expect(horaElegida(page)).toHaveText("13:00 a 15:00");
-    await quietoEn(page, 0, 13);
+    await quietoEn(page, 1, 13);
 
     const cdp = await context.newCDPSession(page);
     const dedo = async (a: { x: number; y: number }, b: { x: number; y: number }) => {
@@ -186,9 +187,9 @@ test.describe("con el dedo", () => {
       }
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     };
-    await dedo(await punto(page, 0, 13.5), await punto(page, 1, 16.5));
+    await dedo(await punto(page, 1, 13.5), await punto(page, 2, 16.5));
     await expect(horaElegida(page)).toHaveText("16:00 a 18:00");
-    await quietoEn(page, 1, 16);
+    await quietoEn(page, 2, 16);
 
     const antes = await page.locator(".cal-tira").evaluate((e) => e.scrollLeft);
     await dedo(await punto(page, 2, 12), await punto(page, 0, 12));
