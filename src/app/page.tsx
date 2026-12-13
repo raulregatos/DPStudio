@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { asc, eq } from "drizzle-orm";
-import { tiposSesion } from "@/db/esquema";
+import { leerPortada, leerTipos } from "@/servicios/ajustes";
 import { crearContexto, esPrueba, leerAjustes } from "@/servicios/contexto";
 import { condicionesVigentes } from "@/servicios/reservas";
 import { Barra } from "@/componentes/barra";
@@ -16,21 +15,25 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Inicio() {
-  const { db } = await crearContexto();
-  const a = await leerAjustes(db);
-  const tipos = await db.select().from(tiposSesion).where(eq(tiposSesion.activo, true)).orderBy(asc(tiposSesion.orden));
+  const ctx = await crearContexto();
+  const a = await leerAjustes(ctx.db);
+  const [tipos, foto] = await Promise.all([leerTipos(ctx), leerPortada(ctx)]);
   return (
     <>
       <Solicitud
         cabecera={
           <Barra estudio={a.estudio} inicio izquierda={<a href="#reservar">Reservar</a>}>
-            <a href={enlacePerfil(a.instagram)} target="_blank" rel="noreferrer">
-              Instagram
-            </a>
+            {a.instagram && (
+              <a href={enlacePerfil(a.instagram)} target="_blank" rel="noreferrer">
+                Instagram
+              </a>
+            )}
           </Barra>
         }
         tipos={tipos.map(({ id, nombre, precioHora }) => ({ id, nombre, precioHora }))}
-        productor={a.productor}
+        productor={a.productor || a.estudio}
+        foto={foto}
+        enlace={a.enlaceUrl ? { texto: a.enlaceTexto, url: a.enlaceUrl } : null}
         condiciones={condicionesVigentes(a)}
         zona={a.reglas.zona}
         horario={a.reglas.horario}
@@ -40,9 +43,11 @@ export default async function Inicio() {
       <footer className="pie">
         <p className="flex min-h-11 items-center">© {a.estudio}{esPrueba() && ". Versión de prueba"}</p>
         <p className="flex flex-wrap gap-x-6">
-          <a href={enlaceChat(a.instagram)} target="_blank" rel="noreferrer">
-            Contacto por Instagram
-          </a>
+          {a.instagram && (
+            <a href={enlaceChat(a.instagram)} target="_blank" rel="noreferrer">
+              Contacto por Instagram
+            </a>
+          )}
           <a href="/privacidad">Privacidad</a>
         </p>
       </footer>

@@ -79,6 +79,7 @@ function campos(
     limite: r.venceEn ? fechaHora(r.venceEn, z) : "",
     importe: r.senalImporte === null ? "" : dinero(r.senalImporte),
     instrucciones: a.instruccionesSenal,
+    nota: a.notaConfirmacion,
     devolucion: textoDevolucion(r, ctx.ahora, z),
     motivo: r.motivo ?? "",
     causa: textoCausa(r.causa, para, a),
@@ -107,8 +108,7 @@ const CON_CHAT: Plantilla[] = ["cancelada_productor"];
 export async function guardarAviso(
   tx: Tx, ctx: Ctx, a: Ajustes, r: Reserva, c: Cliente, plantilla: Plantilla,
 ) {
-  const { para, ...original } = PLANTILLAS[plantilla];
-  const texto = a.textos[plantilla] ?? original;
+  const { para, ...texto } = PLANTILLAS[plantilla];
   const valores = campos(ctx, a, r, c, para);
   const botones: { texto: string; url: string }[] = [];
   if (para === "productor") {

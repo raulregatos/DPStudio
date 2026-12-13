@@ -34,7 +34,7 @@ En tu proyecto de Google, abre [Público](https://console.developers.google.com/
 
 Con `pnpm dev`, en http://localhost:3000/panel/ajustes:
 
-- [ ] Email del productor, que es donde recibirá las solicitudes.
+- [ ] Email del productor, que es donde recibirá las solicitudes. Se cambia con un código, que en tu equipo aparece en `/dev`.
 - [ ] Instagram, dirección y horario reales.
 - [ ] Cómo enviar la señal. **No dejes el Bizum de ejemplo**: alguien podría enviar dinero a ese número.
 - [ ] Precios. Si los dejas en blanco, no se enseñan.
@@ -114,7 +114,7 @@ Apunta:
 | No llega el código | Mirar en spam. Si tampoco llega a otros, la ventana de `pnpm prototipo` dice el motivo |
 | «Invalid login» en esa ventana | La contraseña de aplicación no es correcta, o `GMAIL_USUARIO` no es la cuenta que la creó |
 | «Se han pedido demasiados códigos» | Son 5 por email y 30 en total cada hora. Esperar o usar otro email |
-| Alguien no puede pedir una segunda sesión | Cada persona puede tener una sola solicitud sin responder. Se cambia en Ajustes |
+| Alguien no puede pedir una segunda sesión | Cada persona puede tener una sola solicitud sin responder |
 | El productor pide entrar y no le llega el enlace | El email del estudio en Ajustes no es el suyo |
 | La dirección deja de funcionar | El ordenador se ha suspendido o ha perdido internet. Vuelve a arrancar y comparte la nueva |
 | `access_denied` al conectar el calendario | Falta añadir su Gmail en **Usuarios de prueba** |

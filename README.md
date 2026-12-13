@@ -24,13 +24,13 @@ pnpm dev
 
 1. En la página del cliente, pide una sesión. El código de 6 cifras está en el buzón de `/dev`.
 2. Entra en el panel con `productor@ejemplo.test`. El enlace de entrada también llega al buzón.
-3. Abre la solicitud y confírmala, pide una señal o propón otra hora.
+3. Acéptala desde la lista, o ábrela para pedir una señal o proponer otra hora.
 4. En `/dev`, adelanta el reloj para ver caducar un plazo o salir un recordatorio.
 5. También en `/dev`, apunta un evento, mueve o borra el de una reserva, o simula que el calendario se desconecta.
 
 Con `pnpm prototipo` otras personas pueden entrar desde su móvil mientras dure. Antes, lee [los pasos](docs/sesion-de-prueba.md).
 
-En **Panel > Ajustes** se cambian el nombre del estudio, el horario, los plazos, los precios, la señal y todos los mensajes.
+En **Panel > Ajustes** se cambian las sesiones y sus precios, el horario, las cancelaciones, la señal, la foto y los datos del estudio. Los plazos que dependen de otros se calculan solos. Los emails son iguales para todos, con una nota opcional en el de confirmación.
 
 Los datos se guardan en `.datos/`. Para empezar de cero, usa el botón del final de `/dev`.
 
@@ -67,4 +67,4 @@ Con `BETA=1` ya funciona publicada, para gente de confianza. Para clientes de ve
 ## Limitaciones conocidas
 
 - Las sesiones no pueden pasar de medianoche.
-- Está hecha para un solo productor, una sala y el calendario principal de su cuenta.
+- Está hecha para un solo productor, una sala y el calendario principal de su cuenta. Cómo pasar a varios: [docs/lanzamiento.md](docs/lanzamiento.md).

@@ -134,7 +134,7 @@ Mientras hay una propuesta de cambio de hora, la reserva sigue en **Solicitada**
 
 ### 5.1 Valores por defecto
 
-Todos son **[supuesto]** y el productor puede cambiarlos.
+Todos son **[supuesto]**. El productor elige el horario, las duraciones, el margen, las antelaciones, su plazo para responder y la cancelación. Los demás se calculan a partir de esos, para que siempre encajen.
 
 | Regla | Valor inicial |
 |---|---|

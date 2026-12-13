@@ -56,7 +56,7 @@ async function revisarCalendario(ctx: Ctx) {
   } catch (e) {
     if (!(e instanceof CalendarioNoDisponible)) throw e;
     if (esBeta() && !ctx.google) return; // Aún no se ha conectado ninguno: no hay nada que avisar.
-    const { asunto, cuerpo } = a.textos.calendario_caido_productor ?? PLANTILLAS.calendario_caido_productor;
+    const { asunto, cuerpo } = PLANTILLAS.calendario_caido_productor;
     await ctx.db
       .insert(correos)
       .values({

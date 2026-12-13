@@ -790,6 +790,94 @@
     box-shadow: none;
   }
 
+  /* ---------- Ajustes ---------- */
+  .ajustes > .panel,
+  .panel-seguido {
+    border-top: 0;
+  }
+  .ajustes:first-of-type > .panel:first-child {
+    border-top: 1px solid var(--color-tinta);
+  }
+  .panel + .ajustes > .panel:first-child {
+    border-top: 0;
+  }
+  .ajustes :is(h2, p),
+  .ajustes section {
+    scroll-margin-top: 1rem;
+  }
+  .mas-opciones {
+    margin-inline: calc(var(--lado) * -1);
+    border-bottom: 1px solid var(--color-tinta);
+    padding-inline: var(--lado);
+  }
+  /* «!important»: las clases del propio desplegable van en una capa que gana a esta. */
+  .mas-opciones > details {
+    margin-top: 0 !important;
+    border: 0 !important;
+  }
+  .sesiones-fila {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 6.5rem 2.75rem;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .dias {
+    display: grid;
+    max-width: 30rem;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border: 1px solid var(--color-tinta);
+  }
+  .dias label {
+    position: relative; /* Que la casilla oculta no se escape. */
+    display: grid;
+    min-height: 2.75rem;
+    place-items: center;
+    font-size: 0.875rem;
+  }
+  .dias label + label {
+    border-left: 1px solid var(--color-tinta);
+  }
+  .dias label:has(:checked) {
+    background: var(--color-tinta);
+    color: var(--color-papel);
+    font-weight: 600;
+  }
+  .dias label:has(:checked) + label:has(:checked) {
+    border-left-color: var(--color-papel);
+  }
+  .dias label:has(:focus-visible) {
+    outline: 2px solid var(--color-rojo);
+    outline-offset: 1px;
+  }
+  /* Guardar se queda abajo, a la vista, mientras haya cambios. */
+  .ajustes-guardar {
+    display: none;
+  }
+  .ajustes-guardar[data-visible] {
+    position: sticky;
+    z-index: 4;
+    bottom: 0;
+    display: flex;
+    min-height: 4.5rem;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-inline: calc(var(--lado) * -1);
+    border-bottom: 1px solid var(--color-tinta);
+    background: var(--color-papel);
+    box-shadow: 0 -1px var(--color-tinta);
+    padding: 0.75rem var(--lado);
+  }
+  .ajustes-guardar .boton {
+    margin-left: auto;
+  }
+  @media (max-width: 39.99rem) {
+    .ajustes-guardar .boton {
+      width: 100%;
+    }
+  }
+
   /* ---------- Panel del productor ---------- */
   .pagina:has(> .agenda) {
     max-width: none;
@@ -860,14 +948,14 @@
   }
   /* Los últimos 30 días, plegados: las líneas de la lista ya separan. */
   .agenda-cerradas > details {
-    margin-top: 0;
-    border-top: 0;
+    margin-top: 0 !important;
+    border-top: 0 !important;
   }
   .agenda-cerradas > details > summary {
     padding-inline: var(--margen);
   }
   .agenda-cerradas > details > div {
-    padding-block: 0;
+    padding-block: 0 !important;
   }
   .agenda-mandos {
     display: flex;

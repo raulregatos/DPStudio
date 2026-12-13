@@ -65,6 +65,35 @@ export const REGLAS_INICIALES: Reglas = {
   conservacionMeses: 12,
 };
 
+/** Las reglas que decide el productor, con lo que puede elegir en Ajustes. */
+export const OPCIONES = {
+  duracionMinH: [[1, "1 hora"], [2, "2 horas"], [3, "3 horas"], [4, "4 horas"]],
+  margenMin: [[0, "Nada"], [15, "15 minutos"], [30, "Media hora"], [60, "1 hora"]],
+  antelacionMinH: [[12, "12 horas antes"], [24, "1 día antes"], [48, "2 días antes"], [72, "3 días antes"], [168, "1 semana antes"]],
+  cancelacionGratisH: [[24, "24 horas antes"], [48, "48 horas antes"], [72, "72 horas antes"]],
+  duracionMaxH: [[4, "4 horas"], [6, "6 horas"], [8, "8 horas"], [10, "10 horas"], [12, "12 horas"]],
+  antelacionMaxDias: [[15, "15 días"], [30, "1 mes"], [60, "2 meses"], [90, "3 meses"]],
+  plazoRespuestaH: [[12, "12 horas"], [24, "1 día"], [48, "2 días"], [72, "3 días"]],
+} as const satisfies Partial<Record<keyof Reglas, readonly (readonly [number, string])[]>>;
+export type Regla = keyof typeof OPCIONES;
+
+/** Deduce el resto de plazos de los que elige el productor, de modo que siempre encajen entre sí. */
+export function completarReglas(r: Pick<Reglas, Regla | "zona" | "horario">): Reglas {
+  const limiteRespuestaH = Math.min(12, Math.max(4, Math.floor(r.antelacionMinH / 2)));
+  return {
+    ...r,
+    duracionMaxH: Math.max(r.duracionMaxH, r.duracionMinH),
+    limiteRespuestaH,
+    plazoSenalH: REGLAS_INICIALES.plazoSenalH,
+    limiteSenalH: Math.max(3, Math.floor(limiteRespuestaH / 2)),
+    porcentajeSenal: REGLAS_INICIALES.porcentajeSenal,
+    // Un día antes de que venza la cancelación: a tiempo de avisar sin perder nada.
+    recordatorioH: r.cancelacionGratisH + 24,
+    maxPendientes: REGLAS_INICIALES.maxPendientes,
+    conservacionMeses: REGLAS_INICIALES.conservacionMeses,
+  };
+}
+
 /** Combinaciones de reglas que dejarían plazos imposibles. Devuelve mensajes para el productor. */
 export function problemasDeReglas(r: Reglas): string[] {
   const p: string[] = [];

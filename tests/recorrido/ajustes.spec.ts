@@ -1,0 +1,118 @@
+import { expect, test, type Page } from "@playwright/test";
+import { entrar, mensaje, pulsarEnDev, PRODUCTOR } from "./ayudas";
+
+const guardar = async (page: Page) => {
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByText("Guardado.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Guardar cambios" })).toHaveCount(0);
+};
+
+test.beforeEach(async ({ page }) => {
+  await pulsarEnDev(page, "Vaciar los datos de prueba", "Todo vacío");
+  await entrar(page);
+  await page.goto("/panel/ajustes");
+});
+
+test("un error no borra lo escrito, y los cambios llegan al cliente", async ({ page }) => {
+  await expect(page.getByRole("button", { name: "Guardar cambios" })).toHaveCount(0); // Sin cambios, no estorba.
+  await page.getByLabel(/^Dirección/).fill("Calle Nueva, 7");
+  await page.getByLabel("Instagram", { exact: true }).fill("no vale esto");
+  await expect(page.getByRole("button", { name: "Guardar cambios" })).toBeInViewport();
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByText("Escribe tu usuario de Instagram")).toBeVisible();
+  await expect(page.getByLabel(/^Dirección/)).toHaveValue("Calle Nueva, 7");
+  await page.getByLabel("Instagram", { exact: true }).fill("@tu_estudio");
+  await page.getByLabel("Sesión mínima").selectOption("3 horas");
+  await page.getByRole("button", { name: "Añadir otra sesión" }).click();
+  await page.getByLabel("Nombre de la sesión").last().fill("Mezcla");
+  await page.getByLabel("Enlace en la portada").fill("Mis beats");
+  await page.getByLabel("Adónde lleva").fill("ejemplo.com/beats");
+  await guardar(page);
+
+  await page.goto("/");
+  await expect(page.getByText("3 horas", { exact: true })).toBeVisible();
+  await expect(page.getByText("Mezcla", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Mis beats" })).toHaveAttribute("href", "https://ejemplo.com/beats");
+
+  // Se deja todo como estaba.
+  await page.goto("/panel/ajustes");
+  await page.getByRole("button", { name: "Quitar Mezcla" }).click();
+  await page.getByLabel("Sesión mínima").selectOption("2 horas");
+  await page.getByLabel("Enlace en la portada").fill("");
+  await page.getByLabel("Adónde lleva").fill("");
+  await guardar(page);
+  await page.reload();
+  await expect(page.getByLabel("Nombre de la sesión")).toHaveCount(2);
+});
+
+test("a medio configurar nadie puede pedir hora, y los ajustes dicen qué falta", async ({ page }) => {
+  await expect(page.getByText("Puesta en marcha")).toHaveCount(0);
+  await page.getByLabel(/^Dirección/).fill("");
+  for (const dia of ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]) await page.getByLabel(dia, { exact: true }).press("Space");
+  await guardar(page);
+  await expect(page.getByText("Faltan 2 cosas")).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByText("Ahora mismo no se pueden pedir sesiones")).toBeVisible();
+  await page.goto("/panel");
+  await expect(page.getByText("falta terminar la puesta en marcha")).toBeVisible();
+
+  await page.getByRole("link", { name: "Ir a Ajustes" }).click();
+  await page.getByRole("link", { name: "Marca los días que abres" }).click();
+  for (const dia of ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]) await page.getByLabel(dia, { exact: true }).press("Space");
+  await page.getByLabel(/^Dirección/).fill("Calle de ejemplo, 1");
+  await guardar(page);
+  await expect(page.getByText("Puesta en marcha")).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.locator(".cal-zona")).toBeVisible();
+});
+
+test("la foto se reduce al elegirla y aparece en la portada", async ({ page }) => {
+  // Una foto grande, hecha aquí mismo.
+  const grande = await page.evaluate(() => {
+    const l = document.createElement("canvas");
+    [l.width, l.height] = [4000, 2400];
+    const c = l.getContext("2d")!;
+    c.fillStyle = "#c33";
+    c.fillRect(0, 0, 4000, 2400);
+    return l.toDataURL("image/png").split(",")[1];
+  });
+  await page.getByLabel("Elegir una foto").setInputFiles({ name: "estudio.png", mimeType: "image/png", buffer: Buffer.from(grande, "base64") });
+  await expect(page.getByAltText("La foto que ven tus clientes")).toBeVisible();
+  await guardar(page);
+  await page.goto("/");
+  const foto = page.locator(".portada-foto");
+  await expect(foto).toHaveAttribute("width", "1600");
+  expect(await foto.evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth))).toBe(1600);
+  await page.goto("/panel/ajustes");
+  await page.getByRole("button", { name: "Quitar la foto" }).click();
+  await guardar(page);
+  await page.goto("/");
+  await expect(page.locator(".portada-foto")).toHaveCount(0);
+});
+
+test("el email del panel solo cambia con el código que llega al nuevo", async ({ page, context }) => {
+  const cambiar = async (email: string) => {
+    await page.goto("/panel/ajustes");
+    await page.locator("summary", { hasText: "Cambiar el email" }).click();
+    await page.getByLabel("Email nuevo").fill(email);
+    await page.getByRole("button", { name: "Enviar código" }).click();
+    await expect(page.getByLabel("Código que ha llegado")).toBeVisible();
+    const buzon = await context.newPage();
+    await buzon.goto("/dev");
+    const asunto = await mensaje(buzon, email, /es tu código/).getByRole("heading").innerText();
+    await buzon.close();
+    await page.getByLabel("Código que ha llegado").fill(asunto.slice(0, 6));
+    await page.getByRole("button", { name: "Cambiar el email" }).click();
+    await expect(page.getByText("La próxima vez entra con este email")).toBeVisible();
+    await expect(page.getByText(email, { exact: true })).toBeVisible();
+  };
+  await cambiar("otro@ejemplo.test");
+  await cambiar(PRODUCTOR);
+});
+
+test("los ajustes caben en cualquier pantalla", async ({ page }) => {
+  for (const width of [320, 375, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});

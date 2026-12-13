@@ -1,11 +1,16 @@
 import { sql } from "drizzle-orm";
 import {
-  boolean, check, index, integer, jsonb, pgTable, text, timestamp, uuid,
+  boolean, check, customType, index, integer, jsonb, pgTable, text, timestamp, uuid,
 } from "drizzle-orm/pg-core";
 import type { Estado, Reglas } from "@/dominio/tipos";
 import type { Causa, DestinoSenal } from "@/dominio/transiciones";
 
 const fecha = (nombre: string) => timestamp(nombre, { withTimezone: true, mode: "date" });
+
+const bytes = customType<{ data: Buffer; driverData: Uint8Array }>({
+  dataType: () => "bytea",
+  fromDriver: (v) => Buffer.from(v),
+});
 
 /** Una sola fila: la herramienta es para un único productor. */
 export const ajustes = pgTable(
@@ -17,13 +22,36 @@ export const ajustes = pgTable(
     emailProductor: text("email_productor").notNull(),
     instagram: text("instagram").notNull(),
     direccion: text("direccion").notNull(),
+    /** Si no pide señales, no se habla de ellas en ningún sitio. */
+    usaSenal: boolean("usa_senal").notNull().default(false),
     instruccionesSenal: text("instrucciones_senal").notNull(),
+    /** Vacío, o igual que el texto de partida: se usan las condiciones automáticas. */
     condiciones: text("condiciones").notNull(),
+    /** Cómo llegar, qué llevar… Va en el email de confirmación y en la página de la reserva. */
+    notaConfirmacion: text("nota_confirmacion").notNull().default(""),
+    /** Un enlace en su página, como un catálogo de beats. */
+    enlaceTexto: text("enlace_texto").notNull().default(""),
+    enlaceUrl: text("enlace_url").notNull().default(""),
     reglas: jsonb("reglas").$type<Reglas>().notNull(),
-    /** Solo los textos que el productor ha cambiado. */
+    /** Ya no se usa: los emails no se editan. Se conserva lo que hubiera. */
     textos: jsonb("textos").$type<Record<string, { asunto: string; cuerpo: string }>>().notNull().default({}),
   },
   (t) => [check("ajustes_una_fila", sql`${t.id} = 1`)],
+);
+
+/** La foto de su página. Aparte de los ajustes, que se leen a todas horas. */
+export const portada = pgTable(
+  "portada",
+  {
+    id: integer("id").primaryKey().default(1),
+    tipo: text("tipo").$type<"image/jpeg" | "image/webp">().notNull(),
+    datos: bytes("datos").notNull(),
+    ancho: integer("ancho").notNull(),
+    alto: integer("alto").notNull(),
+    /** Cambia con la foto: así el navegador puede guardarla para siempre. */
+    version: text("version").notNull(),
+  },
+  (t) => [check("portada_una_fila", sql`${t.id} = 1`)],
 );
 
 export const tiposSesion = pgTable("tipos_sesion", {

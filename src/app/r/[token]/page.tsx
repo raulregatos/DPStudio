@@ -110,6 +110,7 @@ export default async function PaginaReserva({ params }: { params: Promise<{ toke
           </section>
         )}
 
+        {r.estado === "confirmada" && a.notaConfirmacion && <p className="max-w-[65ch] whitespace-pre-line">{a.notaConfirmacion}</p>}
         {r.estado === "confirmada" && pideAsistencia(r) && ctx.ahora < r.inicio && (
           <section className="panel grid gap-4">
             <h2>¿Sigue en pie?</h2>
