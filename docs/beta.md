@@ -19,7 +19,7 @@ Ni Render ni Supabase deberían pedir una tarjeta. Si lo hacen, para ahí.
 
 ## 2. Render
 
-1. Entra en **New > Blueprint** y conecta GitHub dando permiso solo al repositorio `studio-mantotheplug`.
+1. Entra en **New > Blueprint** y conecta GitHub dando permiso solo al repositorio `DPStudio`.
 2. Render lee `render.yaml` y pide estos valores:
 
 | Variable | Qué poner |
