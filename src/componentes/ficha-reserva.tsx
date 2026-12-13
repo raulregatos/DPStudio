@@ -104,13 +104,13 @@ export async function FichaReserva({
       <h1 className="mt-2">
         {c.nombre}, {r.tipoNombre.toLowerCase()}
       </h1>
-      <p className="mt-4 max-w-[60ch] text-lg text-tenue">{situacion(r, a)}</p>
+      <p className="mt-2 max-w-[60ch] text-tenue">{situacion(r, a)}</p>
     </div>
   );
   const cuando = (
-    <section className="panel grid grid-cols-1 gap-4">
+    <section className="grid grid-cols-1 gap-3">
       <Cuando inicio={r.inicio} fin={r.fin} zona={z} />
-      <PistaReserva reserva={r} reglas={a.reglas} alto="bajo" />
+      <PistaReserva reserva={r} reglas={a.reglas} />
     </section>
   );
   const alPanel = (
@@ -120,7 +120,7 @@ export async function FichaReserva({
   );
   if (directo && !ESTADOS_PENDIENTES.includes(r.estado))
     return (
-      <div className="grid grid-cols-1 gap-8">
+      <div className="grid grid-cols-1 gap-7">
         {cabecera}
         {cuando}
         {alPanel}
@@ -147,7 +147,7 @@ export async function FichaReserva({
   const dias = diasAbiertos(a.reglas, ctx.ahora);
 
   return (
-    <div className="grid grid-cols-1 gap-8">
+    <div className="grid grid-cols-1 gap-7">
       {cabecera}
       {cuando}
 
@@ -157,7 +157,7 @@ export async function FichaReserva({
         </p>
       )}
       {!directo && r.desajuste && activa && (
-        <section className="panel grid gap-3 !border-rec/50">
+        <section className="panel grid gap-3">
           <h2>{r.desajuste === "borrado" ? "Has borrado este evento del calendario" : "Has movido este evento en el calendario"}</h2>
           <p className="max-w-[60ch]">
             La reserva sigue igual y el cliente no sabe nada. Devuelve el evento a su sitio, o usa las opciones de abajo
@@ -224,7 +224,7 @@ export async function FichaReserva({
           </a>
         </div>
 
-        <div className="border-b border-linea">
+        <div className="grid gap-2 empty:hidden">
           {porResponder && (
             <Desplegable titulo="Pedir señal">
               <p className="max-w-[60ch]">

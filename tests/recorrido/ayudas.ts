@@ -20,12 +20,22 @@ export async function abrirEmail(page: Page, para: string, asunto: RegExp, boton
   await page.goto((await enlace.getAttribute("href"))!);
 }
 
+/** Elige el día con hueco número `saltar`, pasando las páginas que hagan falta. */
+export async function elegirDia(page: Page, saltar = 8) {
+  const libres = page.getByRole("group", { name: "Qué día" }).locator("button:enabled");
+  await expect(libres.first()).toBeVisible();
+  for (let n = await libres.count(); saltar >= n; n = await libres.count()) {
+    saltar -= n;
+    await page.getByRole("button", { name: "Días siguientes" }).click();
+  }
+  await libres.nth(saltar).click();
+}
+
 /** Pide la sesión a partir del día `saltar` de los que tienen hueco. */
 export async function pedir(page: Page, nombre: string, saltar = 8) {
   const email = `${nombre.toLowerCase()}@cliente.test`;
   await page.goto("/");
-  const libres = page.getByRole("group", { name: "Qué día" }).locator("button:enabled");
-  await libres.nth(saltar).click();
+  await elegirDia(page, saltar);
   await page.getByRole("group", { name: "A qué hora empiezas" }).getByRole("button", { name: "16:00" }).click();
   await page.getByRole("button", { name: "Continuar" }).click();
   await rellenar(page, nombre, email);

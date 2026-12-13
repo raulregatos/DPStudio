@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { PRODUCTOR, abrirEmail, adelantar, codigo, entrar, mensaje, pedir, pulsarEnDev, rellenar, titulo } from "./ayudas";
+import { elegirDia, PRODUCTOR, abrirEmail, adelantar, codigo, entrar, mensaje, pedir, pulsarEnDev, rellenar, titulo } from "./ayudas";
 
 test.beforeEach(async ({ page }) => {
   await pulsarEnDev(page, "Vaciar los datos de prueba", "Todo vacío");
@@ -70,7 +70,7 @@ test("4. el productor no responde", async ({ page }) => {
 test("5. dos clientes quieren el mismo hueco", async ({ page, context }) => {
   // Eva llega hasta el código, pero Fina se adelanta.
   await page.goto("/");
-  await page.getByRole("group", { name: "Qué día" }).locator("button:enabled").nth(8).click();
+  await elegirDia(page);
   await page.getByRole("group", { name: "A qué hora empiezas" }).getByRole("button", { name: "16:00" }).click();
   await page.getByRole("button", { name: "Continuar" }).click();
   await rellenar(page, "Eva", "eva@cliente.test");
@@ -225,4 +225,40 @@ test("ajustes: un error no borra lo escrito y los cambios llegan al cliente", as
   await page.getByLabel("Duración mínima").fill("2");
   await page.getByRole("button", { name: "Guardar horario y plazos" }).click();
   await expect(page.getByText("Guardado.")).toBeVisible();
+});
+
+test("el selector de días avisa de los completos, pasa de página y no conserva una hora que ya no cabe", async ({ page }) => {
+  await pulsarEnDev(page, "Vaciar los datos de prueba", "Todo vacío");
+  await page.goto("/dev");
+  const dia = new Date(`${await page.getByLabel("Día").inputValue()}T12:00:00Z`);
+  do dia.setUTCDate(dia.getUTCDate() + 1);
+  while (dia.getUTCDay() === 0); // Los domingos cierra.
+  await page.getByLabel("Día").fill(dia.toISOString().slice(0, 10));
+  await page.getByLabel("Hora", { exact: true }).fill("11:00");
+  await page.getByLabel("Horas", { exact: true }).fill("10");
+  await page.getByRole("button", { name: "Apuntar evento" }).click();
+  await expect(page.getByText("Dentista", { exact: true })).toBeVisible();
+
+  await page.goto("/");
+  const dias = page.getByRole("group", { name: "Qué día" });
+  const horas = page.getByRole("group", { name: "A qué hora empiezas" });
+  const completo = dias.getByRole("button", { name: /sin hueco/ });
+  await expect(completo).toHaveCount(1);
+  await expect(completo).toBeDisabled();
+  await expect(dias.getByRole("button")).toHaveCount(6);
+
+  // Con el teclado, en otra página.
+  const primera = await dias.getByRole("button").first().getAttribute("aria-label");
+  await page.getByRole("button", { name: "Días siguientes" }).press("Enter");
+  await expect(dias.getByRole("button").first()).not.toHaveAttribute("aria-label", primera!);
+  await dias.getByRole("button").nth(2).press("Enter");
+  await expect(dias.getByRole("button").nth(2)).toHaveAttribute("aria-pressed", "true");
+  await horas.getByRole("button", { name: "19:00" }).press("Enter");
+  await expect(page.getByText("de 19:00 a 21:00")).toBeVisible();
+
+  // Tres horas desde las 19:00 pasan del cierre: sigue el día, pero no la hora.
+  await page.getByRole("button", { name: "Una hora más" }).click();
+  await expect(horas.getByRole("button", { name: "19:00" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continuar" })).toBeDisabled();
+  await expect(dias.locator('[aria-pressed="true"]')).toHaveCount(1);
 });

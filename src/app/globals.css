@@ -1,53 +1,56 @@
 @import "tailwindcss";
 
-/* Interfaz oscura, como la de los programas de audio. El naranja marca lo elegido y la acción principal. */
+/* Como la ventana de arreglo de un programa de música: gris claro, huecos en blanco y la sesión en color.
+   Las zonas se separan por tono, sin líneas. El color de la sesión dice su estado. */
 @theme {
-  --color-consola: #121214; /* fondo */
-  --color-pista: #1a1a1e; /* paneles */
-  --color-pieza: #242429; /* lo que va dentro de un panel */
-  --color-linea: #2e2e35;
-  --color-borde: #6a6a75; /* contorno de los campos */
-  --color-tinta: #f9f9f9; /* texto */
-  --color-tenue: #9a9aa3;
-  --color-clip: #f2683e;
-  --color-firme: #4cc476;
-  --color-rec: #ff7f86;
-  --font-sans: var(--font-figtree), system-ui, sans-serif;
+  --color-consola: #e9ecee; /* fondo */
+  --color-pista: #f5f7f8; /* zonas que agrupan */
+  --color-pieza: #d9dee1; /* botones, días y tramos sin hueco */
+  --color-pieza-viva: #cad1d5;
+  --color-libre: #ffffff; /* huecos y campos */
+  --color-borde: #717b82; /* contorno de los campos: lo único que lleva línea */
+  --color-tinta: #15191c; /* texto, lo elegido y la acción principal */
+  --color-tenue: #545d64;
+  --color-clip: #e5325f; /* sesión pendiente */
+  --color-firme: #0e7040; /* sesión confirmada */
+  --color-cerrado: #717b82;
+  --color-rec: #a1260d;
+  --font-sans: var(--font-instrument), system-ui, sans-serif;
 }
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
   }
   body {
     background: var(--color-consola);
     color: var(--color-tinta);
     font-size: 1.0625rem;
+    font-variant-numeric: tabular-nums;
     line-height: 1.5;
   }
   h1,
   h2,
   h3 {
     font-weight: 600;
-    line-height: 1.15;
+    line-height: 1.2;
     letter-spacing: -0.02em;
     text-wrap: balance;
   }
   h1 {
-    font-size: clamp(2.125rem, 1.5rem + 2.8vw, 3.25rem);
-    line-height: 1.04;
-    letter-spacing: -0.035em;
+    font-size: clamp(1.5rem, 1.35rem + 0.7vw, 1.875rem);
+    letter-spacing: -0.03em;
   }
   h2 {
-    font-size: 1.375rem;
+    font-size: 1.25rem;
   }
   :focus-visible {
-    outline: 2px solid var(--color-tinta);
-    outline-offset: 3px;
+    outline: 3px solid var(--color-tinta);
+    outline-offset: 2px;
   }
   ::selection {
-    background: var(--color-clip);
-    color: var(--color-consola);
+    background: var(--color-tinta);
+    color: var(--color-libre);
   }
   button:not(:disabled),
   summary,
@@ -55,14 +58,13 @@
     cursor: pointer;
   }
   input[type="checkbox"] {
-    accent-color: var(--color-clip);
+    accent-color: var(--color-tinta);
   }
 }
 
 @layer components {
   .panel {
-    border: 1px solid var(--color-linea);
-    border-radius: 16px;
+    border-radius: 12px;
     background: var(--color-pista);
     padding: clamp(1rem, 0.6rem + 1.8vw, 1.75rem);
   }
@@ -72,83 +74,70 @@
     align-items: center;
     justify-content: center;
     padding: 0.5rem 1.375rem;
-    border: 1px solid var(--color-clip);
-    border-radius: 12px;
-    background: var(--color-clip);
-    color: var(--color-consola);
+    border-radius: 8px;
+    background: var(--color-tinta);
+    color: var(--color-libre);
     font-weight: 600;
     text-align: center;
   }
   .boton:hover {
-    border-color: #ff8862;
-    background: #ff8862;
-  }
-  .boton:disabled {
-    border-color: var(--color-linea);
-    background: var(--color-pieza);
-    color: var(--color-tenue);
+    background: #353d43;
   }
   .boton-claro {
-    border-color: #4a4a54;
-    background: transparent;
+    background: var(--color-pieza-viva);
     color: var(--color-tinta);
   }
   .boton-claro:hover {
-    border-color: var(--color-borde);
-    background: var(--color-pieza);
+    background: #b9c2c7;
   }
   .boton-rec {
-    border-color: color-mix(in oklab, var(--color-rec), transparent 45%);
-    background: transparent;
-    color: var(--color-rec);
+    background: var(--color-rec);
   }
   .boton-rec:hover {
-    border-color: var(--color-rec);
-    background: var(--color-rec);
-    color: var(--color-consola);
+    background: #7f1c08;
+  }
+  .boton:disabled {
+    background: var(--color-pieza);
+    color: var(--color-tenue);
   }
   .campo {
     width: 100%;
     min-height: 3rem;
     padding: 0.6rem 0.9rem;
     border: 1px solid var(--color-borde);
-    border-radius: 10px;
-    background: var(--color-consola);
+    border-radius: 8px;
+    background: var(--color-libre);
   }
   .campo:hover {
-    border-color: var(--color-tenue);
+    border-color: var(--color-tinta);
   }
   .campo::placeholder {
-    color: #85858f;
+    color: #687279;
   }
   .opcion {
     display: flex;
     min-height: 2.75rem;
     align-items: center;
     justify-content: center;
-    border: 1px solid #3d3d46;
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--color-pieza);
-    font-variant-numeric: tabular-nums;
   }
-  .opcion:hover:not(:disabled, [aria-pressed="true"], :has(input:checked)) {
-    border-color: var(--color-borde);
+  .opcion:hover {
+    background: var(--color-pieza-viva);
   }
   .opcion[aria-pressed="true"],
   .opcion:has(input:checked) {
-    border-color: var(--color-clip);
-    background: color-mix(in oklab, var(--color-clip), var(--color-pieza) 86%);
-    box-shadow: inset 0 0 0 1px var(--color-clip);
+    background: var(--color-tinta);
+    color: var(--color-libre);
     font-weight: 600;
   }
   .opcion:has(input:focus-visible) {
-    outline: 2px solid var(--color-tinta);
-    outline-offset: 3px;
+    outline: 3px solid var(--color-tinta);
+    outline-offset: 2px;
   }
   .opcion:disabled {
-    border-color: transparent;
     background: transparent;
-    color: #7d7d87;
+    color: #848e95;
   }
   .enlace {
     text-decoration: underline;
@@ -162,66 +151,86 @@
     width: fit-content;
     max-width: 65ch;
     padding: 0.75rem 1rem;
-    border: 1px solid color-mix(in oklab, currentcolor, transparent 65%);
-    border-radius: 12px;
-    background: color-mix(in oklab, currentcolor, transparent 92%);
-    color: var(--color-rec);
+    border-radius: 8px;
+    background: #f6ddd7;
+    color: #7f1c08;
     font-weight: 500;
   }
   .aviso-firme {
-    color: var(--color-firme);
+    background: #cfe7da;
+    color: #0a5630;
   }
 
-  /* La hora, en grande, como el contador de un reproductor. */
+  /* La hora es lo que se busca en cada página. */
   .contador {
-    font-size: clamp(2rem, 1.4rem + 2.4vw, 3rem);
+    font-size: clamp(1.875rem, 1.5rem + 1.6vw, 2.625rem);
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.035em;
-    line-height: 1.1;
+    letter-spacing: -0.04em;
+    line-height: 1.15;
   }
 
-  /* Onda del día: plana si no hay hueco, gris si se puede elegir y en color donde va la sesión. */
-  .barra {
-    fill: #62626d;
-    transform: scaleY(var(--nivel));
-    transform-box: fill-box;
-    transform-origin: center;
-    transition:
-      transform 260ms ease-out,
-      fill 180ms ease-out;
-    @starting-style {
-      transform: scaleY(0.02);
-    }
+  /* El día como una pista: gris sin hueco, blanco con hueco y la sesión encima. */
+  .carril {
+    position: relative;
+    overflow: hidden;
+    border-radius: 6px;
+    background: var(--color-pieza);
   }
-  .barra-muda {
-    fill: #4a4a54;
-  }
-  .barra-pendiente {
-    fill: var(--color-clip);
-  }
-  .barra-firme {
-    fill: var(--color-firme);
-  }
-  .barra-cerrado {
-    fill: #85858f;
-  }
-  .tramo {
-    --tono: var(--color-clip);
+  .hueco {
     position: absolute;
     inset-block: 0;
-    border-inline: 2px solid var(--color-tinta);
-    background: color-mix(in oklab, var(--tono), transparent 88%);
+    background: var(--color-libre);
+  }
+  .clip {
+    position: absolute;
+    inset-block: 0;
+    border-radius: 5px;
+    background: var(--color-clip);
     transition:
       left 180ms ease-out,
       width 180ms ease-out;
   }
-  .tramo-firme {
-    --tono: var(--color-firme);
+  .clip rect {
+    fill: var(--color-tinta);
+    opacity: 0.55;
   }
-  .tramo-cerrado {
-    --tono: var(--color-tenue);
-    border-color: var(--color-borde);
+  .clip-firme {
+    background: var(--color-firme);
+  }
+  .clip-cerrado {
+    background: var(--color-cerrado);
+  }
+  .clip-firme rect,
+  .clip-cerrado rect {
+    fill: var(--color-libre);
+  }
+
+  .dia {
+    display: grid;
+    width: 100%;
+    grid-template-columns: var(--nombre) minmax(0, 1fr);
+    gap: 4px;
+    text-align: left;
+  }
+  .dia-nombre {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.4em;
+    border-radius: 6px;
+    background: var(--color-pieza);
+    padding-inline: clamp(0.5rem, 2vw, 0.75rem);
+  }
+  .dia:hover:not(:disabled) .dia-nombre {
+    background: var(--color-pieza-viva);
+  }
+  .dia[aria-pressed="true"] .dia-nombre {
+    background: var(--color-tinta) !important;
+    color: var(--color-libre);
+  }
+  .dia:disabled .dia-nombre {
+    background: transparent;
+    color: var(--color-tenue);
   }
 }
 

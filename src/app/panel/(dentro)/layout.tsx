@@ -23,7 +23,7 @@ export default async function Marco({ children }: { children: React.ReactNode })
           </form>
         </nav>
       </Barra>
-      <main className="mx-auto max-w-3xl px-4 py-8 sm:py-12">{children}</main>
+      <main className="mx-auto max-w-3xl px-4 py-6 sm:py-8">{children}</main>
     </>
   );
 }

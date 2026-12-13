@@ -6,7 +6,6 @@ import { Pista, type Clip } from "./pista";
 
 export function clipDe(r: Reserva): Clip {
   return {
-    id: r.tipoSesionId ?? r.id,
     inicio: r.inicio.getTime(),
     fin: r.fin.getTime(),
     aspecto:
@@ -22,11 +21,9 @@ export function clipDe(r: Reserva): Clip {
 export function PistaReserva({
   reserva: r,
   reglas,
-  alto,
 }: {
   reserva: Reserva;
   reglas: Reglas;
-  alto?: "normal" | "bajo";
 }) {
   const dia = franjaDelDia(DateTime.fromJSDate(r.inicio, { zone: reglas.zona }).toISODate()!, reglas);
   return (
@@ -34,7 +31,6 @@ export function PistaReserva({
       desde={Math.min(dia?.inicio.getTime() ?? Infinity, r.inicio.getTime())}
       hasta={Math.max(dia?.fin.getTime() ?? -Infinity, r.fin.getTime())}
       zona={reglas.zona}
-      alto={alto}
       clips={[clipDe(r)]}
     />
   );

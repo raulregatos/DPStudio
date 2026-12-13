@@ -5,8 +5,10 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Desplegable, Mensaje } from "@/componentes/formulario";
 import { Cuando } from "@/componentes/cuando";
 import { Pista } from "@/componentes/pista";
+import { Semana } from "@/componentes/semana";
 import { franjaDelDia } from "@/dominio/disponibilidad";
-import { dinero, duracionMin, fechaLarga, hora } from "@/dominio/formato";
+import { diaSemana, dinero, duracionMin, hora } from "@/dominio/formato";
+import { diasVisibles, huecosDelDia, type Dia } from "@/dominio/semana";
 import { REGLAS_INICIALES, type Horario } from "@/dominio/tipos";
 import { enviarCodigo, enviarSolicitud } from "./acciones";
 
@@ -18,10 +20,6 @@ interface Props {
   horario: Horario;
   minimo: number;
   maximo: number;
-}
-interface Dia {
-  fecha: string;
-  inicios: string[];
 }
 const VACIO = { nombre: "", instagram: "", email: "", descripcion: "" };
 
@@ -46,7 +44,7 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
       .then(async (r) => {
         const cuerpo = await r.json();
         if (!r.ok) throw new Error(cuerpo.error);
-        const nuevos: Dia[] = cuerpo.dias;
+        const nuevos = diasVisibles(cuerpo.dias, horario);
         setDias(nuevos);
         // Conserva lo elegido solo si sigue libre con la duración nueva.
         setFecha((f) => (nuevos.some((d) => d.fecha === f && d.inicios.length) ? f : (nuevos.find((d) => d.inicios.length)?.fecha ?? null)));
@@ -58,7 +56,7 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
         setError(e.message || "No se han podido cargar los huecos. Revisa tu conexión y recarga la página.");
       });
     return () => control.abort();
-  }, [minutos, recarga]);
+  }, [minutos, recarga, horario]);
 
   const ir = (p: typeof paso) => {
     setPaso(p);
@@ -76,8 +74,8 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
       desde={jornada.inicio.getTime()}
       hasta={jornada.fin.getTime()}
       zona={zona}
-      libres={inicios.map((i) => [Date.parse(i), Date.parse(i) + minutos * 60_000])}
-      clips={ini && fin ? [{ id: tipo, inicio: ini.getTime(), fin: fin.getTime(), aspecto: "pendiente" }] : []}
+      huecos={huecosDelDia(inicios.map(Date.parse), minutos * 60_000)}
+      clips={ini && fin ? [{ inicio: ini.getTime(), fin: fin.getTime(), aspecto: "pendiente" }] : []}
     />
   );
   const resumen = ini && fin && (
@@ -85,7 +83,7 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
       <Cuando inicio={ini} fin={fin} zona={zona} />
       <p className="text-tenue">
         {elegido?.nombre}
-        {elegido?.precioHora != null && <>. Precio orientativo: {dinero((elegido.precioHora * minutos) / 60)}</>}
+        {elegido?.precioHora != null && <>, unos {dinero((elegido.precioHora * minutos) / 60)}</>}
       </p>
     </div>
   );
@@ -118,92 +116,70 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
       setError(r.error);
     });
 
-  if (tipos.length === 0) return <p className="mt-8">{productor} no acepta solicitudes en este momento.</p>;
+  if (tipos.length === 0) return <p className="mt-6">{productor} no acepta solicitudes en este momento.</p>;
 
   if (paso === "hueco") {
     return (
-      <div className="panel mt-8 grid grid-cols-1 gap-8 sm:mt-12 lg:grid-cols-[17rem_1fr] lg:gap-12">
+      <div className="mt-5 grid grid-cols-1 gap-6 sm:mt-6">
         <h2 ref={titulo} tabIndex={-1} className="sr-only">
           Elige la sesión
         </h2>
-        <div className="grid grid-cols-1 content-start gap-8">
+        <div className="grid grid-cols-1 gap-x-12 gap-y-5 sm:flex sm:flex-wrap">
           <fieldset>
             <legend className="mb-2 font-semibold">Qué quieres hacer</legend>
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               {tipos.map((t) => (
-                <label key={t.id} className="opcion flex-col px-3 py-2">
+                <label key={t.id} className="opcion flex-col px-4 py-1.5 sm:flex-row sm:gap-3">
                   <input type="radio" name="tipo" className="sr-only" checked={tipo === t.id} onChange={() => setTipo(t.id)} />
                   <span>{t.nombre}</span>
-                  {t.precioHora !== null && <span className="text-base font-normal text-tenue">{dinero(t.precioHora)} la hora</span>}
+                  {t.precioHora !== null && <span className="text-base font-normal opacity-75">{dinero(t.precioHora)} la hora</span>}
                 </label>
               ))}
             </div>
           </fieldset>
 
-          <div role="group" aria-labelledby="duracion">
-            <p id="duracion" className="mb-2 font-semibold">
+          <div role="group" aria-labelledby="duracion" className="max-sm:flex max-sm:items-center max-sm:justify-between">
+            <p id="duracion" className="font-semibold sm:mb-2">
               Cuánto tiempo
             </p>
-            <div className="flex items-center gap-3">
-              <button type="button" className="opcion size-12 text-2xl" aria-label="Una hora menos" disabled={minutos - 60 < minimo} onClick={() => setMinutos(minutos - 60)}>
+            <div className="flex items-center gap-2">
+              <button type="button" className="opcion w-12 text-2xl" aria-label="Una hora menos" disabled={minutos - 60 < minimo} onClick={() => setMinutos(minutos - 60)}>
                 −
               </button>
-              <output className="min-w-20 text-center text-2xl font-semibold tracking-tight">{duracionMin(minutos)}</output>
-              <button type="button" className="opcion size-12 text-2xl" aria-label="Una hora más" disabled={minutos + 60 > maximo} onClick={() => setMinutos(minutos + 60)}>
+              <output className="min-w-16 text-center text-xl font-semibold">{duracionMin(minutos)}</output>
+              <button type="button" className="opcion w-12 text-2xl" aria-label="Una hora más" disabled={minutos + 60 > maximo} onClick={() => setMinutos(minutos + 60)}>
                 +
               </button>
             </div>
           </div>
-
         </div>
 
-        <div className="grid grid-cols-1 content-start gap-8">
-          <div role="group" aria-labelledby="dia">
-            <p id="dia" className="mb-2 font-semibold">
-              Qué día
-            </p>
-            {dias === null ? (
-              <p className="text-tenue">Cargando huecos…</p>
-            ) : dias.every((d) => d.inicios.length === 0) ? (
-              !error && <p>No queda ningún hueco de {duracionMin(minutos)}. Prueba con menos tiempo.</p>
-            ) : (
-              <div className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pt-1 pb-3 lg:-mx-1 lg:px-1 [scrollbar-color:#4a4a54_transparent] [scrollbar-width:thin]">
-                {dias.map((d) => {
-                  const f = new Date(`${d.fecha}T12:00:00Z`);
-                  const parte = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es-ES", { ...o, timeZone: "UTC" }).format(f);
-                  return (
-                    <button
-                      key={d.fecha}
-                      type="button"
-                      className="opcion min-w-14 shrink-0 snap-start flex-col py-1.5"
-                      aria-pressed={fecha === d.fecha}
-                      aria-label={fechaLarga(f, "UTC")}
-                      disabled={d.inicios.length === 0}
-                      onClick={() => {
-                        setFecha(d.fecha);
-                        setInicio(null);
-                      }}
-                    >
-                      <span className="text-sm">{parte({ weekday: "short" })}</span>
-                      <span className="text-xl leading-tight font-semibold">{parte({ day: "numeric" })}</span>
-                      <span className="text-sm">{parte({ month: "short" })}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {inicios.length > 0 && (
-            <div role="group" aria-labelledby="hora" className="grid grid-cols-1 gap-3">
-              <p id="hora" className="font-semibold">
-                A qué hora empiezas
+        {dias === null ? (
+          <p className="min-h-96 text-tenue">Cargando huecos…</p>
+        ) : dias.length === 0 ? (
+          !error && <p>No queda ningún hueco de {duracionMin(minutos)}. Prueba con menos tiempo.</p>
+        ) : (
+          <>
+            <Semana
+              dias={dias}
+              horario={horario}
+              zona={zona}
+              minutos={minutos}
+              fecha={fecha}
+              inicio={inicio}
+              elegir={(f) => {
+                if (f !== fecha) setInicio(null);
+                setFecha(f);
+              }}
+            />
+            <div role="group" aria-labelledby="hora" className="grid grid-cols-1 gap-2">
+              <p>
+                <span id="hora" className="font-semibold">
+                  A qué hora empiezas
+                </span>{" "}
+                <span className="text-tenue">{fecha && `el ${diaSemana(new Date(`${fecha}T12:00:00Z`), "UTC")} ${Number(fecha.slice(8))}`}</span>
               </p>
-              {pista}
-              <div aria-live="polite" className="min-h-28">
-                {resumen ?? <p className="contador pt-7 text-tenue">Elige una hora</p>}
-              </div>
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))]">
                 {inicios.map((i) => (
                   <button key={i} type="button" className="opcion" aria-pressed={inicio === i} onClick={() => setInicio(i)}>
                     {hora(new Date(i), zona)}
@@ -211,21 +187,27 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
                 ))}
               </div>
             </div>
-          )}
+          </>
+        )}
 
-          <div className="grid gap-4">
-            <Mensaje respuesta={error ? { error } : null} />
+        <div className="grid grid-cols-1 gap-4 sm:flex sm:flex-row-reverse sm:flex-wrap sm:items-end sm:justify-between">
+          <div className="grid gap-2 sm:justify-items-end">
             <button type="button" className="boton w-full sm:w-fit" disabled={!inicio} onClick={() => ir("datos")}>
               Continuar
             </button>
+            <p className="text-base text-tenue">{productor} tiene que confirmarte la hora.</p>
+          </div>
+          <div aria-live="polite" className="max-sm:order-first">
+            {resumen}
           </div>
         </div>
+        <Mensaje respuesta={error ? { error } : null} />
       </div>
     );
   }
 
   return (
-    <div className="panel mt-8 grid grid-cols-1 gap-8 sm:mt-12 lg:grid-cols-2 lg:gap-12">
+    <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-16">
       <div className="grid content-start gap-4">
         {pista}
         {resumen}
@@ -273,7 +255,7 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
               onChange={(e) => setDatos({ ...datos, descripcion: e.target.value })}
             />
           </label>
-          <div>
+          <div className="grid gap-3">
             <p className="max-w-[65ch] text-base">
               Al pedir la sesión aceptas las condiciones de cancelación y la{" "}
               <a className="enlace" href="/privacidad" target="_blank">

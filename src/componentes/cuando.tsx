@@ -4,7 +4,7 @@ import { fechaLarga, hora } from "@/dominio/formato";
 export function Cuando({ inicio, fin, zona, tachado = false }: { inicio: Date; fin: Date; zona: string; tachado?: boolean }) {
   return (
     <p className={tachado ? "text-tenue line-through" : undefined}>
-      <span className="block text-lg first-letter:uppercase">{fechaLarga(inicio, zona)}
+      <span className="block first-letter:uppercase">{fechaLarga(inicio, zona)}
         <span className="sr-only">, </span>
       </span>
       <span className="contador block">

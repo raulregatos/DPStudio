@@ -42,7 +42,7 @@ export function Formulario({
 
 export function Mensaje({ respuesta }: { respuesta: Respuesta }) {
   return (
-    <div aria-live="polite" className="empty:-mt-4">
+    <div aria-live="polite" className="empty:sr-only">
       {respuesta?.error && <p className="aviso">{respuesta.error}</p>}
       {respuesta?.hecho && <p className="aviso aviso-firme">{respuesta.hecho}</p>}
     </div>
@@ -52,14 +52,14 @@ export function Mensaje({ respuesta }: { respuesta: Respuesta }) {
 /** Acción que pide confirmación: primero explica qué pasará. */
 export function Desplegable({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <details className="group border-t border-linea">
+    <details className="group rounded-lg bg-pieza px-4">
       <summary className="flex min-h-12 items-center justify-between gap-3 py-2 font-semibold">
         {titulo}
         <span aria-hidden="true" className="text-xl leading-none group-open:rotate-45">
           +
         </span>
       </summary>
-      <div className="grid gap-4 pb-5">{children}</div>
+      <div className="grid gap-4 pt-1 pb-4">{children}</div>
     </details>
   );
 }
