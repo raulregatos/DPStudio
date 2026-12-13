@@ -595,7 +595,7 @@
     display: flex;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scroll-padding-left: var(--col-horas);
+    scroll-padding-left: calc(var(--col-horas) - 1px);
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
     outline: none;
@@ -606,6 +606,7 @@
     left: 0;
     flex: none;
     width: var(--col-horas);
+    margin-right: -1px; /* Al avanzar, la línea del día queda justo debajo de esta y no se ven dos juntas. */
     border-right: 1px solid var(--color-tinta);
     background: var(--color-papel);
     padding-top: 2.5rem;
@@ -619,9 +620,15 @@
     line-height: 1.5rem;
   }
   .cal-cuerpo {
-    --ancho: calc((100cqw - var(--col-horas)) / var(--visibles));
+    --ancho: calc((100cqw - var(--col-horas) + 1px) / var(--visibles));
     flex: none;
     width: calc(var(--ancho) * var(--n));
+  }
+  /* Columnas de píxeles enteros: así las líneas coinciden en cualquier día. */
+  @supports (width: round(up, 1px, 1px)) {
+    .cal-cuerpo {
+      --ancho: round(up, (100cqw - var(--col-horas) + 1px) / var(--visibles), 1px);
+    }
   }
   .cal-cabeceras,
   .cal-columnas {
@@ -757,6 +764,12 @@
     gap: 0.25rem 1rem;
     font-size: 0.8125rem;
   }
+  @media (max-width: 39.99rem) {
+    .leyenda {
+      justify-content: space-between;
+      column-gap: 0.5rem;
+    }
+  }
   .leyenda li {
     display: flex;
     align-items: center;
@@ -818,15 +831,46 @@
     font-weight: 600;
     text-overflow: ellipsis;
   }
+  .resumen-dia {
+    position: relative;
+  }
+  .resumen-dia strong {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    white-space: nowrap;
+  }
+  .resumen-dia svg {
+    width: 1.25rem;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+  .resumen-dia input,
+  .resumen-dia input::-webkit-calendar-picker-indicator {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    cursor: pointer;
+    inset: 0;
+  }
+  .resumen-dia input {
+    appearance: none;
+    opacity: 0;
+  }
   .resumen strong {
     min-height: 1.75rem;
     font-weight: 600;
   }
-  .resumen label:has(:focus-visible) {
+  .resumen label:has(select:focus-visible, input[data-teclado]:focus) {
     outline: 2px solid var(--color-tinta);
     outline-offset: -3px;
   }
-  .resumen select:focus-visible {
+  .resumen :is(select, input):focus-visible {
     outline: none;
   }
   .resumen .boton {

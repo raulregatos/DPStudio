@@ -20,12 +20,14 @@ export async function abrirEmail(page: Page, para: string, asunto: RegExp, boton
   await page.goto((await enlace.getAttribute("href"))!);
 }
 
-/** Elige el día con hueco número `saltar` en el desplegable. */
+/** Las fechas que enseña el calendario, en orden. */
+export async function fechas(page: Page) {
+  await expect(page.locator("[data-fecha]").first()).toBeAttached();
+  return page.locator("[data-fecha]").evaluateAll((e) => e.map((x) => (x as HTMLElement).dataset.fecha!));
+}
+/** Elige el día número `saltar` de los que abre el estudio. */
 export async function elegirDia(page: Page, saltar = 8) {
-  const dia = page.getByLabel("Día", { exact: true });
-  const libre = dia.locator("option:not(:disabled)").nth(saltar);
-  await expect(libre).toBeAttached();
-  await dia.selectOption(await libre.getAttribute("value"));
+  await page.getByLabel("Día", { exact: true }).fill((await fechas(page))[saltar]);
 }
 /** Elige la hora de inicio en el desplegable. */
 export async function elegirHora(page: Page, hora: string) {

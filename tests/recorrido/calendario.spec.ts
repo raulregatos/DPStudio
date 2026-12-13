@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { adelantar, elegirDia, elegirHora, pulsarEnDev } from "./ayudas";
+import { adelantar, elegirDia, elegirHora, fechas, pulsarEnDev } from "./ayudas";
 
 const bloque = (page: Page) => page.getByTestId("sesion");
 const dia = (page: Page) => page.getByLabel("Día", { exact: true });
@@ -57,7 +57,7 @@ test.beforeEach(async ({ page }) => {
 
 /** Apunta un evento en el segundo día que se ve y vuelve al calendario. */
 async function ocupar(page: Page, desde: string, horas: number) {
-  const fecha = (await dia(page).locator("option").nth(1).getAttribute("value"))!;
+  const fecha = (await fechas(page))[1];
   await page.goto("/dev");
   await page.getByLabel("Título").fill("Cita con el médico");
   await page.getByLabel("Día").fill(fecha);
@@ -71,7 +71,7 @@ async function ocupar(page: Page, desde: string, horas: number) {
 for (const [nombre, width] of [["móvil", 375], ["escritorio", 1280]] as const)
   test(`pulsar y arrastrar en ${nombre}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
-    const dias = await dia(page).locator("option").evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value));
+    const dias = await fechas(page);
     await expect(page.getByRole("button", { name: "Continuar" })).toBeDisabled();
 
     await pulsar(page, 1, 12);
@@ -123,7 +123,10 @@ test("lo ocupado se ve, no se puede elegir y no dice qué es", async ({ page }) 
 
 test("un día completo se ve ocupado y no se ofrece", async ({ page }) => {
   await ocupar(page, "11:00", 10);
-  await expect(dia(page).locator("option").nth(1)).toBeDisabled();
+  const dias = await fechas(page);
+  await dia(page).fill(dias[1]);
+  await expect(page.getByText("Ese día no queda ningún hueco de 2 h. Elige otro.")).toBeVisible();
+  await expect(dia(page)).toHaveValue(dias[0]);
   await pulsar(page, 0, 18);
   await arrastrar(page, await punto(page, 0, 18.5), await punto(page, 1, 14));
   await expect(page.getByText("Ese día no queda ningún hueco de 2 h")).toBeVisible();
@@ -173,8 +176,50 @@ test("sin arrastrar: desplegables, flechas y franja", async ({ page }) => {
   await page.getByRole("button", { name: "Días siguientes" }).press("Enter");
   await expect(bloque(page)).not.toBeInViewport();
   await page.getByRole("button", { name: /Próximo hueco libre/ }).click();
-  await expect(dia(page).locator("option:checked")).toHaveText((await dia(page).locator("option").first().innerText()).trim());
+  await expect(dia(page)).toHaveValue((await fechas(page))[0]);
   await expect(bloque(page)).toBeInViewport();
+});
+
+test("el día se elige en el calendario del navegador, que avisa si no se puede", async ({ page }) => {
+  const dias = await fechas(page);
+  await expect(dia(page)).toHaveAttribute("type", "date");
+  await expect(dia(page)).toHaveAttribute("min", dias[0]);
+  await expect(dia(page)).toHaveAttribute("max", dias.at(-1)!);
+  // Pulsar en cualquier parte de la casilla lo abre.
+  await dia(page).scrollIntoViewIfNeeded();
+  await dia(page).click({ position: { x: 20, y: 10 } });
+  await expect.poll(() => dia(page).evaluate((e) => e.matches(":open"))).toBe(true);
+  await page.keyboard.press("Escape");
+
+  await dia(page).fill(dias[8]);
+  await expect(page.locator(`[data-fecha="${dias[8]}"]`)).toBeInViewport();
+  // Un domingo: cerrado. Se queda el día que había.
+  const domingo = new Date(`${dias[0]}T12:00:00Z`);
+  do domingo.setUTCDate(domingo.getUTCDate() + 1);
+  while (domingo.getUTCDay() !== 0);
+  await dia(page).fill(domingo.toISOString().slice(0, 10));
+  await expect(page.getByText("Ese día el estudio está cerrado. Elige otro.")).toBeVisible();
+  await expect(dia(page)).toHaveValue(dias[8]);
+  // Con el teclado, las flechas pasan al día de al lado.
+  await dia(page).press("ArrowRight");
+  await expect(dia(page)).toHaveValue(dias[9]);
+  await dia(page).press("ArrowLeft");
+  await expect(dia(page)).toHaveValue(dias[8]);
+});
+
+test("al avanzar, las líneas de los días no se juntan con la de las horas", async ({ page }) => {
+  for (const width of [375, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (let i = 0; i < 2; i++) {
+      await page.getByRole("button", { name: "Días siguientes" }).click();
+      const separacion = () =>
+        page.evaluate(() => {
+          const linea = document.querySelector(".cal-horas")!.getBoundingClientRect().right - 1;
+          return Math.min(...[...document.querySelectorAll("[data-fecha]")].map((e) => Math.abs(e.getBoundingClientRect().left - linea)));
+        });
+      await expect.poll(separacion).toBeLessThan(0.1);
+    }
+  }
 });
 
 test.describe("con el dedo", () => {
