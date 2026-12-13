@@ -4,7 +4,7 @@ import { abrirDb, type Db } from "@/db";
 import { ajustes, entorno } from "@/db/esquema";
 import { CalendarioSimulado, type Calendario } from "@/integraciones/calendario";
 import { CalendarioGoogle, descifrar, leerCredenciales } from "@/integraciones/google";
-import { CorreoSimulado, type Correo } from "@/integraciones/correo";
+import { correoGmail, CorreoSimulado, type Correo } from "@/integraciones/correo";
 
 export interface Ctx {
   db: Db;
@@ -20,11 +20,16 @@ export interface Ctx {
 export type Ajustes = typeof ajustes.$inferSelect;
 
 export const esLocal = () => process.env.NODE_ENV !== "production";
+/**
+ * Sesión de prueba con «pnpm prototipo»: la versión compilada, con los datos de este equipo, emails de verdad
+ * y abierta a internet durante un rato. Por eso /dev no existe en este modo.
+ */
+export const esPrototipo = () => !esLocal() && process.env.PROTOTIPO === "1";
 
 const global_ = globalThis as unknown as { __db?: Promise<Db> };
 
 function baseDeDatos(): Promise<Db> {
-  if (!esLocal())
+  if (!esLocal() && !esPrototipo())
     throw new Error(
       "Esta versión solo funciona en local: faltan por conectar el calendario, el email y la base de datos reales. Arráncala con «pnpm dev».",
     );
@@ -44,7 +49,7 @@ export async function contextoDe(db: Db): Promise<Ctx> {
   return {
     db,
     ...elegirCalendario(db, valores.google_permiso),
-    correo: new CorreoSimulado(),
+    correo: (esPrototipo() && correoGmail()) || new CorreoSimulado(),
     // El reloj se adelanta desde /dev para probar los plazos.
     ahora: new Date(Date.now() + Number(valores.reloj_desfase_ms ?? 0)),
     secreto: valores.secreto,

@@ -1,7 +1,7 @@
 import { Desplegable, Formulario } from "@/componentes/formulario";
 import { DIAS, leerTipos, NUMEROS } from "@/servicios/ajustes";
 import { direccionDeVuelta, estadoConexion, type EstadoConexion } from "@/servicios/conexion";
-import { leerAjustes } from "@/servicios/contexto";
+import { esPrototipo, leerAjustes } from "@/servicios/contexto";
 import { PLANTILLAS, type Plantilla } from "@/servicios/plantillas";
 import { leerAvisoGoogle, paginaDelProductor } from "@/servicios/sesion-web";
 import type { Horario } from "@/dominio/tipos";
@@ -33,9 +33,9 @@ export default async function Ajustes() {
           Copia este mensaje en la respuesta instantánea de tu cuenta profesional, desde Meta Business Suite. Pon también
           el enlace en tu bio.
         </p>
-        {new URL(ctx.urlBase).hostname === "localhost" && (
+        {(esPrototipo() || new URL(ctx.urlBase).hostname === "localhost") && (
           <p className="aviso">
-            Todavía no lo copies: este enlace solo funciona en tu equipo, hasta que publiques la herramienta.
+            Todavía no lo copies: este enlace es temporal, hasta que publiques la herramienta.
           </p>
         )}
         <p className="max-w-[65ch] border border-tinta p-4 whitespace-pre-line select-all">{respuestaInstagram}</p>

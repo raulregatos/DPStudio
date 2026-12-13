@@ -1,0 +1,92 @@
+import { eq, isNull } from "drizzle-orm";
+import { DateTime } from "luxon";
+import { createTransport } from "nodemailer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { abrirDb } from "@/db";
+import { correos } from "@/db/esquema";
+import { sumarHoras } from "@/dominio/plazos";
+import { CorreoGmail, CorreoSimulado, enHtml, type Correo, type Mensaje } from "@/integraciones/correo";
+import { pedirCodigo } from "@/servicios/acceso";
+import { enviarPendientes } from "@/servicios/avisos";
+import { contextoDe, type Ctx } from "@/servicios/contexto";
+
+const HOY = DateTime.fromISO("2027-01-11T10:00", { zone: "Europe/Madrid" }).toJSDate();
+const MENSAJE: Mensaje = {
+  clave: "x", para: "ana@x.test", asunto: "Sesión confirmada", cuerpo: "Hola, <b>Ana</b>.\n\nHasta el jueves.",
+  botones: [{ texto: "Ver", url: "https://web.test/r/1?a=1&b=2" }],
+};
+let ctx: Ctx;
+
+beforeEach(async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  ctx = { ...(await contextoDe(await abrirDb())), ahora: HOY };
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
+
+describe("email con Gmail", () => {
+  // Prepara el mensaje completo sin conectarse a ningún sitio.
+  async function preparar(de: { nombre: string; responderA: string }) {
+    const t = createTransport({ jsonTransport: true });
+    const enviar = vi.spyOn(t, "sendMail");
+    await new CorreoGmail("estudio@gmail.test", t).enviar(MENSAJE, de);
+    return enviar.mock.calls[0][0];
+  }
+
+  it("lleva nombre, texto, botones y a quién responder", async () => {
+    const m = await preparar({ nombre: "MANTOTHEPLUGG", responderA: "manto@x.test" });
+    expect(m).toMatchObject({
+      from: { name: "MANTOTHEPLUGG", address: "estudio@gmail.test" }, to: "ana@x.test", replyTo: "manto@x.test", subject: "Sesión confirmada",
+    });
+    expect(m.text).toContain("Ver: https://web.test/r/1?a=1&b=2");
+    expect(m.html).toContain('href="https://web.test/r/1?a=1&amp;b=2"');
+  });
+
+  it("no pide responderse a uno mismo", async () => {
+    expect(await preparar({ nombre: "M", responderA: "ana@x.test" })).not.toHaveProperty("replyTo");
+  });
+
+  it("lo que escribe un cliente no se convierte en HTML", () => {
+    expect(enHtml(MENSAJE, "M & M")).toContain("Hola, &lt;b&gt;Ana&lt;/b&gt;.");
+    expect(enHtml(MENSAJE, "M & M")).toContain("M &amp; M");
+  });
+});
+
+describe("envío de pendientes", () => {
+  const con = (enviar: Correo["enviar"], ahora = HOY): Ctx => ({ ...ctx, correo: { enviar }, ahora });
+  const sinEnviar = () => ctx.db.select().from(correos).where(isNull(correos.enviadoEn));
+
+  it("reintenta si falla, y deja de hacerlo a la hora", async () => {
+    const falla = vi.fn(async () => {
+      throw new Error("sin conexión");
+    });
+    await pedirCodigo(con(falla), "ana@x.test");
+    expect(await sinEnviar()).toHaveLength(1);
+    await enviarPendientes(con(falla, sumarHoras(HOY, 0.5)));
+    expect(falla).toHaveBeenCalledTimes(2);
+    await enviarPendientes(con(falla, sumarHoras(HOY, 1.1)));
+    expect(falla).toHaveBeenCalledTimes(2);
+  });
+
+  it("dos pasadas a la vez no lo mandan dos veces", async () => {
+    const [{ id }] = await ctx.db
+      .insert(correos)
+      .values({ clave: "a", para: "ana@x.test", asunto: "a", cuerpo: "a", creadoEn: HOY })
+      .returning();
+    const enviar = vi.fn(() => new Promise<void>((r) => setTimeout(r, 50)));
+    await Promise.all([enviarPendientes(con(enviar)), enviarPendientes(con(enviar))]);
+    expect(enviar).toHaveBeenCalledTimes(1);
+    expect((await ctx.db.select().from(correos).where(eq(correos.id, id)))[0].enviadoEn).toEqual(HOY);
+  });
+
+  it("fuera del modo prototipo no se envía nada, aunque estén las claves de Gmail", async () => {
+    vi.stubEnv("GMAIL_USUARIO", "a@gmail.test");
+    vi.stubEnv("GMAIL_CLAVE", "abcd efgh ijkl mnop");
+    vi.stubEnv("PROTOTIPO", "1");
+    expect((await contextoDe(ctx.db)).correo).toBeInstanceOf(CorreoSimulado);
+    vi.stubEnv("NODE_ENV", "production");
+    expect((await contextoDe(ctx.db)).correo).toBeInstanceOf(CorreoGmail);
+  });
+});
