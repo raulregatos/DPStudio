@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Desplegable, Mensaje } from "@/componentes/formulario";
 import { Cuando } from "@/componentes/cuando";
-import { Calendario } from "@/componentes/calendario";
+import { Calendario, Flecha } from "@/componentes/calendario";
 import { ElegirDia } from "@/componentes/elegir-dia";
 import { dinero, duracionMin, fechaLarga } from "@/dominio/formato";
 import { prepararDias, reloj, type DiaCal } from "@/dominio/semana";
@@ -115,6 +115,9 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
   const dias = agenda?.dias ?? [];
   const dia = dias.find((d) => d.fecha === fecha);
   const primero = dias[0]?.inicios[0];
+  // Las horas en las que cabe la sesión van de media en media: las flechas pasan a la de al lado y saltan lo ocupado.
+  const horas = dia?.inicios ?? [];
+  const puesto = horas.findIndex((i) => i.iso === inicio);
   const largo = (f: string) => fechaLarga(new Date(`${f}T12:00:00Z`), "UTC");
   const precio = elegido?.precioHora == null ? null : dinero((elegido.precioHora * minutos) / 60);
   const elegir = (f: string, iso: string | null) => {
@@ -201,7 +204,8 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
               type="button"
               onClick={() => {
                 elegir(dias[0].fecha, primero.iso);
-                document.getElementById("reservar")?.scrollIntoView({ block: "start" });
+                // Después de que el calendario haya colocado el bloque, que también mueve la página.
+                requestAnimationFrame(() => document.getElementById("reservar")?.scrollIntoView({ block: "start" }));
               }}
             >
               Próximo hueco libre: <strong>
@@ -218,7 +222,6 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
           <div className="portada">
             <Image src={portada} alt="" preload sizes="(min-width: 40rem) 693px, 100vw" className="portada-foto" />
             <div className="portada-texto">
-              <p>{new Intl.ListFormat("es-ES").format(tipos.map((t, i) => (i ? t.nombre.toLowerCase() : t.nombre)))}</p>
               <p className="portada-con">Sesiones con {productor}</p>
               <a className="portada-reservar" href="#reservar">
                 Reservar<span className="max-sm:hidden">&nbsp;&gt;</span>
@@ -278,19 +281,26 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
                 {aviso}
               </p>
               <ElegirDia dias={dias} minutos={agenda!.minutos} fecha={fecha ?? dias[0].fecha} elegir={elegirDia} avisar={setAviso} />
-              <label>
-                <span>Hora</span>
-                <select aria-label="Hora" value={inicio ?? ""} onChange={(e) => elegir(fecha!, e.target.value)}>
-                  <option value="" disabled>
-                    Elige hora
-                  </option>
-                  {dia?.inicios.map((i) => (
-                    <option key={i.iso} value={i.iso}>
-                      {reloj(i.min)} a {reloj(i.min + agenda!.minutos)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div role="group" aria-label="Cambiar la hora" className="resumen-hora">
+                <button type="button" className="boton-icono" aria-label="Empezar antes" disabled={puesto <= 0} onClick={() => elegir(fecha!, horas[puesto - 1].iso)}>
+                  <Flecha trazo="M13 4 7 10l6 6" />
+                </button>
+                <p>
+                  <span>Hora</span>
+                  <output aria-label="Hora">
+                    {puesto < 0 ? "Elige hora" : `${reloj(horas[puesto].min)} a ${reloj(horas[puesto].min + agenda!.minutos)}`}
+                  </output>
+                </p>
+                <button
+                  type="button"
+                  className="boton-icono"
+                  aria-label="Empezar después"
+                  disabled={puesto >= horas.length - 1}
+                  onClick={() => elegir(fecha!, horas[puesto + 1].iso)}
+                >
+                  <Flecha trazo="m7 4 6 6-6 6" />
+                </button>
+              </div>
               <p>
                 <span>{precio ? "Precio orientativo" : "Sesión"}</span>
                 <strong>{precio ?? elegido?.nombre}</strong>
@@ -300,7 +310,6 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
               </button>
             </section>
           )}
-          <p className="px-(--margen) py-5 text-tenue sm:py-3">{productor} tiene que confirmarte la hora. Te avisará por email.</p>
         </main>
       </>
     );
@@ -332,6 +341,7 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
           <h2 ref={titulo} tabIndex={-1} className="outline-none">
             Tus datos
           </h2>
+          <p>{productor} tiene que confirmarte la hora. Te avisará por email.</p>
           <Campo etiqueta="Nombre" valor={datos.nombre} poner={(nombre) => setDatos({ ...datos, nombre })} autoComplete="name" maxLength={80} />
           <Campo
             etiqueta="Usuario de Instagram"

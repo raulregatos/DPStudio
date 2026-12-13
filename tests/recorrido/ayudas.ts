@@ -29,10 +29,18 @@ export async function fechas(page: Page) {
 export async function elegirDia(page: Page, saltar = 8) {
   await page.getByLabel("Día", { exact: true }).fill((await fechas(page))[saltar]);
 }
-/** Elige la hora de inicio en el desplegable. */
+/** Llega a la hora de inicio con las flechas, como haría la persona. */
 export async function elegirHora(page: Page, hora: string) {
-  const opcion = page.getByLabel("Hora", { exact: true }).locator("option").filter({ hasText: new RegExp(`^${hora} a`) });
-  await page.getByLabel("Hora", { exact: true }).selectOption(await opcion.getAttribute("value"));
+  const puesta = page.getByLabel("Hora", { exact: true });
+  const minutos = (t: string) => Number(t.split(":")[0]) * 60 + Number(t.split(":")[1]);
+  for (let i = 0; i < 30; i++) {
+    const texto = await puesta.innerText();
+    if (texto.startsWith(`${hora} a`)) return;
+    const atras = /^\d/.test(texto) && minutos(texto.split(" ")[0]) > minutos(hora);
+    await page.getByRole("button", { name: atras ? "Empezar antes" : "Empezar después" }).click();
+    await expect(puesta).not.toHaveText(texto);
+  }
+  throw new Error(`No se llega a las ${hora}`);
 }
 
 /** Pide la sesión a partir del día `saltar` de los que tienen hueco. */

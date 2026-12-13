@@ -4,7 +4,7 @@ import { adelantar, elegirDia, elegirHora, fechas, pulsarEnDev } from "./ayudas"
 const bloque = (page: Page) => page.getByTestId("sesion");
 const dia = (page: Page) => page.getByLabel("Día", { exact: true });
 const hora = (page: Page) => page.getByLabel("Hora", { exact: true });
-const horaElegida = (page: Page) => hora(page).locator("option:checked");
+const horaElegida = hora;
 
 /** Centro de una hora en la columna visible número `col`. El estudio abre a las 11. */
 async function punto(page: Page, col: number, h: number) {
@@ -25,10 +25,10 @@ async function arrastrar(page: Page, desde: { x: number; y: number }, hasta: { x
   await page.mouse.move(hasta.x, hasta.y, { steps: 12 });
   if (soltar) await page.mouse.up();
 }
-/** El bloque, ya quieto, está donde dice el desplegable. */
+/** El bloque, ya quieto, está donde dice la hora de abajo. */
 async function quietoEn(page: Page, col: number, h: number) {
-  const p = await punto(page, col, h);
   await expect(async () => {
+    const p = await punto(page, col, h); // Dentro: la página puede estar moviéndose.
     const b = (await bloque(page).boundingBox())!;
     expect(Math.abs(b.y - (p.y - 4))).toBeLessThan(2);
     expect(Math.abs(b.x + b.width / 2 - p.x)).toBeLessThan(2);
@@ -163,7 +163,7 @@ test("la duración cambia el bloque, y avisa si ya no cabe", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Continuar" })).toBeDisabled();
 });
 
-test("sin arrastrar: desplegables, flechas y franja", async ({ page }) => {
+test("sin arrastrar: día, flechas y franja", async ({ page }) => {
   // Un día que no se ve: el calendario va hasta él.
   await elegirDia(page, 10);
   await elegirHora(page, "16:00");
@@ -178,6 +178,44 @@ test("sin arrastrar: desplegables, flechas y franja", async ({ page }) => {
   await page.getByRole("button", { name: /Próximo hueco libre/ }).click();
   await expect(dia(page)).toHaveValue((await fechas(page))[0]);
   await expect(bloque(page)).toBeInViewport();
+});
+
+test("las flechas de la hora mueven el bloque de media en media y saltan lo ocupado", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  const antes = page.getByRole("button", { name: "Empezar antes" });
+  const despues = page.getByRole("button", { name: "Empezar después" });
+  await expect(hora(page)).toHaveText("Elige hora");
+  await expect(antes).toBeDisabled();
+  await despues.click();
+  await expect(hora(page)).toHaveText("11:00 a 13:00");
+  await expect(antes).toBeDisabled();
+  await quietoEn(page, 0, 11);
+  // Pulsar rápido no pierde ninguna pulsación.
+  for (let i = 0; i < 3; i++) await despues.click();
+  await expect(hora(page)).toHaveText("12:30 a 14:30");
+  await expect(bloque(page)).toContainText("12:30 – 14:30");
+  await quietoEn(page, 0, 12.5);
+  await antes.click();
+  await quietoEn(page, 0, 12);
+  // La última del día. El bloque sigue a la vista, por encima del resumen.
+  await elegirHora(page, "19:00");
+  await expect(despues).toBeDisabled();
+  await quietoEn(page, 0, 19);
+  const tapa = (await page.getByRole("region", { name: "Tu sesión", exact: true }).boundingBox())!;
+  await expect(async () => {
+    const b = (await bloque(page).boundingBox())!;
+    expect(b.y).toBeGreaterThanOrEqual(0);
+    expect(b.y + b.height).toBeLessThanOrEqual(tapa.y + 1);
+  }).toPass({ timeout: 4000 });
+
+  await ocupar(page, "14:00", 3);
+  await pulsar(page, 1, 11.2);
+  await expect(hora(page)).toHaveText("11:00 a 13:00");
+  await despues.click();
+  await expect(hora(page)).toHaveText("11:30 a 13:30");
+  await despues.click();
+  await expect(hora(page)).toHaveText("17:30 a 19:30"); // Media hora de margen antes y después.
+  await quietoEn(page, 1, 17.5);
 });
 
 test("el día se elige en el calendario del navegador, que avisa si no se puede", async ({ page }) => {

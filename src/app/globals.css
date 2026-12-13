@@ -187,7 +187,7 @@
       grid-area: 1 / 3;
       justify-self: end;
       align-self: start;
-      margin-top: 2.375rem; /* A la altura de la primera línea del texto. */
+      margin-top: 2.5625rem; /* A la altura de la primera línea del texto. */
     }
   }
   .portada-con {
@@ -222,6 +222,7 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 0 2rem;
+    margin-top: -1px; /* Justo encima ya hay una línea: que no se vean dos. */
     border-top: 1px solid var(--color-tinta);
     padding: 0.5rem var(--margen) 2rem;
     font-size: 0.875rem;
@@ -827,13 +828,32 @@
     color: var(--color-tenue);
     font-size: 0.75rem;
   }
-  .resumen select {
-    width: calc(100% + 4px);
+  /* Una flecha a cada lado y la hora en el centro, que no se mueve al cambiar. */
+  .resumen-hora {
+    display: flex;
+    min-width: 0;
+    align-items: stretch;
+    justify-content: space-between;
+  }
+  .resumen-hora .boton-icono {
+    height: auto;
+    min-width: 2.25rem;
+    flex: 0 1 3rem;
+    touch-action: manipulation; /* Pulsar seguido no amplía la página. */
+  }
+  .resumen-hora p {
+    display: grid;
+    align-content: center;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .resumen-hora span {
+    color: var(--color-tenue);
+    font-size: 0.75rem;
+  }
+  .resumen-hora output {
     min-height: 1.75rem;
-    margin-left: -4px; /* El hueco que el navegador deja dentro. */
-    background: transparent;
     font-weight: 600;
-    text-overflow: ellipsis;
   }
   .resumen-dia {
     position: relative;
@@ -870,11 +890,11 @@
     min-height: 1.75rem;
     font-weight: 600;
   }
-  .resumen label:has(select:focus-visible, input[data-teclado]:focus) {
+  .resumen label:has(input[data-teclado]:focus) {
     outline: 2px solid var(--color-tinta);
     outline-offset: -3px;
   }
-  .resumen :is(select, input):focus-visible {
+  .resumen input:focus-visible {
     outline: none;
   }
   .resumen .boton {
@@ -898,26 +918,28 @@
       padding: 0 var(--margen);
     }
     .resumen > label:nth-child(2),
-    .resumen > label:nth-child(2) + label + p {
+    .resumen > .resumen-hora + p {
       grid-row: 2;
     }
-    .resumen > label:nth-child(3) {
+    .resumen > .resumen-hora {
+      grid-column: 1;
       grid-row: 3;
       border-top: 1px solid var(--color-tinta);
       border-left: 0;
     }
-    .resumen > label > span {
+    .resumen > label > span,
+    .resumen-hora span {
       display: none; /* «lunes 14» y «14:00 a 16:00» se explican solos. */
     }
-    .resumen select {
-      min-height: 3rem;
+    .resumen-hora output {
+      min-height: 0;
     }
-    .resumen > label + p {
+    .resumen > .resumen-hora + p {
       grid-column: 2;
       padding: 0.25rem 0.75rem;
       line-height: 1.25;
     }
-    .resumen > label + p strong {
+    .resumen > .resumen-hora + p strong {
       min-height: 0;
     }
     .resumen .boton {
