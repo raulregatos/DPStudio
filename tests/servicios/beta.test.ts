@@ -4,7 +4,8 @@ import type { Db } from "@/db";
 import { correos, entorno } from "@/db/esquema";
 import { CalendarioNoDisponible } from "@/integraciones/calendario";
 import { CorreoGmailApi } from "@/integraciones/correo";
-import { estadoConexion } from "@/servicios/conexion";
+import { cifrar } from "@/integraciones/google";
+import { desconectar, estadoConexion } from "@/servicios/conexion";
 import { contextoDe, crearContexto } from "@/servicios/contexto";
 import { huecosLibres } from "@/servicios/reservas";
 import { ejecutarTareas } from "@/servicios/tareas";
@@ -29,6 +30,19 @@ it("sin calendario conectado no ofrece huecos ni manda avisos, y el panel invita
   await ejecutarTareas(ctx);
   expect(await db.select().from(correos)).toHaveLength(0);
   expect((await estadoConexion(ctx)).tipo).toBe("prueba");
+});
+
+it("desconectar el calendario no anula el permiso de los emails, que puede ser de la misma cuenta", async () => {
+  const llamadas: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    llamadas.push(String(url));
+    return Response.json({});
+  });
+  await db.insert(entorno).values({ clave: "google_permiso", valor: cifrar({ id: "i", secreto: "s" }, "permiso") });
+  await desconectar(await contextoDe(db));
+  vi.unstubAllGlobals();
+  expect(await db.select().from(entorno).where(eq(entorno.clave, "google_permiso"))).toHaveLength(0);
+  expect(llamadas.filter((u) => u.includes("revoke"))).toHaveLength(0);
 });
 
 it("no hace caso del reloj de pruebas", async () => {

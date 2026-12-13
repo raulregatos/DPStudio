@@ -6,7 +6,7 @@ import {
   CalendarioGoogle, canjearCodigo, cifrar, descifrar, leerCredenciales, retirarPermiso, urlPermiso,
 } from "@/integraciones/google";
 import { tokenNuevo } from "./claves";
-import { contextoDe, type Ctx } from "./contexto";
+import { contextoDe, esBeta, type Ctx } from "./contexto";
 import { DatosNoValidos } from "./reservas";
 import { ejecutarTareas } from "./tareas";
 
@@ -40,8 +40,9 @@ export async function desconectar(ctx: Ctx) {
   if (!guardado) return;
   const credenciales = leerCredenciales();
   const permiso = credenciales && descifrar(credenciales, guardado.valor);
+  // En la beta no se retira en Google: anularía todos los permisos de esa cuenta, también el de enviar los emails si es la misma.
   // Si Google no responde, se desconecta igualmente: el productor puede retirar el permiso en su cuenta.
-  if (permiso) await retirarPermiso(permiso).catch(() => {});
+  if (permiso && !esBeta()) await retirarPermiso(permiso).catch(() => {});
   await ctx.db.delete(entorno).where(eq(entorno.clave, CLAVE));
   await llevarAlCalendarioNuevo(ctx);
 }
