@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { elegirDia, elegirHora, pulsarEnDev } from "./ayudas";
+import { adelantar, elegirDia, elegirHora, pulsarEnDev } from "./ayudas";
 
 const bloque = (page: Page) => page.getByTestId("sesion");
 const dia = (page: Page) => page.getByLabel("Día", { exact: true });
@@ -45,6 +45,14 @@ async function abrir(page: Page) {
 test.beforeEach(async ({ page }) => {
   await pulsarEnDev(page, "Vaciar los datos de prueba", "Todo vacío");
   await abrir(page);
+  // Por la tarde, la antelación mínima ya ha cerrado parte del primer día. Se pasa a la noche para que esté entero.
+  const franja = page.getByRole("button", { name: /Próximo hueco libre/ });
+  await expect(franja).toBeVisible();
+  if (!(await franja.innerText()).endsWith("11:00")) {
+    await adelantar(page, "12 horas");
+    await abrir(page);
+    await expect(franja).toContainText("11:00");
+  }
 });
 
 /** Apunta un evento en el segundo día que se ve y vuelve al calendario. */
@@ -172,11 +180,10 @@ test("sin arrastrar: desplegables, flechas y franja", async ({ page }) => {
 test.describe("con el dedo", () => {
   test.use({ hasTouch: true, isMobile: true });
   test("el dedo arrastra el bloque, y fuera de él desplaza la agenda", async ({ page, context }) => {
-    // El primer día no vale: según la hora, la antelación mínima ya ha cerrado parte.
-    const p = await punto(page, 1, 13);
+    const p = await punto(page, 0, 13);
     await page.touchscreen.tap(p.x, p.y);
     await expect(horaElegida(page)).toHaveText("13:00 a 15:00");
-    await quietoEn(page, 1, 13);
+    await quietoEn(page, 0, 13);
 
     const cdp = await context.newCDPSession(page);
     const dedo = async (a: { x: number; y: number }, b: { x: number; y: number }) => {
@@ -187,9 +194,9 @@ test.describe("con el dedo", () => {
       }
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     };
-    await dedo(await punto(page, 1, 13.5), await punto(page, 2, 16.5));
+    await dedo(await punto(page, 0, 13.5), await punto(page, 1, 16.5));
     await expect(horaElegida(page)).toHaveText("16:00 a 18:00");
-    await quietoEn(page, 2, 16);
+    await quietoEn(page, 1, 16);
 
     const antes = await page.locator(".cal-tira").evaluate((e) => e.scrollLeft);
     await dedo(await punto(page, 2, 12), await punto(page, 0, 12));
