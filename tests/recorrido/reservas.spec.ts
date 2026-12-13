@@ -51,7 +51,8 @@ test("3. señal vencida y recuperada", async ({ page }) => {
   await expect(page.getByText("Le has pedido")).toBeVisible();
   await adelantar(page, "1 día");
   await expect(mensaje(page, email, /ha caducado/)).toContainText("La señal no llegó dentro del plazo");
-  await abrirEmail(page, PRODUCTOR, /Ha caducado/, "Ver la reserva");
+  await page.goto("/panel"); // Sin email: la encuentra en su lista.
+  await page.getByRole("link", { name: /Carla.*Caducada/ }).click();
   await page.getByText("Recuperar la reserva").click();
   await page.getByRole("button", { name: "Recuperar y confirmar" }).click();
   await expect(page.getByText("Sesión confirmada.")).toBeVisible();
@@ -60,9 +61,7 @@ test("3. señal vencida y recuperada", async ({ page }) => {
 test("4. el productor no responde", async ({ page }) => {
   const email = await pedir(page, "Dora");
   await titulo(page, "Solicitud enviada");
-  await adelantar(page, "12 horas");
-  await expect(mensaje(page, PRODUCTOR, /sigue esperando tu respuesta/)).toBeVisible();
-  await adelantar(page, "12 horas");
+  await adelantar(page, "1 día");
   await abrirEmail(page, email, /ha caducado/, "Ver otros huecos");
   await titulo(page, "MANTOTHEPLUGG");
 });
@@ -226,7 +225,6 @@ test("el calendario manda: evento encima, evento borrado y desconexión", async 
   await titulo(page, "Solicitud enviada");
   await page.goto("/dev");
   await page.getByRole("listitem").filter({ hasText: "Lara" }).getByRole("button", { name: "Borrar" }).click();
-  await expect(mensaje(page, PRODUCTOR, /Has cambiado en el calendario/)).toBeVisible();
   await entrar(page);
   await page.getByRole("link", { name: /Lara/ }).click();
   await page.getByRole("button", { name: "Devolverlo a su sitio" }).click();

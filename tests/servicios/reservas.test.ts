@@ -191,20 +191,34 @@ describe("tarea periódica", () => {
   it("se puede repetir sin duplicar avisos", async () => {
     const r = await pedir(base, "a@x.test");
     for (const h of [12, 12, 13]) await ejecutarTareas(tras(h));
-    expect((await asuntos(PROD)).filter((a) => a.includes("sigue esperando"))).toHaveLength(1);
     await Promise.all([ejecutarTareas(tras(24)), ejecutarTareas(tras(24))]);
     await ejecutarTareas(tras(25));
     expect((await leer(r.id)).estado).toBe("caducada");
     expect((await asuntos("a@x.test")).filter((a) => a.includes("ha caducado"))).toHaveLength(1);
+    expect(await asuntos(PROD)).toHaveLength(1); // Solo la solicitud.
   });
 
-  it("recuerda, avisa si no hay respuesta y cierra la sesión", async () => {
+  it("al productor solo le escriben la solicitud y la cancelación del cliente", async () => {
+    const r = await pedir(base, "a@x.test");
+    await ejecutar(tras(1), r.id, { tipo: "confirmar" });
+    expect(await asuntos(PROD)).toHaveLength(1);
+    const antes = await asuntos("a@x.test");
+    await ejecutar(tras(2), r.id, { tipo: "cancelar", por: "cliente", motivo: null });
+    expect(await asuntos("a@x.test")).toEqual(antes);
+    expect((await asuntos(PROD)).at(-1)).toMatch(/^Cancelada la sesión de Ana/);
+
+    const otra = await pedir(tras(3), "b@x.test");
+    const suyos = (await asuntos(PROD)).length;
+    await ejecutar(tras(4), otra.id, { tipo: "cancelar", por: "productor", motivo: null });
+    expect(await asuntos(PROD)).toHaveLength(suyos);
+    expect((await asuntos("b@x.test")).at(-1)).toMatch(/^Cancelada la sesión/);
+  });
+
+  it("recuerda y cierra la sesión", async () => {
     const r = await pedir(base, "a@x.test");
     await ejecutar(tras(1), r.id, { tipo: "confirmar" });
     await ejecutarTareas(en(sumarHoras(r.inicio, -72)));
     expect(await asuntos("a@x.test")).toContain("¿Sigue en pie la sesión del jueves?");
-    await ejecutarTareas(en(sumarHoras(r.inicio, -48)));
-    expect(await asuntos(PROD)).toContain("Ana no ha contestado al recordatorio");
     await ejecutarTareas(en(r.fin));
     await ejecutar(en(r.fin), r.id, { tipo: "no_presentado" });
     expect(await antecedentes(en(r.fin), r.clienteId, 12)).toEqual({ realizadas: 0, ausencias: 1, tardias: 0 });
@@ -218,7 +232,7 @@ describe("tarea periódica", () => {
     await ejecutarTareas(tras(1));
     await ejecutarTareas(tras(2));
     expect(await leer(r.id)).toMatchObject({ desajuste: "borrado", estado: "solicitada" });
-    expect((await asuntos(PROD)).filter((a) => a.startsWith("Has cambiado"))).toHaveLength(1);
+    expect(await asuntos(PROD)).toHaveLength(1); // Solo la solicitud: lo ha cambiado él.
     await restaurarEvento(tras(2), r.id);
     await ejecutarTareas(tras(2));
     expect((await leer(r.id)).desajuste).toBeNull();

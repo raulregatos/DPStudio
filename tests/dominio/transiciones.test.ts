@@ -11,7 +11,7 @@ function reserva(c: Partial<DatosReserva> = {}): DatosReserva {
     estado: "solicitada", inicio: en(240), fin: en(243), plazoDesde: T0, venceEn: en(24),
     propuestaPendiente: false, propuestaSenal: null, senalImporte: null, senalDeclaradaEn: null,
     senalRecibidaEn: null, senalDestino: null, confirmadaEn: null, asistenciaEn: null,
-    recordatorioEn: null, sinRespuestaEn: null, avisoMitadEn: null, avisoSimpleEn: null,
+    recordatorioEn: null, avisoSimpleEn: null,
     canceladaPor: null, tardia: false, motivo: null, causa: null, cancelacionGratisH: 48, ...c,
   };
 }
@@ -108,17 +108,19 @@ describe("cancelación", () => {
   it("si cancela el productor, siempre se devuelve", () => {
     expect(haz(pagada, { ...cliente, por: "productor" }, 239).r).toMatchObject({ senalDestino: "devolver", tardia: false });
   });
+  it("solo avisa a la otra parte", () => {
+    expect(aplicar(pagada, cliente, en(1), R).avisos).toEqual(["cancelada_productor"]);
+    expect(aplicar(pagada, { ...cliente, por: "productor" }, en(1), R).avisos).toEqual(["cancelada_cliente"]);
+  });
   it("no se puede con la sesión empezada", () => prohibe(pagada, cliente, 240));
 });
 
 describe("avisos automáticos", () => {
-  it("recuerda a las 72 h y avisa al productor si no hay respuesta en 24 h", () => {
+  it("recuerda a las 72 h, una vez", () => {
     expect(accionAutomatica(conf(), en(167), R)).toBeNull();
     expect(accionAutomatica(conf(), en(168), R)).toEqual({ tipo: "recordar" });
     const r = haz(conf(), { tipo: "recordar" }, 168).r;
-    expect(accionAutomatica(r, en(191), R)).toBeNull();
-    expect(accionAutomatica(r, en(192), R)).toEqual({ tipo: "avisar_sin_respuesta" });
-    expect(accionAutomatica(haz(r, { tipo: "asistire" }, 170).r, en(192), R)).toBeNull();
+    expect(accionAutomatica(r, en(192), R)).toBeNull();
   });
   it("con menos de 72 h solo hay un aviso simple 24 h antes", () => {
     const r = conf({ confirmadaEn: en(190) });
@@ -126,11 +128,6 @@ describe("avisos automáticos", () => {
     expect(accionAutomatica(r, en(216), R)).toEqual({ tipo: "aviso_simple" });
     expect(accionAutomatica(haz(r, { tipo: "aviso_simple" }, 216).r, en(217), R)).toBeNull();
     expect(accionAutomatica(conf({ confirmadaEn: en(220) }), en(221), R)).toBeNull();
-  });
-  it("avisa al productor a mitad del plazo, una vez", () => {
-    expect(accionAutomatica(reserva(), en(11), R)).toBeNull();
-    expect(accionAutomatica(reserva(), en(12), R)).toEqual({ tipo: "avisar_mitad" });
-    expect(accionAutomatica(reserva({ avisoMitadEn: en(12) }), en(13), R)).toBeNull();
   });
 });
 

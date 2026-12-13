@@ -4,7 +4,7 @@ import { ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import { accionAutomatica, AccionNoPermitida } from "@/dominio/transiciones";
 import { CalendarioNoDisponible } from "@/integraciones/calendario";
 import { buscarDesajustes, sincronizar } from "./agenda";
-import { enviarPendientes, guardarAviso } from "./avisos";
+import { enviarPendientes } from "./avisos";
 import { esBeta, leerAjustes, type Ctx } from "./contexto";
 import { PLANTILLAS } from "./plantillas";
 import { ejecutar, haceMeses } from "./reservas";
@@ -49,13 +49,8 @@ async function revisarCalendario(ctx: Ctx) {
       await ctx.db.transaction(async (tx) => {
         const [r] = await tx.select().from(reservas).where(eq(reservas.id, id)).for("update");
         if (!r || r.calendarioPendiente) return;
-        const [nueva] = await tx
-          .update(reservas)
-          .set({ desajuste, version: r.version + 1 })
-          .where(eq(reservas.id, id))
-          .returning();
-        const [c] = await tx.select().from(clientes).where(eq(clientes.id, r.clienteId));
-        if (desajuste) await guardarAviso(tx, ctx, a, nueva, c, "desajuste_productor");
+        // Sin email: ha sido él quien ha tocado el calendario. Lo ve en la ficha.
+        await tx.update(reservas).set({ desajuste, version: r.version + 1 }).where(eq(reservas.id, id));
       });
     }
   } catch (e) {

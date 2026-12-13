@@ -1,6 +1,5 @@
 import {
   HORA,
-  mitadDelPlazo,
   plazoReclamacion,
   plazoRespuesta,
   plazoSenal,
@@ -11,7 +10,6 @@ import {
   DIAS_PARA_MARCAR_AUSENCIA,
   ESTADOS_PENDIENTES,
   HORAS_AVISO_SIMPLE,
-  HORAS_SIN_RESPUESTA,
   type Estado,
   type Reglas,
 } from "./tipos";
@@ -35,8 +33,6 @@ export interface DatosReserva {
   confirmadaEn: Date | null;
   asistenciaEn: Date | null;
   recordatorioEn: Date | null;
-  sinRespuestaEn: Date | null;
-  avisoMitadEn: Date | null;
   avisoSimpleEn: Date | null;
   canceladaPor: "cliente" | "productor" | null;
   tardia: boolean;
@@ -61,27 +57,25 @@ export type Accion =
   | { tipo: "asistire" }
   | { tipo: "caducar" }
   | { tipo: "realizar" }
-  | { tipo: "avisar_mitad" }
   | { tipo: "recordar" }
-  | { tipo: "avisar_sin_respuesta" }
   | { tipo: "aviso_simple" };
 
+/**
+ * Al productor solo se le escribe cuando llega una solicitud o el cliente hace algo que le afecta: cancelar, rechazar
+ * la otra hora o decir que ha pagado. Nunca por lo que hace él mismo. Lo demás lo ve en el panel.
+ */
 export type Aviso =
   | "confirmada_cliente"
   | "senal_cliente"
   | "propuesta_cliente"
   | "rechazada_cliente"
   | "caducada_cliente"
-  | "caducada_productor"
   | "cancelada_cliente"
   | "cancelada_productor"
-  | "propuesta_aceptada_productor"
   | "propuesta_rechazada_productor"
   | "pago_declarado_productor"
   | "pago_no_llegado_cliente"
-  | "mitad_plazo_productor"
   | "recordatorio_cliente"
-  | "sin_respuesta_productor"
   | "aviso_simple_cliente";
 
 export interface Resultado {
@@ -105,14 +99,6 @@ export function cancelacionConDevolucion(r: DatosReserva, ahora: Date): boolean 
   return r.inicio.getTime() - ahora.getTime() >= r.cancelacionGratisH * HORA;
 }
 
-export const mitadVencida = (r: DatosReserva, ahora: Date) =>
-  r.estado === "solicitada" &&
-  !r.propuestaPendiente &&
-  r.avisoMitadEn === null &&
-  r.venceEn !== null &&
-  ahora < r.venceEn &&
-  ahora >= mitadDelPlazo(r.plazoDesde, r.venceEn);
-
 const confirmadaConAntelacion = (r: DatosReserva, reglas: Reglas) =>
   r.confirmadaEn !== null && r.confirmadaEn <= sumarHoras(r.inicio, -reglas.recordatorioH);
 
@@ -122,13 +108,6 @@ export const tocaRecordar = (r: DatosReserva, ahora: Date, reglas: Reglas) =>
   confirmadaConAntelacion(r, reglas) &&
   ahora < r.inicio &&
   ahora >= sumarHoras(r.inicio, -reglas.recordatorioH);
-
-export const tocaAvisarSinRespuesta = (r: DatosReserva, ahora: Date) =>
-  r.estado === "confirmada" &&
-  pideAsistencia(r) &&
-  r.sinRespuestaEn === null &&
-  ahora < r.inicio &&
-  ahora >= sumarHoras(r.recordatorioEn!, HORAS_SIN_RESPUESTA);
 
 export const tocaAvisoSimple = (r: DatosReserva, ahora: Date, reglas: Reglas) => {
   const momento = sumarHoras(r.inicio, -HORAS_AVISO_SIMPLE);
@@ -249,7 +228,8 @@ export function aplicar(r: DatosReserva, accion: Accion, ahora: Date, reglas: Re
           propuestaPendiente: false,
           senalDestino: pagada ? (tarde ? "conservar" : "devolver") : null,
         },
-        avisos: ["cancelada_cliente", "cancelada_productor"],
+        // Solo a la otra parte: quien cancela ya lo ve en la página.
+        avisos: [accion.por === "cliente" ? "cancelada_productor" : "cancelada_cliente"],
       };
     }
 
@@ -267,8 +247,8 @@ export function aplicar(r: DatosReserva, accion: Accion, ahora: Date, reglas: Re
     case "aceptar_propuesta":
       if (r.estado !== "solicitada" || !r.propuestaPendiente) no("No hay ninguna propuesta pendiente.");
       return r.propuestaSenal !== null
-        ? { cambios: pideSenal(r.propuestaSenal), avisos: ["senal_cliente", "propuesta_aceptada_productor"] }
-        : { cambios: confirmada(), avisos: ["confirmada_cliente", "propuesta_aceptada_productor"] };
+        ? { cambios: pideSenal(r.propuestaSenal), avisos: ["senal_cliente"] }
+        : { cambios: confirmada(), avisos: ["confirmada_cliente"] };
 
     case "rechazar_propuesta":
       if (r.estado !== "solicitada" || !r.propuestaPendiente) no("No hay ninguna propuesta pendiente.");
@@ -306,24 +286,16 @@ export function aplicar(r: DatosReserva, accion: Accion, ahora: Date, reglas: Re
                 ? "pago_sin_comprobar"
                 : "senal_vencida",
         },
-        avisos: ["caducada_cliente", "caducada_productor"],
+        avisos: ["caducada_cliente"],
       };
 
     case "realizar":
       if (r.estado !== "confirmada" || ahora < r.fin) no("La sesión no ha terminado.");
       return { cambios: { estado: "realizada" }, avisos: [] };
 
-    case "avisar_mitad":
-      if (!mitadVencida(r, ahora)) no("Todavía no toca avisar.");
-      return { cambios: { avisoMitadEn: ahora }, avisos: ["mitad_plazo_productor"] };
-
     case "recordar":
       if (!tocaRecordar(r, ahora, reglas)) no("Todavía no toca recordar.");
       return { cambios: { recordatorioEn: ahora }, avisos: ["recordatorio_cliente"] };
-
-    case "avisar_sin_respuesta":
-      if (!tocaAvisarSinRespuesta(r, ahora)) no("Todavía no toca avisar.");
-      return { cambios: { sinRespuestaEn: ahora }, avisos: ["sin_respuesta_productor"] };
 
     case "aviso_simple":
       if (!tocaAvisoSimple(r, ahora, reglas)) no("Todavía no toca avisar.");
@@ -339,9 +311,7 @@ function exigirImporte(centimos: number) {
 export function accionAutomatica(r: DatosReserva, ahora: Date, reglas: Reglas): Accion | null {
   if (estaVencida(r, ahora)) return { tipo: "caducar" };
   if (r.estado === "confirmada" && ahora >= r.fin) return { tipo: "realizar" };
-  if (mitadVencida(r, ahora)) return { tipo: "avisar_mitad" };
   if (tocaRecordar(r, ahora, reglas)) return { tipo: "recordar" };
-  if (tocaAvisarSinRespuesta(r, ahora)) return { tipo: "avisar_sin_respuesta" };
   if (tocaAvisoSimple(r, ahora, reglas)) return { tipo: "aviso_simple" };
   return null;
 }

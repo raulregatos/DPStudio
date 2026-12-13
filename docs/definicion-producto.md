@@ -168,7 +168,7 @@ Las medidas se suman, de menor a mayor fricción:
 2. **Aprobación del productor**, con el chat a un toque.
 3. **Historial** de sesiones y ausencias a la vista.
 4. **Señal opcional**, útil con clientes nuevos, sesiones largas o ausencias previas.
-5. **Recordatorio con respuesta.** Si el cliente no contesta en 24 h, se avisa al productor para que le escriba. La reserva no se cancela sola.
+5. **Recordatorio con respuesta.** Si el cliente no contesta, la reserva no se cancela sola.
 
 ### 5.4 Cancelaciones
 
@@ -191,15 +191,15 @@ La devolución la hace el productor por el mismo medio de pago. El servicio se l
 |---|---|---|
 | **1. Confirmación directa** | Solicitud → aviso → *Confirmar* | Confirmada → Realizada |
 | **2. Señal pagada** | *Pedir señal* → el cliente paga → *Señal recibida* | Confirmada |
-| **3. Señal vencida** | Nadie marca el pago dentro del plazo. Se avisa a ambos | Caducada, hueco libre |
-| **4. El productor no responde** | Recordatorio a mitad del plazo. Al vencer, aviso a ambos y otros huecos para el cliente | Caducada, hueco libre |
+| **3. Señal vencida** | Nadie marca el pago dentro del plazo. Se avisa al cliente | Caducada, hueco libre |
+| **4. El productor no responde** | Al vencer, aviso al cliente y otros huecos para elegir | Caducada, hueco libre |
 | **5. Dos clientes, mismo hueco** | Entra la primera solicitud enviada. El segundo ve que acaba de ocuparse y elige otro sin perder lo escrito | Solicitada / sin enviar |
 | **6. Otra hora** | El bloqueo pasa al hueco nuevo, que debe estar al menos a 24 h. El cliente acepta, rechaza o deja vencer | Confirmada, Esperando señal, Cancelada o Caducada |
 | **7. Cancelación tardía** | El cliente ve que pierde la señal antes de aceptar. Se avisa al productor | Cancelada, hueco libre |
 
 ### Casos límite
 
-- **El cliente paga, pero el productor no lo marca.** Al pulsar *Ya he pagado*, la reserva deja de caducar por falta de pago y se avisa al productor. El hueco sigue bloqueado hasta 2 h antes de la sesión. Si nadie lo resuelve, caduca y se avisa a ambos de que deben hablar por el chat. Si el productor pulsa *No me ha llegado*, vuelve a contar el plazo de pago.
+- **El cliente paga, pero el productor no lo marca.** Al pulsar *Ya he pagado*, la reserva deja de caducar por falta de pago y se avisa al productor. El hueco sigue bloqueado hasta 2 h antes de la sesión. Si nadie lo resuelve, caduca y se avisa al cliente de que debe hablar con el productor por el chat. Si el productor pulsa *No me ha llegado*, vuelve a contar el plazo de pago.
 - **El pago llega con la reserva caducada.** Si el hueco sigue libre, el productor puede crear la reserva de nuevo desde la ficha. Si no, devuelve el dinero.
 - **Reserva confirmada con menos de 72 h.** No se pide respuesta, porque el cliente acaba de comprometerse. Recibe un aviso simple 24 h antes, si todavía hay tiempo.
 - **Reserva con señal y menos de 48 h.** No hay cancelación gratuita, y se indica antes de pagar.
@@ -210,6 +210,8 @@ La devolución la hace el productor por el mismo medio de pago. El servicio se l
 ## 7. Textos
 
 Los campos entre llaves se rellenan solos. El tono es cercano y el productor puede editarlos.
+
+Al productor solo le llegan emails de solicitudes nuevas y de lo que haga el cliente: cancelar, rechazar otra hora o decir que ha pagado. Además, el enlace para entrar y el aviso de que el calendario se ha desconectado.
 
 **Respuesta automática de Instagram** (el productor escribe su enlace a mano)
 
@@ -260,12 +262,6 @@ Los campos entre llaves se rellenan solos. El tono es cercano y el productor pue
 > {condiciones de cancelación}
 > [Asistiré] [No puedo ir]
 
-**Cliente sin responder · productor**
-
-> **Asunto: {nombre} no ha contestado al recordatorio**
-> La sesión es el {fecha} a las {inicio}. Sigue confirmada, pero conviene que le escribas.
-> [Hablar por Instagram]
-
 **Rechazada · cliente**
 
 > **Asunto: No ha podido ser esta vez**
@@ -278,19 +274,13 @@ Los campos entre llaves se rellenan solos. El tono es cercano y el productor pue
 > {causa} El hueco ha quedado libre. Puedes pedir otro o escribir a {productor} por Instagram.
 > [Ver otros huecos]
 
-**Plazo a punto de vencer · productor**
-
-> **Asunto: {nombre} sigue esperando tu respuesta**
-> Pidió sesión el {fecha}, de {inicio} a {fin}. El hueco se liberará el {límite}.
-> [Ver y responder]
-
 **Pago por comprobar · productor**
 
 > **Asunto: {nombre} dice que ha pagado la señal**
 > Son {importe} por la sesión del {fecha}. Comprueba el cobro en tu cuenta y márcalo para confirmar.
 > [Señal recibida] [No me ha llegado]
 
-**Sesión cancelada · cliente y productor**
+**Sesión cancelada · solo a quien no la cancela**
 
 > **Asunto: Cancelada la sesión del {fecha}**
 > {quién cancela} ha cancelado la sesión de {inicio} a {fin}. El hueco ha quedado libre.

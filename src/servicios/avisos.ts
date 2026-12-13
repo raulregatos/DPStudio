@@ -86,10 +86,6 @@ function campos(
     senal: textoSenal(r, para),
     senal_propuesta:
       r.propuestaSenal === null ? "" : `Si aceptas, te pedirá una señal de ${dinero(r.propuestaSenal)} para confirmarla.`,
-    senal_pedida:
-      r.estado === "esperando_senal" && r.senalImporte !== null
-        ? `Le hemos pedido la señal de ${dinero(r.senalImporte)}.`
-        : "",
   };
 }
 
@@ -104,8 +100,8 @@ const BOTON: Partial<Record<Plantilla, string>> = {
   cancelada_cliente: "Ver mi reserva",
 };
 const OTROS_HUECOS: Plantilla[] = ["rechazada_cliente", "caducada_cliente"];
-const RESPUESTA_DIRECTA: Plantilla[] = ["solicitud_productor", "mitad_plazo_productor", "pago_declarado_productor"];
-const CON_CHAT: Plantilla[] = ["sin_respuesta_productor", "caducada_productor", "cancelada_productor"];
+const RESPUESTA_DIRECTA: Plantilla[] = ["solicitud_productor", "pago_declarado_productor"];
+const CON_CHAT: Plantilla[] = ["cancelada_productor"];
 
 /** Guarda el aviso en la misma transacción que el cambio que lo provoca. */
 export async function guardarAviso(
