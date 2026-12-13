@@ -359,7 +359,7 @@ const Cabeceras = memo(function Cabeceras({ dias }: { dias: DiaCal[] }) {
   return (
     <div className="cal-cabeceras">
       {dias.map((d) => (
-        <div key={d.fecha}>
+        <div key={d.fecha} data-fecha={d.fecha}>
           {semana.format(mediodia(d.fecha))} <strong>{Number(d.fecha.slice(8))}</strong>
         </div>
       ))}

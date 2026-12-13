@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Desplegable, Mensaje } from "@/componentes/formulario";
 import { Cuando } from "@/componentes/cuando";
 import { Calendario } from "@/componentes/calendario";
+import { ElegirDia } from "@/componentes/elegir-dia";
 import { dinero, duracionMin, fechaLarga } from "@/dominio/formato";
 import { prepararDias, reloj, type DiaCal } from "@/dominio/semana";
 import type { Horario } from "@/dominio/tipos";
@@ -276,17 +277,7 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
               <p aria-live="polite" className="resumen-aviso">
                 {aviso}
               </p>
-              <label>
-                <span>Día</span>
-                <select aria-label="Día" value={fecha ?? ""} onChange={(e) => elegirDia(e.target.value)}>
-                  {dias.map((d) => (
-                    <option key={d.fecha} value={d.fecha} disabled={d.inicios.length === 0}>
-                      {largo(d.fecha).replace(/ de (\p{L}{3})\p{L}*$/u, " $1")}
-                      {d.inicios.length === 0 && ", completo"}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <ElegirDia dias={dias} minutos={agenda!.minutos} fecha={fecha ?? dias[0].fecha} elegir={elegirDia} avisar={setAviso} />
               <label>
                 <span>Hora</span>
                 <select aria-label="Hora" value={inicio ?? ""} onChange={(e) => elegir(fecha!, e.target.value)}>
