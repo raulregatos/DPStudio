@@ -108,6 +108,7 @@ async function autorizar() {
 
   const r = await codigo;
   servidor.close();
+  servidor.closeAllConnections();
   if (!r.codigo) fallar(`No se ha dado el permiso (${r.error ?? "sin detalles"}).`);
   const d = await pedirClaves({ grant_type: "authorization_code", code: r.codigo, redirect_uri: VUELTA });
   const elegida = JSON.parse(Buffer.from(d.id_token.split(".")[1], "base64url").toString()).email?.toLowerCase();
@@ -119,4 +120,3 @@ async function autorizar() {
 }
 
 await (process.argv.includes("--probar") ? probar() : autorizar());
-process.exit(0);
