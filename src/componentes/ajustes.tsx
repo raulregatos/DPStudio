@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useId, useRef, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import type { Horario } from "@/dominio/tipos";
 import { Mensaje, type AccionFormulario, type Respuesta } from "./formulario";
 
@@ -163,81 +163,6 @@ export function Senal({ activa, children }: { activa: boolean; children: React.R
       </label>
       {si && children}
     </>
-  );
-}
-
-const LADO = 1600;
-const PESO = 850_000;
-
-/** Reduce la foto en el propio móvil: se sube poco y la página del cliente carga rápido. */
-async function reducir(archivo: File): Promise<{ foto: Blob; ancho: number; alto: number }> {
-  const original = await createImageBitmap(archivo);
-  for (let lado = LADO, calidad = 0.82; lado > 400; lado *= 0.8, calidad = 0.72) {
-    const escala = Math.min(1, lado / Math.max(original.width, original.height));
-    const lienzo = document.createElement("canvas");
-    lienzo.width = Math.round(original.width * escala);
-    lienzo.height = Math.round(original.height * escala);
-    const c = lienzo.getContext("2d")!;
-    c.fillStyle = "#fff"; // JPEG no tiene transparencia.
-    c.fillRect(0, 0, lienzo.width, lienzo.height);
-    c.drawImage(original, 0, 0, lienzo.width, lienzo.height);
-    const foto = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, "image/jpeg", calidad));
-    if (foto && foto.size <= PESO) return { foto, ancho: lienzo.width, alto: lienzo.height };
-  }
-  throw new Error("No se ha podido reducir.");
-}
-
-export function Foto({ actual }: { actual: string | null }) {
-  const [vista, setVista] = useState(actual);
-  const [medida, setMedida] = useState<{ ancho: number; alto: number } | null>(null);
-  const [error, setError] = useState("");
-  const reducida = useRef<HTMLInputElement>(null);
-  const id = useId();
-
-  const elegir = async (archivo: File | undefined) => {
-    if (!archivo) return;
-    setError("");
-    try {
-      const { foto, ancho, alto } = await reducir(archivo);
-      const d = new DataTransfer();
-      d.items.add(new File([foto], "foto.jpg", { type: "image/jpeg" }));
-      reducida.current!.files = d.files;
-      setMedida({ ancho, alto });
-      setVista(URL.createObjectURL(foto));
-    } catch {
-      setError("No se ha podido abrir esa foto. Prueba con otra en JPG o PNG.");
-    }
-  };
-  const quitar = () => {
-    reducida.current!.value = "";
-    setVista(null);
-    setMedida(null);
-  };
-
-  return (
-    <div className="grid justify-items-start gap-2">
-      <span className="font-semibold">Foto de portada (opcional)</span>
-      {vista && (
-        // eslint-disable-next-line @next/next/no-img-element -- ya viene reducida, o es la que se acaba de elegir
-        <img src={vista} alt="La foto que ven tus clientes" className="h-40 max-w-full object-cover" />
-      )}
-      <input ref={reducida} type="file" name="foto" className="hidden" tabIndex={-1} aria-hidden="true" />
-      <input type="hidden" name="foto_ancho" value={medida?.ancho ?? ""} />
-      <input type="hidden" name="foto_alto" value={medida?.alto ?? ""} />
-      {!vista && <input type="hidden" name="sin_foto" value="1" />}
-      <div className="flex flex-wrap gap-x-6">
-        <label htmlFor={id} className="enlace flex min-h-11 cursor-pointer items-center has-focus-visible:outline-2">
-          {vista ? "Cambiar la foto" : "Elegir una foto"}
-          <input id={id} type="file" accept="image/*" className="sr-only" onChange={(e) => elegir(e.target.files?.[0])} />
-        </label>
-        {vista && (
-          <button type="button" data-cambia className="enlace min-h-11" onClick={quitar}>
-            Quitar la foto
-          </button>
-        )}
-      </div>
-      <div aria-live="polite">{error && <p className="aviso">{error}</p>}</div>
-    </div>
   );
 }
 
