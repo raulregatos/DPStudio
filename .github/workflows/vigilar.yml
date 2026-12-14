@@ -1,0 +1,22 @@
+# Mira cada dos horas si la web funciona. Si algo va mal, falla, y GitHub escribe al dueño del repositorio.
+name: Vigilar la web
+on:
+  schedule:
+    - cron: "41 */2 * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency: vigilar
+jobs:
+  vigilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Preguntar a la web
+        run: |
+          salud=$(curl -sS --fail --max-time 90 --retry 4 --retry-delay 20 --retry-all-errors https://dpstudio.onrender.com/api/salud) \
+            || { echo "::error::La web no responde. Mira dpstudio en Render, en Logs y Events."; exit 1; }
+          echo "$salud"
+          mal=0
+          grep -q '"correos":true' <<< "$salud" || { mal=1; echo "::error::Hay emails que llevan más de una hora sin salir. Mira /admin y los Logs de Render. Pasos en docs/beta.md."; }
+          grep -q '"tareas":true' <<< "$salud" || { mal=1; echo "::error::Las tareas periódicas están paradas. Reinicia la web en Render: Manual Deploy > Restart service."; }
+          exit $mal

@@ -66,7 +66,6 @@ describe("reglas incoherentes", () => {
   it("acepta las iniciales y detecta plazos imposibles", () => {
     expect(problemasDeReglas(R)).toEqual([]);
     expect(problemasDeReglas({ ...R, recordatorioH: 48 })).toHaveLength(1);
-    expect(problemasDeReglas({ ...R, antelacionMinH: 10 })).toHaveLength(1);
-    expect(problemasDeReglas({ ...R, limiteSenalH: 2 })).toHaveLength(1);
+    expect(problemasDeReglas({ ...R, duracionMaxH: 1 })).toHaveLength(1);
   });
 });

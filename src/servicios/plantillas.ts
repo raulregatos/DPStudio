@@ -27,7 +27,7 @@ export const PLANTILLAS: Record<Plantilla, Definicion> = {
     para: "cliente",
     asunto: "Sesión confirmada el {fecha}",
     cuerpo:
-      "Hola, {nombre}. Nos vemos el {fecha}, de {inicio} a {fin}, en {direccion}.\n\n{nota}\n\nSi no puedes venir, avisa cuanto antes desde el enlace de tu reserva.",
+      "Hola, {nombre}. Nos vemos el {fecha}, de {inicio} a {fin}, en {direccion}.\n\n{nota}\n\n{devolucion}",
   },
   senal_cliente: {
     para: "cliente",

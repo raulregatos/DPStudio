@@ -4,8 +4,8 @@ import { esSolape, type Tx } from "@/db";
 import { clientes, codigosAcceso, historialReserva, reservas, tiposSesion } from "@/db/esquema";
 import { prepararAgenda } from "@/dominio/agenda";
 import { chocan, diasAbiertos, duracionValida, huecoValido, iniciosLibres, ocupadosDelDia } from "@/dominio/disponibilidad";
-import { HORA, MINUTO, plazoRespuesta, sumarHoras } from "@/dominio/plazos";
-import { CONDICIONES_INICIALES, CONDICIONES_SIN_SENAL } from "@/dominio/iniciales";
+import { enHoras, HORA, MINUTO, plazoRespuesta, sumarHoras } from "@/dominio/plazos";
+import { CONDICIONES_ANTERIORES, CONDICIONES_INICIALES, CONDICIONES_SIN_SENAL } from "@/dominio/iniciales";
 import type { Dia } from "@/dominio/semana";
 import { ESTADOS_PENDIENTES, ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import { AccionNoPermitida, aplicar, estaVencida, type Accion } from "@/dominio/transiciones";
@@ -37,9 +37,9 @@ export const esErrorPrevisto = (e: unknown): e is Error =>
 
 /** Las que se escriben solas según pida señal o no. */
 export const condicionesAutomaticas = (a: Pick<Ajustes, "usaSenal">) => (a.usaSenal ? CONDICIONES_INICIALES : CONDICIONES_SIN_SENAL);
-export const condicionesPropias = (a: Ajustes) => (a.condiciones === CONDICIONES_INICIALES ? "" : a.condiciones);
-export const condicionesVigentes = (a: Ajustes) =>
-  (condicionesPropias(a) || condicionesAutomaticas(a)).replaceAll("{horas}", String(a.reglas.cancelacionGratisH));
+export const condicionesPropias = (a: Ajustes) => (a.condiciones === CONDICIONES_ANTERIORES ? "" : a.condiciones);
+export const conHoras = (texto: string, h: number) => texto.replaceAll("{horas} horas", enHoras(h)).replaceAll("{horas}", String(h));
+export const condicionesVigentes = (a: Ajustes) => conHoras(condicionesPropias(a) || condicionesAutomaticas(a), a.reglas.cancelacionGratisH);
 
 /** Con la puesta en marcha a medias no se aceptan solicitudes. */
 export class EstudioSinPreparar extends Error {}
@@ -195,7 +195,7 @@ export async function ejecutar(
         })
         .where(esta(ctx, id))
         .returning();
-      await anotar(tx, nueva, real.tipo === "cancelar" ? `cancelar_${real.por}` : real.tipo, ctx.ahora);
+      await anotar(tx, nueva, real.tipo === "cancelar" ? `cancelar_${real.aPeticion ? "peticion" : real.por}` : real.tipo, ctx.ahora);
       const [cliente] = await tx.select().from(clientes).where(eq(clientes.id, r.clienteId));
       for (const aviso of avisos) await guardarAviso(tx, ctx, a, nueva, cliente, aviso);
       return { nueva, vencida };

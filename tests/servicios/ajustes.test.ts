@@ -53,7 +53,7 @@ describe("reglas", () => {
       for (const [duracionMaxH] of OPCIONES.duracionMaxH)
         for (const [cancelacionGratisH] of OPCIONES.cancelacionGratisH)
           // También los valores antiguos, que no están en la lista.
-          for (let antelacionMinH = 5; antelacionMinH <= 336; antelacionMinH++)
+          for (let antelacionMinH = 1; antelacionMinH <= 336; antelacionMinH++)
             expect(problemasDeReglas(completarReglas({ ...REGLAS_INICIALES, duracionMinH, duracionMaxH, cancelacionGratisH, antelacionMinH }))).toEqual([]);
   });
 });
@@ -74,7 +74,7 @@ describe("guardar los ajustes", () => {
 
     const a = await leerAjustes(ctx);
     expect(a).toMatchObject({ estudio: "Estudio", instagram: "manto", notaConfirmacion: "Llama al 2.º B", enlaceUrl: "https://ejemplo.com/beats" });
-    expect(a.reglas).toMatchObject({ antelacionMinH: 48, limiteRespuestaH: 12, recordatorioH: 72 });
+    expect(a.reglas).toMatchObject({ antelacionMinH: 48, recordatorioH: 72 });
     expect(a.reglas.horario[6]).toBeNull();
     expect(a.reglas.horario[1]).toEqual({ desde: "11:00", hasta: "21:00" });
     expect(await leerTipos(ctx)).toMatchObject([

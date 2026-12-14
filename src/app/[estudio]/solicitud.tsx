@@ -18,6 +18,8 @@ interface Props {
   tipos: { id: string; nombre: string; precioHora: number | null }[];
   productor: string;
   condiciones: string;
+  /** Con menos horas que estas, una sesión confirmada ya no se puede cancelar. */
+  cancelacionH: number;
   zona: string;
   horario: Horario;
   minimo: number;
@@ -32,13 +34,13 @@ type Paso = (typeof PASOS)[number];
 const pasoDe = (hash: string): Paso => PASOS.find((p) => hash === `#${p}`) ?? "hueco";
 const VACIO = { nombre: "", instagram: "", email: "", descripcion: "" };
 
-export function Solicitud({ slug, tipos, productor, condiciones, zona, horario, minimo, maximo, cabecera, foto, enlace }: Props) {
+export function Solicitud({ slug, tipos, productor, condiciones, cancelacionH, zona, horario, minimo, maximo, cabecera, foto, enlace }: Props) {
   const router = useRouter();
   const [paso, setPaso] = useState<Paso>("hueco");
   const [tipo, setTipo] = useState(tipos[0]?.id ?? "");
   const [minutos, setMinutos] = useState(minimo);
   /** Los huecos y la duración para la que se calcularon van juntos: el bloque cambia de tamaño cuando se sabe si cabe. */
-  const [agenda, setAgenda] = useState<{ dias: DiaCal[]; minutos: number } | null>(null);
+  const [agenda, setAgenda] = useState<{ dias: DiaCal[]; minutos: number; ahora: number } | null>(null);
   const [fecha, setFecha] = useState<string | null>(null);
   const [inicio, setInicio] = useState<string | null>(null);
   const [datos, setDatos] = useState(VACIO);
@@ -85,7 +87,7 @@ export function Solicitud({ slug, tipos, productor, condiciones, zona, horario, 
         const cuerpo = await r.json();
         if (!r.ok) throw new Error(cuerpo.error);
         const dias = prepararDias(cuerpo.dias, horario, zona);
-        setAgenda({ dias, minutos });
+        setAgenda({ dias, minutos, ahora: Date.parse(cuerpo.ahora) });
         // Conserva lo elegido solo si sigue libre con la duración nueva.
         setFecha((f) => (dias.some((d) => d.fecha === f) ? f : (dias[0]?.fecha ?? null)));
         const sigue = dias.some((d) => d.inicios.some((i) => i.iso === inicioRef.current));
@@ -96,7 +98,7 @@ export function Solicitud({ slug, tipos, productor, condiciones, zona, horario, 
       })
       .catch((e: Error) => {
         if (control.signal.aborted) return;
-        setAgenda({ dias: [], minutos });
+        setAgenda({ dias: [], minutos, ahora: 0 });
         setError(e.message || "No se han podido cargar los huecos. Revisa tu conexión y recarga la página.");
       });
     return () => control.abort();
@@ -378,6 +380,11 @@ export function Solicitud({ slug, tipos, productor, condiciones, zona, horario, 
             />
           </label>
           <div className="grid gap-3">
+            {ini && agenda && ini.getTime() - agenda.ahora < cancelacionH * 3_600_000 && (
+              <p className="aviso">
+                Es dentro de poco. Si {productor} te la confirma, ya no podrás cancelarla desde la web.
+              </p>
+            )}
             <p className="max-w-[65ch] text-base">
               Al pedir la sesión aceptas las condiciones de cancelación y la{" "}
               <a className="enlace" href={`/${slug}/privacidad`} target="_blank">

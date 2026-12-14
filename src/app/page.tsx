@@ -4,6 +4,7 @@ import { DateTime } from "luxon";
 import { accionGoogle } from "@/app/entrar/acciones";
 import { Barra } from "@/componentes/barra";
 import { BotonGoogle } from "@/componentes/boton-google";
+import { SoloNavegador } from "@/componentes/solo-navegador";
 import { Muestra } from "@/componentes/muestra";
 import { CambiarTema } from "@/componentes/tema";
 import { SERVICIO } from "@/dominio/servicio";
@@ -38,7 +39,7 @@ export default function Inicio() {
               Tus artistas ven tus huecos y te piden hora desde un enlace. Tú aceptas o no, y la sesión se apunta en tu
               Google Calendar.
             </p>
-            <BotonGoogle accion={accionGoogle.bind(null, "/panel")} />
+            <SoloNavegador><BotonGoogle accion={accionGoogle.bind(null, "/panel")} /></SoloNavegador>
             <p className="text-tenue">Está en pruebas: para abrir un estudio nuevo hace falta una invitación.</p>
           </div>
           <Muestra fechas={semana()} />

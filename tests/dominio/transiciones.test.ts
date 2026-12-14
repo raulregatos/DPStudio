@@ -101,9 +101,18 @@ describe("otra hora", () => {
 describe("cancelación", () => {
   const pagada = conf({ senalRecibidaEn: T0, senalImporte: 3000 });
   const cliente: Accion = { tipo: "cancelar", por: "cliente", motivo: null };
-  it("devuelve la señal hasta 48 h antes, y después no", () => {
+  it("el cliente puede hasta 48 h antes, y después no", () => {
     expect(haz(pagada, cliente, 192).r).toMatchObject({ senalDestino: "devolver", tardia: false });
-    expect(haz(pagada, cliente, 192.1).r).toMatchObject({ senalDestino: "conservar", tardia: true });
+    prohibe(pagada, cliente, 192.1);
+    // Sin confirmar, siempre puede retirarla.
+    expect(haz(reserva({ venceEn: en(239) }), cliente, 238).r).toMatchObject({ estado: "cancelada", tardia: false });
+  });
+  it("si se lo pide al productor fuera de plazo, cuenta como suya", () => {
+    const aPeticion: Accion = { tipo: "cancelar", por: "productor", motivo: null, aPeticion: true };
+    const { r, avisos } = haz(pagada, aPeticion, 200);
+    expect(r).toMatchObject({ canceladaPor: "cliente", senalDestino: "conservar", tardia: true });
+    expect(avisos).toEqual(["cancelada_cliente"]);
+    expect(haz(pagada, aPeticion, 100).r).toMatchObject({ senalDestino: "devolver", tardia: false });
   });
   it("si cancela el productor, siempre se devuelve", () => {
     expect(haz(pagada, { ...cliente, por: "productor" }, 239).r).toMatchObject({ senalDestino: "devolver", tardia: false });

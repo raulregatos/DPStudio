@@ -11,7 +11,7 @@ export async function GET(peticion: Request, { params }: { params: Promise<{ est
   const minutos = Number(new URL(peticion.url).searchParams.get("minutos"));
   try {
     const dias = await huecosLibres(ctx, minutos);
-    return Response.json({ dias }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ dias, ahora: ctx.ahora }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     const cerrado = e instanceof CalendarioNoDisponible || e instanceof EstudioSinPreparar;
     return Response.json(

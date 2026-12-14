@@ -43,6 +43,7 @@ export default async function PaginaDelEstudio({ params }: Props) {
         foto={foto}
         enlace={a.enlaceUrl ? { texto: a.enlaceTexto, url: a.enlaceUrl } : null}
         condiciones={condicionesVigentes(a)}
+        cancelacionH={a.reglas.cancelacionGratisH}
         zona={a.reglas.zona}
         horario={a.reglas.horario}
         minimo={a.reglas.duracionMinH * 60}

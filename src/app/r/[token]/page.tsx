@@ -5,8 +5,8 @@ import { Cuando } from "@/componentes/cuando";
 import { Desplegable, Formulario } from "@/componentes/formulario";
 import { PistaReserva } from "@/componentes/pista-reserva";
 import { dinero, fechaHora } from "@/dominio/formato";
-import { cancelacionConDevolucion, pideAsistencia } from "@/dominio/transiciones";
-import { enlaceChat, textoCausa, textoDevolucion, textoSenal, type Reserva } from "@/servicios/avisos";
+import { cancelacionEnPlazo, pideAsistencia } from "@/dominio/transiciones";
+import { enlaceChat, textoCausa, textoCancelar, textoSenal, type Reserva } from "@/servicios/avisos";
 import { leerAjustes, type Ajustes } from "@/servicios/contexto";
 import { abrirEnlace } from "@/servicios/enlaces";
 import { caducarVencidas, leerReserva } from "@/servicios/reservas";
@@ -70,6 +70,8 @@ export default async function PaginaReserva({ params }: { params: Promise<{ toke
   const { titulo, detalle } = titular(r, a);
   const accion = (nombre: string) => accionCliente.bind(null, token, nombre);
   const activa = ["solicitada", "esperando_senal", "confirmada"].includes(r.estado) && ctx.ahora < r.inicio;
+  /** Confirmada y fuera de plazo: ya no puede cancelar. */
+  const cerrojo = r.estado === "confirmada" && !cancelacionEnPlazo(r, ctx.ahora);
   const cerrada = ["rechazada", "caducada", "cancelada"].includes(r.estado);
 
   return (
@@ -94,6 +96,7 @@ export default async function PaginaReserva({ params }: { params: Promise<{ toke
             {r.propuestaSenal !== null && (
               <p>Si aceptas, tendrás que enviar una señal de {dinero(r.propuestaSenal)} para confirmarla.</p>
             )}
+            {!cancelacionEnPlazo(r, ctx.ahora) && <p>{textoCancelar(r, a, ctx.ahora)}</p>}
             <div className="grid gap-3 sm:flex">
               <Formulario accion={accion("aceptar")} boton="Aceptar esta hora" />
               <Formulario accion={accion("rechazar")} boton="No puedo a esa hora" clase="boton boton-claro" />
@@ -105,7 +108,7 @@ export default async function PaginaReserva({ params }: { params: Promise<{ toke
           <section className="panel grid gap-4">
             <h2>Cómo enviarla</h2>
             <p className="whitespace-pre-line">{a.instruccionesSenal}</p>
-            <p>{textoDevolucion(r, ctx.ahora, z)}</p>
+            <p>{textoCancelar(r, a, ctx.ahora)}</p>
             <Formulario accion={accion("pagado")} boton="Ya he pagado" />
           </section>
         )}
@@ -121,7 +124,8 @@ export default async function PaginaReserva({ params }: { params: Promise<{ toke
           <p className="font-semibold">Has confirmado que vienes.</p>
         )}
 
-        {activa && !r.propuestaPendiente && (
+        {activa && cerrojo && <p className="max-w-[65ch]">{textoCancelar(r, a, ctx.ahora)}</p>}
+        {activa && !r.propuestaPendiente && !cerrojo && (
           <Desplegable titulo={r.estado === "confirmada" ? "No puedo ir" : "Cancelar la solicitud"}>
             <p>
               {r.estado !== "confirmada"
@@ -130,9 +134,7 @@ export default async function PaginaReserva({ params }: { params: Promise<{ toke
                   : "El hueco quedará libre y podrás hacer otra solicitud."
                 : r.senalRecibidaEn === null
                   ? "El hueco quedará libre. Si quieres venir otro día, tendrás que hacer otra solicitud."
-                  : cancelacionConDevolucion(r, ctx.ahora)
-                    ? `Se te devolverá la señal de ${dinero(r.senalImporte ?? 0)}.`
-                    : `Quedan menos de ${r.cancelacionGratisH} horas para la sesión: el estudio puede quedarse la señal de ${dinero(r.senalImporte ?? 0)}.`}
+                  : `Se te devolverá la señal de ${dinero(r.senalImporte ?? 0)}.`}
             </p>
             <Formulario
               accion={accion("cancelar")}

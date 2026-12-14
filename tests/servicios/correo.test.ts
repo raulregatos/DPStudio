@@ -7,7 +7,7 @@ import { correos } from "@/db/esquema";
 import { sumarHoras } from "@/dominio/plazos";
 import { CorreoGmail, CorreoGmailApi, CorreoSimulado, enHtml, type Correo, type Mensaje } from "@/integraciones/correo";
 import { pedirCodigo } from "@/servicios/acceso";
-import { enviarPendientes } from "@/servicios/avisos";
+import { correosAtascados, enviarPendientes } from "@/servicios/avisos";
 import { contextoDe, type Ctx } from "@/servicios/contexto";
 
 const HOY = DateTime.fromISO("2027-01-11T10:00", { zone: "Europe/Madrid" }).toJSDate();
@@ -105,16 +105,41 @@ describe("envío de pendientes", () => {
   const con = (enviar: Correo["enviar"], ahora = HOY): Ctx => ({ ...ctx, correo: { enviar }, ahora });
   const sinEnviar = () => ctx.db.select().from(correos).where(isNull(correos.enviadoEn));
 
-  it("reintenta si falla, y deja de hacerlo a la hora", async () => {
-    const falla = vi.fn(async () => {
-      throw new Error("sin conexión");
-    });
-    await pedirCodigo(con(falla), "ana@x.test");
-    expect(await sinEnviar()).toHaveLength(1);
+  const falla = async () => {
+    throw new Error("sin conexión");
+  };
+  const pendiente = (clave: string) => ctx.db.insert(correos).values({ estudioId: PRIMERO, clave, para: "ana@x.test", asunto: clave, cuerpo: "a", creadoEn: HOY });
+
+  it("si el código no sale, se dice en el momento, y no cuenta como pedido", async () => {
+    for (let i = 0; i < 8; i++) await expect(pedirCodigo(con(falla), "ana@x.test")).rejects.toThrow("No hemos podido enviar el código");
+    expect(await ctx.db.select().from(correos)).toEqual([]);
+    const enviar = vi.fn(async () => {});
+    await pedirCodigo(con(enviar), "ana@x.test");
+    expect(enviar).toHaveBeenCalledTimes(1);
+  });
+
+  it("una confirmación sale cuando Gmail vuelve, horas después y una sola vez", async () => {
+    await pendiente("reserva:confirmada_cliente:2");
+    await enviarPendientes(con(falla));
     await enviarPendientes(con(falla, sumarHoras(HOY, 0.5)));
-    expect(falla).toHaveBeenCalledTimes(2);
-    await enviarPendientes(con(falla, sumarHoras(HOY, 1.1)));
-    expect(falla).toHaveBeenCalledTimes(2);
+    expect(await correosAtascados(con(falla, sumarHoras(HOY, 0.9)))).toEqual([]);
+    expect(await correosAtascados(con(falla, sumarHoras(HOY, 1.1)))).toEqual([{ estudio: PRIMERO, n: 1 }]);
+    const enviar = vi.fn(async () => {});
+    await enviarPendientes(con(enviar, sumarHoras(HOY, 5.5))); // Pasada la primera hora, solo al empezar cada una.
+    expect(enviar).not.toHaveBeenCalled();
+    await enviarPendientes(con(enviar, sumarHoras(HOY, 6.05)));
+    await enviarPendientes(con(enviar, sumarHoras(HOY, 7.05)));
+    expect(enviar).toHaveBeenCalledTimes(1);
+    expect(await sinEnviar()).toEqual([]);
+  });
+
+  it("un código o un enlace de entrada viejos no se reenvían, y al día se deja de insistir", async () => {
+    for (const clave of ["codigo:1", "enlace:1", "reserva:x"]) await pendiente(clave);
+    const enviar = vi.fn(async () => {});
+    await enviarPendientes(con(enviar, sumarHoras(HOY, 25)));
+    expect(enviar).not.toHaveBeenCalled();
+    await enviarPendientes(con(enviar, sumarHoras(HOY, 0.5)));
+    expect(enviar.mock.calls.map((x) => (x as unknown as [{ clave: string }])[0].clave)).toEqual(["reserva:x"]);
   });
 
   it("dos pasadas a la vez no lo mandan dos veces", async () => {
