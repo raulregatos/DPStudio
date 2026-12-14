@@ -37,6 +37,7 @@ it("al pasar a varios estudios, lo que había es del primero y no se pierde nada
   const filas = async (sql: string) => (await pg.query<Record<string, unknown>>(sql)).rows;
   expect(await filas("select id, slug, google_permiso, calendario_id from ajustes")).toEqual([{ id: 1, slug: "manto_the_plug", google_permiso: "cifrado", calendario_id: null }]);
   for (const t of ["reservas", "clientes", "tipos_sesion", "sesiones_productor"]) expect(await filas(`select estudio_id from ${t}`), t).toEqual([{ estudio_id: 1 }]);
+  expect(await filas("select tablename from pg_tables where schemaname = 'public' and not rowsecurity")).toEqual([]);
   // La clave de los enlaces es la misma: los emails ya enviados siguen abriendo.
   expect(await filas("select clave, valor from entorno")).toEqual([{ clave: "secreto", valor: "abc" }]);
   // El siguiente estudio es el 2, y nada nuevo cae por descuido en el primero.
