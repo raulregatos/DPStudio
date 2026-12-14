@@ -2,7 +2,8 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { eq, type ExtractTablesWithRelations } from "drizzle-orm";
+import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
+import type { ExtractTablesWithRelations } from "drizzle-orm";
 import { drizzle as drizzlePostgres } from "drizzle-orm/node-postgres";
 import { migrate as migrarPostgres } from "drizzle-orm/node-postgres/migrator";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
@@ -24,22 +25,21 @@ const migraciones = () => path.join(/* turbopackIgnore: true */ process.cwd(), "
 /** Abre la base de datos, aplica migraciones y carga los datos de ejemplo. Sin carpeta, en memoria. */
 export async function abrirDb(carpeta?: string): Promise<Db> {
   if (carpeta) mkdirSync(path.dirname(carpeta), { recursive: true });
-  const db = drizzle(new PGlite(carpeta), { schema: esquema });
+  const db = drizzle(new PGlite({ dataDir: carpeta, extensions: { btree_gist } }), { schema: esquema });
   await migrate(db, { migrationsFolder: migraciones() });
-  await sembrar(db);
+  await sembrar(db, true);
   return db;
 }
 
-/** Lo mismo, en un Postgres alojado. El email es el único dato que no puede ser de ejemplo: con él se entra al panel. */
-export async function abrirPostgres(direccion: string, emailProductor?: string): Promise<Db> {
+/** Lo mismo, en un Postgres alojado. Empieza sin ningún estudio: se abren con una invitación. */
+export async function abrirPostgres(direccion: string, ejemplo = false): Promise<Db> {
   const grupo = new Pool(opcionesPostgres(direccion));
   // Una conexión en reposo puede cortarse. Sin esto, se caería el servidor entero.
   grupo.on("error", (e) => console.error("Conexión perdida con la base de datos", e.message));
   try {
     const db = drizzlePostgres(grupo, { schema: esquema });
     await migrarPostgres(db, { migrationsFolder: migraciones() });
-    await sembrar(db, emailProductor);
-    if (emailProductor) await quitarEjemplos(db);
+    await sembrar(db, ejemplo);
     return db;
   } catch (e) {
     await grupo.end().catch(() => {});
@@ -48,44 +48,37 @@ export async function abrirPostgres(direccion: string, emailProductor?: string):
 }
 
 const CERRADO: Horario = { 1: null, 2: null, 3: null, 4: null, 5: null, 6: null, 7: null };
-/** Un estudio de verdad empieza en blanco: la puesta en marcha de Ajustes pide lo que falta. */
-const EN_BLANCO = { estudio: "Tu estudio", productor: "", instagram: "", direccion: "", instruccionesSenal: "", usaSenal: false, reglas: { ...REGLAS_INICIALES, horario: CERRADO } };
-const DIRECCION_DE_EJEMPLO = "Calle de ejemplo, 1";
+/** Un estudio nuevo empieza en blanco: la puesta en marcha de Ajustes pide lo que falta. */
+export const ESTUDIO_EN_BLANCO = {
+  productor: "", instagram: "", direccion: "", instruccionesSenal: "", usaSenal: false, condiciones: "",
+  reglas: { ...REGLAS_INICIALES, horario: CERRADO },
+};
 
-/** Antes, las webs publicadas empezaban con datos inventados. El que siga ahí no puede llegar a un cliente. */
-async function quitarEjemplos(db: Db) {
-  const a = esquema.ajustes;
-  await db.update(a).set({ direccion: "" }).where(eq(a.direccion, DIRECCION_DE_EJEMPLO));
-  await db.update(a).set({ instagram: "" }).where(eq(a.instagram, "tu_estudio"));
-  await db.update(a).set({ productor: "" }).where(eq(a.productor, "Álex"));
-}
-
-/** Con el email del productor, un estudio en blanco. Sin él, uno de ejemplo para este equipo. */
-async function sembrar(db: Db, emailProductor?: string) {
+/** La clave de los enlaces y, si se pide, un estudio de ejemplo para este equipo. */
+async function sembrar(db: Db, ejemplo: boolean) {
   await db
     .insert(esquema.entorno)
     .values({ clave: "secreto", valor: randomBytes(32).toString("base64url") })
     .onConflictDoNothing();
-  const nuevos = await db
+  if (!ejemplo || (await db.select({ id: esquema.ajustes.id }).from(esquema.ajustes).limit(1)).length > 0) return;
+  const [{ id }] = await db
     .insert(esquema.ajustes)
     .values({
+      slug: "mantotheplugg",
       estudio: "MANTOTHEPLUGG",
       productor: "Álex",
       emailProductor: "productor@ejemplo.test",
       instagram: "tu_estudio",
-      direccion: DIRECCION_DE_EJEMPLO,
+      direccion: "Calle de ejemplo, 1",
       usaSenal: true,
       instruccionesSenal: "Envíala por Bizum al 600 000 000 y pon tu nombre en el concepto.",
       condiciones: "",
       reglas: REGLAS_INICIALES,
-      ...(emailProductor && { ...EN_BLANCO, emailProductor }),
     })
-    .onConflictDoNothing()
     .returning();
-  if (nuevos.length === 0 || emailProductor) return;
   await db.insert(esquema.tiposSesion).values([
-    { nombre: "Grabación", precioHora: 3500, orden: 1 },
-    { nombre: "Producción", precioHora: 4000, orden: 2 },
+    { estudioId: id, nombre: "Grabación", precioHora: 3500, orden: 1 },
+    { estudioId: id, nombre: "Producción", precioHora: 4000, orden: 2 },
   ]);
 }
 
@@ -94,4 +87,11 @@ export function esSolape(e: unknown): boolean {
   for (let x = e as { code?: string; cause?: unknown } | undefined; x; x = x.cause as typeof x)
     if (x.code === "23P01") return true;
   return false;
+}
+
+/** Qué regla de «no repetido» ha fallado, si ha sido eso. */
+export function repetido(e: unknown): string | null {
+  for (let x = e as { code?: string; constraint?: string; cause?: unknown } | undefined; x; x = x.cause as typeof x)
+    if (x.code === "23505") return x.constraint ?? "";
+  return null;
 }

@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { and, asc, eq, notInArray } from "drizzle-orm";
+import { repetido } from "@/db";
 import { ajustes, codigosAcceso, portada, tiposSesion } from "@/db/esquema";
 import { completarReglas, OPCIONES, problemasDeReglas, type Horario, type Regla } from "@/dominio/tipos";
 import { comprobarCodigo } from "./acceso";
 import { esUuid } from "./claves";
-import { leerAjustes, type Ctx } from "./contexto";
+import { delEstudio, leerAjustes, type Ctx } from "./contexto";
 import { emailValido, importe, instagramValido } from "./formularios";
 import { DatosNoValidos } from "./reservas";
 
@@ -71,7 +72,7 @@ async function leerFoto(d: FormData) {
 
 /** Guarda la página de Ajustes de una vez: o todo o nada. Puede quedar a medias, y entonces «faltaPorHacer» dice qué falta. */
 export async function guardarAjustes(ctx: Ctx, d: FormData) {
-  const a = await leerAjustes(ctx.db);
+  const a = await leerAjustes(ctx);
   const elegidas = Object.fromEntries(
     (Object.keys(OPCIONES) as Regla[]).map((campo) => {
       const n = Number(t(d, campo));
@@ -104,22 +105,29 @@ export async function guardarAjustes(ctx: Ctx, d: FormData) {
   const foto = await leerFoto(d);
 
   await ctx.db.transaction(async (tx) => {
-    await tx.update(ajustes).set(valores).where(eq(ajustes.id, 1));
+    await tx.update(ajustes).set(valores).where(eq(ajustes.id, ctx.estudio));
     const ids = tipos.map((s) => s.id);
-    await tx.delete(tiposSesion).where(and(eq(tiposSesion.activo, true), ids.length ? notInArray(tiposSesion.id, ids) : undefined));
-    for (const { id, ...s } of tipos)
-      await tx.insert(tiposSesion).values({ id, ...s }).onConflictDoUpdate({ target: tiposSesion.id, set: s });
-    if (foto) await tx.insert(portada).values({ id: 1, ...foto }).onConflictDoUpdate({ target: portada.id, set: foto });
-    else if (d.has("sin_foto")) await tx.delete(portada);
+    await tx.delete(tiposSesion).where(and(delEstudio(ctx, tiposSesion), eq(tiposSesion.activo, true), ids.length ? notInArray(tiposSesion.id, ids) : undefined));
+    for (const { id, ...s } of tipos) {
+      const [guardado] = await tx
+        .insert(tiposSesion)
+        .values({ id, estudioId: ctx.estudio, ...s })
+        // El id viene del navegador: si es de otro estudio, no se toca.
+        .onConflictDoUpdate({ target: tiposSesion.id, set: s, setWhere: delEstudio(ctx, tiposSesion) })
+        .returning({ id: tiposSesion.id });
+      if (!guardado) throw new DatosNoValidos("Recarga la página y vuelve a intentarlo.");
+    }
+    if (foto) await tx.insert(portada).values({ estudioId: ctx.estudio, ...foto }).onConflictDoUpdate({ target: portada.estudioId, set: foto });
+    else if (d.has("sin_foto")) await tx.delete(portada).where(delEstudio(ctx, portada));
   });
 }
 
 export const leerTipos = (ctx: Ctx) =>
-  ctx.db.select().from(tiposSesion).where(eq(tiposSesion.activo, true)).orderBy(asc(tiposSesion.orden));
+  ctx.db.select().from(tiposSesion).where(and(delEstudio(ctx, tiposSesion), eq(tiposSesion.activo, true))).orderBy(asc(tiposSesion.orden));
 
 /** Lo necesario para enseñarla, sin los datos. */
-export async function leerPortada(ctx: Pick<Ctx, "db">) {
-  const [p] = await ctx.db.select({ ancho: portada.ancho, alto: portada.alto, version: portada.version }).from(portada);
+export async function leerPortada(ctx: Ctx) {
+  const [p] = await ctx.db.select({ ancho: portada.ancho, alto: portada.alto, version: portada.version }).from(portada).where(delEstudio(ctx, portada));
   return p ?? null;
 }
 
@@ -127,10 +135,15 @@ export async function leerPortada(ctx: Pick<Ctx, "db">) {
 export async function cambiarEmail(ctx: Ctx, d: FormData) {
   const email = emailValido.parse(t(d, "email"));
   const codigo = await comprobarCodigo(ctx, email, t(d, "codigo"));
-  await ctx.db.transaction(async (tx) => {
-    await tx.update(codigosAcceso).set({ usadoEn: ctx.ahora }).where(eq(codigosAcceso.id, codigo));
-    await tx.update(ajustes).set({ emailProductor: email }).where(eq(ajustes.id, 1));
-  });
+  try {
+    await ctx.db.transaction(async (tx) => {
+      await tx.update(codigosAcceso).set({ usadoEn: ctx.ahora }).where(eq(codigosAcceso.id, codigo));
+      await tx.update(ajustes).set({ emailProductor: email }).where(eq(ajustes.id, ctx.estudio));
+    });
+  } catch (e) {
+    if (repetido(e) === "ajustes_email") throw new DatosNoValidos("Ese email ya es el de otro estudio. Usa uno distinto.");
+    throw e;
+  }
 }
 
 export const emailNuevo = (d: FormData) => emailValido.parse(t(d, "email"));

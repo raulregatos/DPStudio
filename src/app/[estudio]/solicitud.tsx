@@ -13,6 +13,8 @@ import type { Horario } from "@/dominio/tipos";
 import { enviarCodigo, enviarSolicitud } from "./acciones";
 
 interface Props {
+  /** Su dirección en la web. */
+  slug: string;
   tipos: { id: string; nombre: string; precioHora: number | null }[];
   productor: string;
   condiciones: string;
@@ -30,7 +32,7 @@ type Paso = (typeof PASOS)[number];
 const pasoDe = (hash: string): Paso => PASOS.find((p) => hash === `#${p}`) ?? "hueco";
 const VACIO = { nombre: "", instagram: "", email: "", descripcion: "" };
 
-export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo, maximo, cabecera, foto, enlace }: Props) {
+export function Solicitud({ slug, tipos, productor, condiciones, zona, horario, minimo, maximo, cabecera, foto, enlace }: Props) {
   const router = useRouter();
   const [paso, setPaso] = useState<Paso>("hueco");
   const [tipo, setTipo] = useState(tipos[0]?.id ?? "");
@@ -78,7 +80,7 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
 
   useEffect(() => {
     const control = new AbortController();
-    fetch(`/api/huecos?minutos=${minutos}`, { signal: control.signal, cache: "no-store" })
+    fetch(`/${slug}/huecos?minutos=${minutos}`, { signal: control.signal, cache: "no-store" })
       .then(async (r) => {
         const cuerpo = await r.json();
         if (!r.ok) throw new Error(cuerpo.error);
@@ -98,7 +100,7 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
         setError(e.message || "No se han podido cargar los huecos. Revisa tu conexión y recarga la página.");
       });
     return () => control.abort();
-  }, [minutos, recarga, horario, zona]);
+  }, [slug, minutos, recarga, horario, zona]);
 
   const ir = (p: Paso) => {
     const saltos = PASOS.indexOf(p) - PASOS.indexOf(pasoRef.current);
@@ -134,7 +136,7 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
   const pedirCodigo = (despues?: () => void) =>
     empezar(async () => {
       setError(null);
-      const r = await enviarCodigo(datos);
+      const r = await enviarCodigo(slug, datos);
       if (r.error) setError(r.error);
       else {
         setCodigo("");
@@ -145,7 +147,7 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
   const enviar = () =>
     empezar(async () => {
       setError(null);
-      const r = await enviarSolicitud({ ...datos, tipoSesionId: tipo, inicio, minutos, codigo });
+      const r = await enviarSolicitud(slug, { ...datos, tipoSesionId: tipo, inicio, minutos, codigo });
       if ("url" in r) {
         router.push(r.url);
         return;
@@ -378,7 +380,7 @@ export function Solicitud({ tipos, productor, condiciones, zona, horario, minimo
           <div className="grid gap-3">
             <p className="max-w-[65ch] text-base">
               Al pedir la sesión aceptas las condiciones de cancelación y la{" "}
-              <a className="enlace" href="/privacidad" target="_blank">
+              <a className="enlace" href={`/${slug}/privacidad`} target="_blank">
                 información de privacidad
               </a>
               .

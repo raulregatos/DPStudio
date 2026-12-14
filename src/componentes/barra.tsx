@@ -21,5 +21,5 @@ export function Barra({ estudio, href = "/", inicio = false, izquierda, children
   );
 }
 
-/* eslint-disable @next/next/no-html-link-for-pages -- recarga completa: los huecos deben ser los de ahora */
-export const IrAReservar = () => <a href="/#reservar">Reservar</a>;
+/** Con recarga completa: los huecos deben ser los de ahora. */
+export const IrAReservar = ({ slug }: { slug: string }) => <a href={`/${slug}#reservar`}>Reservar</a>;

@@ -1,11 +1,14 @@
 /**
- * Imita lo que esta herramienta usa de Google: permiso, claves y eventos.
+ * Imita lo que esta herramienta usa de Google: quién entra, permisos, claves, horas ocupadas y calendarios propios.
  * Sigue las reglas de la documentación y rechaza lo que Google rechazaría.
  */
+import { createHash } from "node:crypto";
 import { createServer, type Server } from "node:http";
 
 export interface EventoFalso {
   id: string;
+  /** «primary» es el suyo; los demás los ha creado la web. */
+  calendario: string;
   status: string;
   summary?: string;
   start: { date?: string; dateTime?: string };
@@ -13,10 +16,17 @@ export interface EventoFalso {
   [otro: string]: unknown;
 }
 
+const PERMISOS = "https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/calendar.app.created";
+
 export class GoogleFalso {
   eventos = new Map<string, EventoFalso>();
+  calendarios = new Set<string>();
+  /** Lo que dirá de quien entra. Para probar respuestas manipuladas. */
+  identidad: Record<string, unknown> = {};
   permisos = new Set<string>();
   claves = new Set<string>();
+  /** Claves de quien conectó con el permiso de antes. */
+  antiguas = new Set<string>();
   /** Códigos de error que se devolverán en las próximas llamadas a eventos. */
   fallos: number[] = [];
   recupera = true;
@@ -44,10 +54,26 @@ export class GoogleFalso {
 
   anotar(e: Partial<EventoFalso>) {
     const id = e.id ?? `manual${this.n++}`;
-    this.eventos.set(id, { status: "confirmed", start: {}, end: {}, ...e, id });
+    this.eventos.set(id, { calendario: "primary", status: "confirmed", start: {}, end: {}, ...e, id });
     return id;
   }
-  vivos = () => [...this.eventos.values()].filter((e) => e.status !== "cancelled");
+  private todos = () => [...this.eventos.values()].filter((e) => e.status !== "cancelled");
+  /** Lo que la web ha apuntado en sus calendarios. */
+  vivos = () => this.todos().filter((e) => e.calendario !== "primary" && this.calendarios.has(e.calendario));
+  enPrincipal = () => this.todos().filter((e) => e.calendario === "primary");
+
+  private idToken(email: string, extra: Record<string, unknown> = {}) {
+    const datos = {
+      iss: "https://accounts.google.com", aud: this.cliente.id, exp: Math.floor(Date.now() / 1000) + 3600, sub: `cuenta-${email}`, email,
+      email_verified: !email.startsWith("sincomprobar"), ...extra, ...this.identidad,
+    };
+    return `x.${Buffer.from(JSON.stringify(datos)).toString("base64url")}.firma`;
+  }
+  private ms(f: EventoFalso["start"]) {
+    if (f.dateTime) return Date.parse(f.dateTime);
+    // Los de todo el día van de medianoche a medianoche en la zona del calendario. En invierno, en Madrid, una hora antes.
+    return Date.parse(`${f.date}T00:00:00${this.zona === "Europe/Madrid" ? "+01:00" : "Z"}`);
+  }
 
   private responder(metodo: string, url: URL, autorizacion: string | undefined, cuerpo: string): { codigo: number; datos?: unknown; html?: string } {
     const ruta = url.pathname;
@@ -58,6 +84,7 @@ export class GoogleFalso {
     if (ruta === "/control") {
       const orden = JSON.parse(cuerpo);
       if (orden.anotar) this.anotar(orden.anotar);
+      if (orden.borrarCalendarios) this.calendarios.clear();
       if (orden.retirar) {
         this.permisos.clear();
         this.claves.clear();
@@ -67,7 +94,17 @@ export class GoogleFalso {
     if (ruta === "/o/oauth2/v2/auth") {
       const vuelta = (extra: Record<string, string>) =>
         `${q.get("redirect_uri")}?${new URLSearchParams({ state: q.get("state") ?? "", ...extra })}`.replaceAll("&", "&amp;");
-      const bien = q.get("access_type") === "offline" && q.get("prompt") === "consent" && q.get("client_id") === this.cliente.id;
+      if (q.get("scope") === "openid email") {
+        // Entrar: la cuenta, el nonce y el reto viajan en el código, que Google guardaría en su casa.
+        const codigo = (email: string) => `entrada|${email}|${q.get("nonce")}|${q.get("code_challenge")}`;
+        const bien = q.get("code_challenge_method") === "S256" && q.get("nonce") && q.get("client_id") === this.cliente.id;
+        const cuentas = ["productor@ejemplo.test", "admin@ejemplo.test", "nuevo@gmail.test", "otro@gmail.test", "sincomprobar@gmail.test"];
+        return bien
+          ? { codigo: 200, html: `<h1>Google de prueba</h1>${cuentas.map((e) => `<p><a href="${vuelta({ code: codigo(e) })}">${e}</a></p>`).join("")}<a href="${vuelta({ error: "access_denied" })}">Cancelar</a>` }
+          : { codigo: 400, html: "Petición mal hecha" };
+      }
+      const bien =
+        q.get("access_type") === "offline" && q.get("prompt") === "consent" && q.get("client_id") === this.cliente.id && q.get("scope") === `openid email ${PERMISOS}`;
       return bien
         ? { codigo: 200, html: `<h1>Google de prueba</h1><a href="${vuelta({ code: "bueno" })}">Permitir</a> <a href="${vuelta({ code: "parcial" })}">Desmarcar el permiso</a> <a href="${vuelta({ error: "access_denied" })}">Cancelar</a>` }
         : { codigo: 400, html: "Petición mal hecha" };
@@ -77,17 +114,23 @@ export class GoogleFalso {
       if (d.get("client_id") !== this.cliente.id || d.get("client_secret") !== this.cliente.secreto)
         return { codigo: 401, datos: { error: "invalid_client" } };
       const clave = `clave${this.n++}`;
-      const scope = "https://www.googleapis.com/auth/calendar.events.owned";
+      const scope = `openid email ${PERMISOS}`;
       if (d.get("grant_type") === "authorization_code") {
+        if (d.get("code")?.startsWith("entrada|")) {
+          const [, email, nonce, reto] = d.get("code")!.split("|");
+          const bien = d.get("redirect_uri")?.endsWith("/entrar/vuelta") && createHash("sha256").update(d.get("code_verifier") ?? "").digest("base64url") === reto;
+          return bien ? { codigo: 200, datos: { access_token: clave, scope: "openid email", id_token: this.idToken(email, { nonce }) } } : { codigo: 400, datos: { error: "invalid_grant" } };
+        }
         if (!d.get("redirect_uri")?.endsWith("/panel/calendario/vuelta")) return { codigo: 400, datos: { error: "redirect_uri_mismatch" } };
-        if (d.get("code") === "parcial") return { codigo: 200, datos: { access_token: clave, scope: "openid", refresh_token: "x" } };
+        if (d.get("code") === "parcial") return { codigo: 200, datos: { access_token: clave, scope: `openid ${PERMISOS.split(" ")[0]}`, refresh_token: "x" } };
         if (d.get("code") !== "bueno") return { codigo: 400, datos: { error: "invalid_grant" } };
         const permiso = `permiso${this.n++}`;
         this.permisos.add(permiso);
         this.claves.add(clave);
-        return { codigo: 200, datos: { access_token: clave, expires_in: 3599, refresh_token: permiso, scope, token_type: "Bearer" } };
+        return { codigo: 200, datos: { access_token: clave, expires_in: 3599, refresh_token: permiso, scope, token_type: "Bearer", id_token: this.idToken("alex@gmail.test") } };
       }
       if (!this.permisos.has(d.get("refresh_token") ?? "")) return { codigo: 400, datos: { error: "invalid_grant" } };
+      if (d.get("refresh_token") === "permiso-antiguo") this.antiguas.add(clave);
       this.claves.add(clave);
       return { codigo: 200, datos: { access_token: clave, expires_in: 3599, scope, token_type: "Bearer" } };
     }
@@ -96,28 +139,52 @@ export class GoogleFalso {
       return { codigo: 200, datos: {} };
     }
 
-    const base = "/calendar/v3/calendars/primary/events";
-    if (!ruta.startsWith(base)) return error(404, "notFound");
-    const fallo = this.fallos.shift();
+    const fallo = ruta.startsWith("/calendar/") ? this.fallos.shift() : undefined;
     if (fallo) return error(fallo, "backendError");
     if (!this.claves.has(autorizacion?.replace("Bearer ", "") ?? "")) return error(401, "authError");
-    const id = ruta.slice(base.length + 1);
+
+    if (ruta === "/calendar/v3/freeBusy" && metodo === "POST") {
+      const d = JSON.parse(cuerpo) as { timeMin: string; timeMax: string; items: { id: string }[] };
+      const [desde, hasta] = [Date.parse(d.timeMin), Date.parse(d.timeMax)];
+      if (!(hasta > desde) || hasta - desde > 62 * 86_400_000) return error(400, "timeRangeTooLong");
+      const ocupa = (e: EventoFalso) =>
+        e.transparency !== "transparent" && e.eventType !== "birthday" &&
+        !(e.attendees as { self?: boolean; responseStatus?: string }[] | undefined)?.some((a) => a.self && a.responseStatus === "declined");
+      const busy = this.enPrincipal()
+        .filter((e) => ocupa(e) && this.ms(e.end) > desde && this.ms(e.start) < hasta)
+        .map((e) => ({ start: new Date(Math.max(this.ms(e.start), desde)).toISOString(), end: new Date(Math.min(this.ms(e.end), hasta)).toISOString() }));
+      return { codigo: 200, datos: { calendars: { [d.items[0].id]: { busy } } } };
+    }
+    if (ruta === "/calendar/v3/calendars" && metodo === "POST") {
+      const d = JSON.parse(cuerpo) as { summary?: string };
+      if (!d.summary) return error(400, "required");
+      const id = `sesiones${this.n++}@group.calendar.google.com`;
+      this.calendarios.add(id);
+      return { codigo: 200, datos: { id, summary: d.summary } };
+    }
+    const partes = ruta.match(/^\/calendar\/v3\/calendars\/([^/]+)(?:\/events(?:\/(.+))?)?$/);
+    const calendario = decodeURIComponent(partes?.[1] ?? "");
+    // El permiso antiguo llegaba al principal; con los de ahora solo se toca lo que crea la web.
+    if (!partes || !(this.calendarios.has(calendario) || (calendario === "primary" && this.antiguas.has(autorizacion!.replace("Bearer ", "")))))
+      return error(404, "notFound");
+    if (!ruta.includes("/events")) return { codigo: 200, datos: { id: calendario } };
+    const id = partes[2] ?? "";
 
     if (metodo === "GET") {
-      const ms = (f: EventoFalso["start"]) => Date.parse(f.dateTime ?? `${f.date}T00:00:00Z`);
       const propiedad = q.get("privateExtendedProperty")?.split("=");
-      const todos = this.vivos().filter((e) => {
+      const todos = this.todos().filter((e) => {
+        if (e.calendario !== calendario) return false;
         const p = e.extendedProperties as { private?: Record<string, string> } | undefined;
         if (propiedad && p?.private?.[propiedad[0]] !== propiedad[1]) return false;
-        if (q.has("timeMin") && ms(e.end) <= Date.parse(q.get("timeMin")!)) return false;
-        return !(q.has("timeMax") && ms(e.start) >= Date.parse(q.get("timeMax")!));
+        if (q.has("timeMin") && this.ms(e.end) <= Date.parse(q.get("timeMin")!)) return false;
+        return !(q.has("timeMax") && this.ms(e.start) >= Date.parse(q.get("timeMax")!));
       });
       const desde = Number(q.get("pageToken") ?? 0);
       const hasta = desde + Math.min(this.porPagina, Number(q.get("maxResults") ?? 250));
       return {
         codigo: 200,
         datos: {
-          summary: "alex@gmail.test", timeZone: this.zona, items: todos.slice(desde, hasta),
+          timeZone: this.zona, items: todos.slice(desde, hasta),
           ...(hasta < todos.length ? { nextPageToken: String(hasta) } : { nextSyncToken: "s" }),
         },
       };
@@ -135,8 +202,8 @@ export class GoogleFalso {
       return error(400, "timeRangeEmpty");
     if (metodo === "POST") {
       if (d.id !== undefined && !/^[a-v0-9]{5,1024}$/.test(d.id)) return error(400, "invalid");
-      if (d.id !== undefined && this.eventos.has(d.id)) return error(409, "duplicate");
-      const nuevo = this.anotar({ ...d, id: d.id ?? `creado${this.n++}` });
+      if (d.id !== undefined && this.eventos.get(d.id)?.calendario === calendario) return error(409, "duplicate");
+      const nuevo = this.anotar({ ...d, calendario, id: d.id ?? `creado${this.n++}` });
       return { codigo: 200, datos: this.eventos.get(nuevo) };
     }
     const e = this.eventos.get(id);

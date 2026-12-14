@@ -10,9 +10,9 @@ export async function register() {
     if (ocupada) return;
     ocupada = true;
     try {
-      const { crearContexto } = await import("./servicios/contexto");
-      const { ejecutarTareas } = await import("./servicios/tareas");
-      await ejecutarTareas(await crearContexto());
+      const { crearBase } = await import("./servicios/contexto");
+      const { ejecutarTodas } = await import("./servicios/tareas");
+      await ejecutarTodas(await crearBase());
     } catch (e) {
       console.error("Fallo en la tarea periódica", e);
     } finally {

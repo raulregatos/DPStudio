@@ -1,0 +1,67 @@
+import type { Metadata } from "next";
+import { leerPortada, leerTipos } from "@/servicios/ajustes";
+import { esPrueba } from "@/servicios/contexto";
+import { paginaDelEstudio } from "@/servicios/pagina";
+import { condicionesVigentes } from "@/servicios/reservas";
+import { Barra } from "@/componentes/barra";
+import { CambiarTema } from "@/componentes/tema";
+import { enlaceChat, enlacePerfil } from "@/servicios/avisos";
+import { Solicitud } from "./solicitud";
+
+export const dynamic = "force-dynamic";
+
+type Props = { params: Promise<{ estudio: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { a } = await paginaDelEstudio(params);
+  return { title: `Reservar en ${a.estudio}` };
+}
+
+/** La página del estudio para sus clientes: la que va en su bio. */
+export default async function PaginaDelEstudio({ params }: Props) {
+  const { ctx, a } = await paginaDelEstudio(params);
+  const [tipos, foto] = await Promise.all([leerTipos(ctx), leerPortada(ctx)]);
+  return (
+    <>
+      <Solicitud
+        slug={a.slug}
+        cabecera={
+          <Barra estudio={a.estudio} href={`/${a.slug}`} inicio izquierda={<a href="#reservar">Reservar</a>}>
+            {/* En el móvil no cabe arriba: va en el pie. */}
+            <span className="max-sm:hidden">
+              <CambiarTema corto />
+            </span>
+            {a.instagram && (
+              <a href={enlacePerfil(a.instagram)} target="_blank" rel="noreferrer">
+                Instagram
+              </a>
+            )}
+          </Barra>
+        }
+        tipos={tipos.map(({ id, nombre, precioHora }) => ({ id, nombre, precioHora }))}
+        productor={a.productor || a.estudio}
+        foto={foto}
+        enlace={a.enlaceUrl ? { texto: a.enlaceTexto, url: a.enlaceUrl } : null}
+        condiciones={condicionesVigentes(a)}
+        zona={a.reglas.zona}
+        horario={a.reglas.horario}
+        minimo={a.reglas.duracionMinH * 60}
+        maximo={a.reglas.duracionMaxH * 60}
+      />
+      <footer className="pie">
+        <p className="flex min-h-11 items-center">© {a.estudio}{esPrueba() && ". Versión de prueba"}</p>
+        <p className="flex flex-wrap gap-x-6">
+          {a.instagram && (
+            <a href={enlaceChat(a.instagram)} target="_blank" rel="noreferrer">
+              Contacto por Instagram
+            </a>
+          )}
+          <a href={`/${a.slug}/privacidad`}>Privacidad</a>
+          <span className="sm:hidden">
+            <CambiarTema />
+          </span>
+        </p>
+      </footer>
+    </>
+  );
+}

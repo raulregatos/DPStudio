@@ -1,46 +1,54 @@
-import { and, count, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
-import { codigosAcceso, correos, sesionesProductor } from "@/db/esquema";
+import { and, count, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
+import { ajustes, codigosAcceso, correos, sesionesProductor } from "@/db/esquema";
 import { HORA, MINUTO } from "@/dominio/plazos";
 import { codigoNuevo, coincide, hashCodigo, hashToken, tokenNuevo } from "./claves";
-import { enviarPendientes } from "./avisos";
-import { leerAjustes, type Ctx } from "./contexto";
+import { enviadosHoy, enviarPendientes, TOPE_CODIGOS } from "./avisos";
+import { delEstudio, emailAdmin, leerAjustes, type Base, type Ctx } from "./contexto";
 
 export const DIAS_SESION = 90;
 const VALIDEZ_MIN = 15;
 const MAX_INTENTOS = 5;
 const MAX_POR_EMAIL_HORA = 5;
-const MAX_TOTAL_HORA = 30;
+/** Por estudio, para que las prisas o los abusos en uno no dejen sin códigos a los demás. */
+const MAX_ESTUDIO_HORA = 30;
+const MAX_ESTUDIO_DIA = 120;
 
 export class AccesoDenegado extends Error {}
 
-async function dentroDelLimite(ctx: Ctx, uso: "cliente" | "productor", email: string): Promise<boolean> {
-  const haceUnaHora = new Date(ctx.ahora.getTime() - HORA);
-  const [n] = await ctx.db
+const deQuien = (estudio: number | null) =>
+  estudio === null ? isNull(codigosAcceso.estudioId) : eq(codigosAcceso.estudioId, estudio);
+
+async function dentroDelLimite(base: Base, estudio: number | null, uso: "cliente" | "productor", email: string): Promise<boolean> {
+  const haceUnaHora = new Date(base.ahora.getTime() - HORA);
+  const [n] = await base.db
     .select({
-      total: count(),
-      suyos: sql<number>`count(*) filter (where ${codigosAcceso.email} = ${email})`.mapWith(Number),
+      dia: count(),
+      hora: sql<number>`count(*) filter (where ${codigosAcceso.creadoEn} > ${haceUnaHora.toISOString()})`.mapWith(Number),
+      suyos: sql<number>`count(*) filter (where ${codigosAcceso.creadoEn} > ${haceUnaHora.toISOString()} and ${codigosAcceso.email} = ${email})`.mapWith(Number),
     })
     .from(codigosAcceso)
-    .where(and(eq(codigosAcceso.uso, uso), gt(codigosAcceso.creadoEn, haceUnaHora)));
-  return n.suyos < MAX_POR_EMAIL_HORA && n.total < MAX_TOTAL_HORA;
+    .where(and(deQuien(estudio), eq(codigosAcceso.uso, uso), gt(codigosAcceso.creadoEn, new Date(base.ahora.getTime() - 24 * HORA))));
+  return n.suyos < MAX_POR_EMAIL_HORA && n.hora < MAX_ESTUDIO_HORA && n.dia < MAX_ESTUDIO_DIA;
 }
 
-async function crearCodigo(ctx: Ctx, uso: "cliente" | "productor", email: string, hash: string) {
-  const [c] = await ctx.db
+async function crearCodigo(base: Base, estudioId: number | null, uso: "cliente" | "productor", email: string, hash: string) {
+  const [c] = await base.db
     .insert(codigosAcceso)
-    .values({ uso, email, hash, creadoEn: ctx.ahora, caducaEn: new Date(ctx.ahora.getTime() + VALIDEZ_MIN * MINUTO) })
+    .values({ estudioId, uso, email, hash, creadoEn: base.ahora, caducaEn: new Date(base.ahora.getTime() + VALIDEZ_MIN * MINUTO) })
     .returning();
   return c;
 }
 
 /** Envía al cliente el código que demuestra que el email es suyo. */
 export async function pedirCodigo(ctx: Ctx, email: string, para = "terminar tu solicitud") {
-  if (!(await dentroDelLimite(ctx, "cliente", email)))
+  if (!(await dentroDelLimite(ctx, ctx.estudio, "cliente", email)))
     throw new AccesoDenegado("Se han pedido demasiados códigos. Espera un rato y vuelve a intentarlo.");
-  const { estudio } = await leerAjustes(ctx.db);
+  if ((await enviadosHoy(ctx)) >= TOPE_CODIGOS) throw new AccesoDenegado("Ahora mismo no podemos enviar el código. Vuelve a intentarlo en unas horas.");
+  const { estudio } = await leerAjustes(ctx);
   const codigo = codigoNuevo();
-  const c = await crearCodigo(ctx, "cliente", email, hashCodigo(ctx.secreto, email, codigo));
+  const c = await crearCodigo(ctx, ctx.estudio, "cliente", email, hashCodigo(ctx.secreto, email, codigo));
   await ctx.db.insert(correos).values({
+    estudioId: ctx.estudio,
     clave: `codigo:${c.id}`,
     para: email,
     asunto: `${codigo} es tu código para ${estudio}`,
@@ -55,7 +63,7 @@ export async function comprobarCodigo(ctx: Ctx, email: string, codigo: string): 
   const [ultimo] = await ctx.db
     .select()
     .from(codigosAcceso)
-    .where(and(eq(codigosAcceso.uso, "cliente"), eq(codigosAcceso.email, email)))
+    .where(and(delEstudio(ctx, codigosAcceso), eq(codigosAcceso.uso, "cliente"), eq(codigosAcceso.email, email)))
     .orderBy(desc(codigosAcceso.creadoEn))
     .limit(1);
   if (!ultimo || ultimo.usadoEn || ultimo.caducaEn <= ctx.ahora)
@@ -73,64 +81,89 @@ export async function comprobarCodigo(ctx: Ctx, email: string, codigo: string): 
   return ultimo.id;
 }
 
-/** Envía el enlace de entrada. No dice si el email es el del productor. */
-export async function pedirEnlace(ctx: Ctx, email: string, siguiente: string) {
-  const a = await leerAjustes(ctx.db);
-  if (email !== a.emailProductor.toLowerCase()) return;
-  if (!(await dentroDelLimite(ctx, "productor", email))) return;
+/** Envía el enlace de entrada. No dice si el email es el de alguien. */
+export async function pedirEnlace(base: Base, email: string, siguiente: string) {
+  const [a] = await base.db.select({ id: ajustes.id }).from(ajustes).where(sql`lower(${ajustes.emailProductor}) = ${email}`);
+  if (!a && email !== emailAdmin()) return;
+  const estudioId = a?.id ?? null;
+  if (!(await dentroDelLimite(base, estudioId, "productor", email))) return;
   const token = tokenNuevo();
-  const c = await crearCodigo(ctx, "productor", email, hashToken(token));
-  const url = new URL("/panel/entrar", ctx.urlBase);
+  const c = await crearCodigo(base, estudioId, "productor", email, hashToken(token));
+  const url = new URL("/panel/entrar", base.urlBase);
   url.searchParams.set("token", token);
   url.searchParams.set("siguiente", rutaSegura(siguiente));
-  await ctx.db.insert(correos).values({
+  await base.db.insert(correos).values({
+    estudioId,
     clave: `enlace:${c.id}`,
-    para: a.emailProductor,
+    para: email,
     asunto: "Tu enlace para entrar",
     cuerpo: `Pulsa el botón para entrar en el panel. El enlace sirve una vez y caduca en ${VALIDEZ_MIN} minutos.`,
     botones: [{ texto: "Entrar", url: url.toString() }],
-    creadoEn: ctx.ahora,
+    creadoEn: base.ahora,
   });
-  await enviarPendientes(ctx);
+  await enviarPendientes(base);
 }
 
 /** Canjea el enlace por una sesión. Devuelve la clave que va en la cookie. */
-export async function entrar(ctx: Ctx, token: string): Promise<string> {
-  const [c] = await ctx.db
+export async function entrar(base: Base, token: string): Promise<string> {
+  const [c] = await base.db
     .update(codigosAcceso)
-    .set({ usadoEn: ctx.ahora })
+    .set({ usadoEn: base.ahora })
     .where(
       and(
         eq(codigosAcceso.uso, "productor"),
         eq(codigosAcceso.hash, hashToken(token)),
         isNull(codigosAcceso.usadoEn),
-        gt(codigosAcceso.caducaEn, ctx.ahora),
+        gt(codigosAcceso.caducaEn, base.ahora),
       ),
     )
     .returning();
   if (!c) throw new AccesoDenegado("Este enlace ya se ha usado o ha caducado. Pide otro.");
+  return abrirSesion(base, c.estudioId, c.email);
+}
+
+/** `email` tiene que estar comprobado: decide si además administra la web. */
+export async function abrirSesion(base: Base, estudioId: number | null, email: string): Promise<string> {
   const sesion = tokenNuevo();
-  await ctx.db.insert(sesionesProductor).values({
+  await base.db.insert(sesionesProductor).values({
     hash: hashToken(sesion),
-    caducaEn: new Date(ctx.ahora.getTime() + DIAS_SESION * 24 * HORA),
+    estudioId,
+    admin: email !== "" && email === emailAdmin(),
+    caducaEn: new Date(base.ahora.getTime() + DIAS_SESION * 24 * HORA),
   });
+  if (estudioId !== null) await base.db.update(ajustes).set({ ultimaEntradaEn: base.ahora }).where(eq(ajustes.id, estudioId));
   return sesion;
 }
 
-export async function sesionValida(ctx: Ctx, sesion: string | undefined): Promise<boolean> {
-  if (!sesion) return false;
-  const [s] = await ctx.db
-    .select()
+/** Para saber qué estudios se usan. Como mucho, una vez por hora. */
+export async function anotarUso(ctx: Ctx) {
+  const haceUnaHora = new Date(ctx.ahora.getTime() - HORA);
+  await ctx.db
+    .update(ajustes)
+    .set({ ultimaEntradaEn: ctx.ahora })
+    .where(and(eq(ajustes.id, ctx.estudio), or(isNull(ajustes.ultimaEntradaEn), lt(ajustes.ultimaEntradaEn, haceUnaHora))));
+}
+
+export interface Sesion {
+  /** Nulo: administra la web y no tiene estudio. */
+  estudio: number | null;
+  admin: boolean;
+}
+
+export async function leerSesion(base: Base, sesion: string | undefined): Promise<Sesion | null> {
+  if (!sesion) return null;
+  const [s] = await base.db
+    .select({ estudio: sesionesProductor.estudioId, admin: sesionesProductor.admin })
     .from(sesionesProductor)
-    .where(and(eq(sesionesProductor.hash, hashToken(sesion)), gt(sesionesProductor.caducaEn, ctx.ahora)));
-  return s !== undefined;
+    .where(and(eq(sesionesProductor.hash, hashToken(sesion)), gt(sesionesProductor.caducaEn, base.ahora)));
+  return s ?? null;
 }
 
-export async function salir(ctx: Ctx, sesion: string | undefined) {
-  if (sesion) await ctx.db.delete(sesionesProductor).where(eq(sesionesProductor.hash, hashToken(sesion)));
+export async function salir(base: Base, sesion: string | undefined) {
+  if (sesion) await base.db.delete(sesionesProductor).where(eq(sesionesProductor.hash, hashToken(sesion)));
 }
 
-/** Solo rutas del panel: un enlace manipulado no puede llevar a otra web. */
+/** Solo rutas del panel o de administración: un enlace manipulado no puede llevar a otra web. */
 export function rutaSegura(ruta: string | null | undefined): string {
-  return ruta && /^\/panel(\/[\w/-]*)?$/.test(ruta) && !ruta.includes("//") ? ruta : "/panel";
+  return ruta && /^\/(panel(\/[\w/-]*)?|admin)$/.test(ruta) && !ruta.includes("//") ? ruta : "/panel";
 }

@@ -1,12 +1,14 @@
-import { desc, eq, gt } from "drizzle-orm";
+import { and, desc, eq, gt } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Barra, IrAReservar } from "@/componentes/barra";
 import { Formulario } from "@/componentes/formulario";
 import { calendarioSimulado, correos, entorno } from "@/db/esquema";
 import { fechaCorta, fechaHora, hora } from "@/dominio/formato";
-import { crearContexto, esLocal, leerAjustes } from "@/servicios/contexto";
+import { claveCaido } from "@/integraciones/calendario";
+import { delEstudio, emailAdmin, esLocal, estudioDePruebas, leerAjustes } from "@/servicios/contexto";
 import {
   accionAdelantar, accionAnotar, accionBorrarEvento, accionConexion, accionMoverEvento, accionVaciar,
 } from "./acciones";
@@ -16,21 +18,21 @@ export const metadata: Metadata = { title: "Pruebas", robots: { index: false } }
 
 export default async function Pruebas() {
   if (!esLocal()) notFound();
-  const ctx = await crearContexto();
-  const a = await leerAjustes(ctx.db);
+  const ctx = await estudioDePruebas();
+  const a = await leerAjustes(ctx);
   const z = a.reglas.zona;
   const mensajes = await ctx.db.select().from(correos).orderBy(desc(correos.creadoEn)).limit(60);
   const eventos = await ctx.db
     .select()
     .from(calendarioSimulado)
-    .where(gt(calendarioSimulado.fin, ctx.ahora))
+    .where(and(delEstudio(ctx, calendarioSimulado), gt(calendarioSimulado.fin, ctx.ahora)))
     .orderBy(calendarioSimulado.inicio);
-  const [caido] = await ctx.db.select().from(entorno).where(eq(entorno.clave, "calendario_caido"));
+  const [caido] = await ctx.db.select().from(entorno).where(eq(entorno.clave, claveCaido(ctx.estudio)));
   const manana = DateTime.fromJSDate(ctx.ahora, { zone: z }).plus({ days: 2 }).toISODate()!;
 
   return (
     <>
-      <Barra estudio={a.estudio} izquierda={<IrAReservar />} />
+      <Barra estudio={a.estudio} href={`/${a.slug}`} izquierda={<IrAReservar slug={a.slug} />} />
       <main className="pagina pagina-ancha grid grid-cols-1 content-start gap-10">
         <div>
           <h1>Banco de pruebas</h1>
@@ -39,9 +41,9 @@ export default async function Pruebas() {
             {!ctx.google && " El calendario también es de prueba."}
           </p>
           <p className="mt-3 flex flex-wrap gap-x-6">
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            <a className="enlace py-2" href="/">Página del cliente</a>
-            <a className="enlace py-2" href="/panel">Panel del productor</a>
+            <a className="enlace py-2" href={`/${a.slug}`}>Página del cliente</a>
+            <Link className="enlace py-2" href="/panel" prefetch={false}>Panel del productor</Link>
+            <Link className="enlace py-2" href="/admin" prefetch={false}>Estudios e invitaciones</Link>
           </p>
         </div>
 
@@ -64,7 +66,7 @@ export default async function Pruebas() {
             {mensajes.map((m) => (
               <article key={m.id} className="grid gap-2 border-t border-linea pt-4" data-para={m.para}>
                 <p className="text-base text-tenue">
-                  Para {m.para === a.emailProductor ? "el productor" : m.para}, {fechaHora(m.creadoEn, z)}
+                  Para {m.para === a.emailProductor ? "el productor" : m.para === emailAdmin() ? "quien administra" : m.para}, {fechaHora(m.creadoEn, z)}
                 </p>
                 <h3 className="font-semibold">{m.asunto}</h3>
                 <p className="whitespace-pre-line break-words">{m.cuerpo}</p>

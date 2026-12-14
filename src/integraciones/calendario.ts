@@ -3,8 +3,6 @@ import type { Db } from "@/db";
 import { calendarioSimulado, entorno } from "@/db/esquema";
 
 export interface EventoCalendario {
-  id: string;
-  titulo: string;
   inicio: Date;
   fin: Date;
   /** Presente si el evento lo creó esta herramienta. */
@@ -24,7 +22,10 @@ export interface EventoReserva {
 }
 
 export interface Calendario {
+  /** Todo lo que ocupa: lo suyo, sin decir qué es, y lo que haya en el calendario de sesiones. */
   eventos(desde: Date, hasta: Date): Promise<EventoCalendario[]>;
+  /** Solo el calendario de sesiones, para ver si ha tocado alguna. */
+  sesiones(desde: Date, hasta: Date): Promise<EventoCalendario[]>;
   /** Crea o actualiza: llamarlo dos veces no duplica el evento. */
   guardar(e: EventoReserva): Promise<void>;
   borrar(reservaId: string): Promise<void>;
@@ -36,19 +37,29 @@ export class CalendarioNoDisponible extends Error {
   }
 }
 
+/** Con esta clave en `entorno`, el calendario de prueba de ese estudio hace como si no respondiera. */
+export const claveCaido = (estudio: number) => `calendario_caido:${estudio}`;
+
 /** Hace de Google Calendar mientras no se conecta el de verdad. Se edita desde /dev, también para simular una desconexión. */
 export class CalendarioSimulado implements Calendario {
-  constructor(private db: Db) {}
+  constructor(
+    private db: Db,
+    private estudio: number,
+  ) {}
 
   private async comprobar() {
-    const [caido] = await this.db.select().from(entorno).where(eq(entorno.clave, "calendario_caido"));
+    const [caido] = await this.db.select().from(entorno).where(eq(entorno.clave, claveCaido(this.estudio)));
     if (caido) throw new CalendarioNoDisponible();
   }
 
   async eventos(desde: Date, hasta: Date) {
     await this.comprobar();
     const c = calendarioSimulado;
-    return this.db.select().from(c).where(and(gt(c.fin, desde), lt(c.inicio, hasta))).orderBy(c.inicio);
+    return this.db.select().from(c).where(and(eq(c.estudioId, this.estudio), gt(c.fin, desde), lt(c.inicio, hasta))).orderBy(c.inicio);
+  }
+
+  async sesiones(desde: Date, hasta: Date) {
+    return (await this.eventos(desde, hasta)).filter((e) => e.reservaId !== null);
   }
 
   async guardar(e: EventoReserva) {
@@ -56,12 +67,12 @@ export class CalendarioSimulado implements Calendario {
     const { titulo, inicio, fin, firme, reservaId } = e;
     await this.db
       .insert(calendarioSimulado)
-      .values({ id: reservaId, reservaId, titulo, inicio, fin, firme })
+      .values({ id: reservaId, estudioId: this.estudio, reservaId, titulo, inicio, fin, firme })
       .onConflictDoUpdate({ target: calendarioSimulado.id, set: { titulo, inicio, fin, firme } });
   }
 
   async borrar(reservaId: string) {
     await this.comprobar();
-    await this.db.delete(calendarioSimulado).where(eq(calendarioSimulado.id, reservaId));
+    await this.db.delete(calendarioSimulado).where(and(eq(calendarioSimulado.estudioId, this.estudio), eq(calendarioSimulado.id, reservaId)));
   }
 }

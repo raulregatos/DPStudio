@@ -1,18 +1,36 @@
 import { and, eq, inArray, lt, notExists, or, gte, isNull } from "drizzle-orm";
-import { clientes, codigosAcceso, correos, reservas, sesionesProductor } from "@/db/esquema";
+import { ajustes, clientes, codigosAcceso, correos, invitaciones, reservas, sesionesProductor } from "@/db/esquema";
 import { ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import { accionAutomatica, AccionNoPermitida } from "@/dominio/transiciones";
 import { CalendarioNoDisponible } from "@/integraciones/calendario";
+import { FaltaCalendario } from "@/integraciones/google";
 import { buscarDesajustes, sincronizar } from "./agenda";
 import { enviarPendientes } from "./avisos";
-import { esBeta, leerAjustes, type Ctx } from "./contexto";
+import { rehacerCalendario } from "./conexion";
+import { delEstudio, enEstudio, esBeta, leerAjustes, type Base, type Ctx } from "./contexto";
 import { PLANTILLAS } from "./plantillas";
 import { ejecutar, haceMeses } from "./reservas";
 
 const DIA = 86_400_000;
 
+/** Cuántos estudios se atienden a la vez. */
+const A_LA_VEZ = 5;
+
+/** La pasada de toda la web. Cada estudio va por su cuenta: si uno falla, los demás siguen. */
+export async function ejecutarTodas(base: Base) {
+  await limpiarAccesos(base);
+  const todos = await base.db.select().from(ajustes).orderBy(ajustes.id);
+  for (let i = 0; i < todos.length; i += A_LA_VEZ)
+    await Promise.all(
+      todos.slice(i, i + A_LA_VEZ).map((a) =>
+        ejecutarTareas(enEstudio(base, a)).catch((e) => console.error(`Fallo en la tarea periódica del estudio ${a.id}`, e)),
+      ),
+    );
+  await enviarPendientes(base);
+}
+
 /**
- * Pasada periódica. Se puede repetir o solapar sin efectos: cada acción comprueba
+ * Pasada periódica de un estudio. Se puede repetir o solapar sin efectos: cada acción comprueba
  * de nuevo si toca, y cada aviso tiene una clave única.
  */
 export async function ejecutarTareas(ctx: Ctx) {
@@ -23,8 +41,8 @@ export async function ejecutarTareas(ctx: Ctx) {
 }
 
 async function avanzarReservas(ctx: Ctx) {
-  const { reglas } = await leerAjustes(ctx.db);
-  const activas = await ctx.db.select().from(reservas).where(inArray(reservas.estado, ESTADOS_QUE_BLOQUEAN));
+  const { reglas } = await leerAjustes(ctx);
+  const activas = await ctx.db.select().from(reservas).where(and(delEstudio(ctx, reservas), inArray(reservas.estado, ESTADOS_QUE_BLOQUEAN)));
   for (let r of activas) {
     // Pueden tocar varias seguidas si la tarea ha estado parada.
     for (let accion = accionAutomatica(r, ctx.ahora, reglas); accion; accion = accionAutomatica(r, ctx.ahora, reglas)) {
@@ -39,18 +57,23 @@ async function avanzarReservas(ctx: Ctx) {
 }
 
 async function revisarCalendario(ctx: Ctx) {
-  const a = await leerAjustes(ctx.db);
-  const pendientes = await ctx.db.select({ id: reservas.id }).from(reservas).where(eq(reservas.calendarioPendiente, true));
-  for (const { id } of pendientes) await sincronizar(ctx, id);
+  const a = await leerAjustes(ctx);
   try {
     // Comprueba la conexión aunque no haya reservas.
-    await ctx.calendario.eventos(ctx.ahora, new Date(ctx.ahora.getTime() + 1));
+    await ctx.calendario.eventos(ctx.ahora, new Date(ctx.ahora.getTime() + 60_000)).catch(async (e) => {
+      // Ha borrado el calendario de sesiones: se hace otro y vuelven todas.
+      if (!(e instanceof FaltaCalendario) || !a.calendarioId) throw e;
+      await rehacerCalendario(ctx, a);
+    });
+    const pendientes = await ctx.db.select({ id: reservas.id }).from(reservas).where(and(delEstudio(ctx, reservas), eq(reservas.calendarioPendiente, true)));
+    for (const { id } of pendientes) await sincronizar(ctx, id);
     for (const { id, desajuste } of await buscarDesajustes(ctx)) {
       await ctx.db.transaction(async (tx) => {
-        const [r] = await tx.select().from(reservas).where(eq(reservas.id, id)).for("update");
+        const suya = and(delEstudio(ctx, reservas), eq(reservas.id, id));
+        const [r] = await tx.select().from(reservas).where(suya).for("update");
         if (!r || r.calendarioPendiente) return;
         // Sin email: ha sido él quien ha tocado el calendario. Lo ve en la ficha.
-        await tx.update(reservas).set({ desajuste, version: r.version + 1 }).where(eq(reservas.id, id));
+        await tx.update(reservas).set({ desajuste, version: r.version + 1 }).where(suya);
       });
     }
   } catch (e) {
@@ -60,7 +83,8 @@ async function revisarCalendario(ctx: Ctx) {
     await ctx.db
       .insert(correos)
       .values({
-        clave: `calendario:${ctx.ahora.toISOString().slice(0, 10)}`, // uno al día como mucho
+        estudioId: ctx.estudio,
+        clave: `calendario:${ctx.estudio}:${ctx.ahora.toISOString().slice(0, 10)}`, // uno al día como mucho
         para: a.emailProductor,
         asunto,
         cuerpo,
@@ -71,17 +95,23 @@ async function revisarCalendario(ctx: Ctx) {
   }
 }
 
-/** Borra accesos gastados y a los clientes sin actividad en el periodo de conservación. */
+/** Accesos gastados y mensajes sueltos, de toda la web. */
+async function limpiarAccesos(base: Base) {
+  const hace = (dias: number) => new Date(base.ahora.getTime() - dias * DIA);
+  await base.db.delete(sesionesProductor).where(lt(sesionesProductor.caducaEn, base.ahora));
+  await base.db.delete(codigosAcceso).where(lt(codigosAcceso.creadoEn, hace(1)));
+  await base.db.delete(correos).where(and(isNull(correos.reservaId), lt(correos.creadoEn, hace(30))));
+  await base.db.delete(invitaciones).where(and(isNull(invitaciones.usadaEn), lt(invitaciones.caducaEn, hace(30))));
+}
+
+/** Borra a los clientes sin actividad en el periodo de conservación. */
 async function limpiar(ctx: Ctx) {
-  const { reglas } = await leerAjustes(ctx.db);
+  const { reglas } = await leerAjustes(ctx);
   const limite = haceMeses(ctx.ahora, reglas.conservacionMeses);
-  const hace30Dias = new Date(ctx.ahora.getTime() - 30 * DIA);
-  await ctx.db.delete(sesionesProductor).where(lt(sesionesProductor.caducaEn, ctx.ahora));
-  await ctx.db.delete(codigosAcceso).where(lt(codigosAcceso.creadoEn, new Date(ctx.ahora.getTime() - DIA)));
-  await ctx.db.delete(correos).where(and(isNull(correos.reservaId), lt(correos.creadoEn, hace30Dias)));
-  await ctx.db.delete(reservas).where(and(lt(reservas.fin, limite), lt(reservas.creadaEn, limite)));
+  await ctx.db.delete(reservas).where(and(delEstudio(ctx, reservas), lt(reservas.fin, limite), lt(reservas.creadaEn, limite)));
   await ctx.db.delete(clientes).where(
     and(
+      delEstudio(ctx, clientes),
       lt(clientes.creadoEn, limite),
       notExists(
         ctx.db

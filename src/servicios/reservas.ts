@@ -13,7 +13,7 @@ import { CalendarioNoDisponible } from "@/integraciones/calendario";
 import { AccesoDenegado, comprobarCodigo } from "./acceso";
 import { conflictosManuales, eventosPropios, finConMargen, ocupados, sincronizar } from "./agenda";
 import { enviarPendientes, guardarAviso, type Cliente, type Reserva } from "./avisos";
-import { leerAjustes, type Ajustes, type Ctx } from "./contexto";
+import { delEstudio, leerAjustes, type Ajustes, type Ctx } from "./contexto";
 import { faltaPorHacer } from "./puesta";
 
 export class HuecoOcupado extends Error {
@@ -44,6 +44,7 @@ export const condicionesVigentes = (a: Ajustes) =>
 /** Con la puesta en marcha a medias no se aceptan solicitudes. */
 export class EstudioSinPreparar extends Error {}
 async function exigirPreparado(ctx: Ctx, a: Ajustes) {
+  if (a.suspendidoEn) throw new EstudioSinPreparar("Este estudio no acepta solicitudes.");
   if ((await faltaPorHacer(ctx, a)).some((f) => f.donde !== "calendario")) // El calendario da su propio error al leerlo.
     throw new EstudioSinPreparar("Ahora mismo no se pueden pedir sesiones. Vuelve a intentarlo más tarde.");
 }
@@ -53,7 +54,7 @@ async function exigirPreparado(ctx: Ctx, a: Ajustes) {
  * De lo ocupado solo se sabe cuándo, nunca qué es.
  */
 export async function huecosLibres(ctx: Ctx, minutos: number): Promise<Dia[]> {
-  const a = await leerAjustes(ctx.db);
+  const a = await leerAjustes(ctx);
   const { reglas } = a;
   await exigirPreparado(ctx, a);
   if (!duracionValida(minutos, reglas)) throw new DatosNoValidos("Elige una duración de la lista.");
@@ -67,6 +68,9 @@ export async function huecosLibres(ctx: Ctx, minutos: number): Promise<Dia[]> {
   }));
 }
 
+/** Una reserva concreta, solo si es de este estudio. Para los demás, no existe. */
+const esta = (ctx: Ctx, id: string) => and(delEstudio(ctx, reservas), eq(reservas.id, id));
+
 export interface DatosSolicitud {
   tipoSesionId: string;
   inicio: Date;
@@ -79,12 +83,12 @@ export interface DatosSolicitud {
 }
 
 export async function solicitar(ctx: Ctx, d: DatosSolicitud): Promise<Reserva> {
-  const a = await leerAjustes(ctx.db);
+  const a = await leerAjustes(ctx);
   await exigirPreparado(ctx, a);
   const [tipo] = await ctx.db
     .select()
     .from(tiposSesion)
-    .where(and(eq(tiposSesion.id, d.tipoSesionId), eq(tiposSesion.activo, true)));
+    .where(and(delEstudio(ctx, tiposSesion), eq(tiposSesion.id, d.tipoSesionId), eq(tiposSesion.activo, true)));
   if (!tipo) throw new DatosNoValidos("Ese tipo de sesión ya no está disponible. Elige otro.");
 
   const codigoId = await comprobarCodigo(ctx, d.email, d.codigo);
@@ -96,12 +100,12 @@ export async function solicitar(ctx: Ctx, d: DatosSolicitud): Promise<Reserva> {
   const creada = await traducirSolape(() =>
     ctx.db.transaction(async (tx) => {
       // Un cliente no puede colar dos solicitudes enviándolas a la vez.
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${d.email}))`);
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${ctx.estudio}:${d.email}`}))`);
       const [{ pendientes }] = await tx
         .select({ pendientes: count() })
         .from(reservas)
         .innerJoin(clientes, eq(clientes.id, reservas.clienteId))
-        .where(and(eq(clientes.email, d.email), inArray(reservas.estado, ESTADOS_PENDIENTES)));
+        .where(and(delEstudio(ctx, reservas), eq(clientes.email, d.email), inArray(reservas.estado, ESTADOS_PENDIENTES)));
       if (pendientes >= a.reglas.maxPendientes)
         throw new DatosNoValidos(
           "Ya tienes una solicitud pendiente. Espera la respuesta o cancélala desde el enlace que te enviamos por email.",
@@ -116,12 +120,13 @@ export async function solicitar(ctx: Ctx, d: DatosSolicitud): Promise<Reserva> {
       const datosCliente = { nombre: d.nombre, instagram: d.instagram };
       const [cliente] = await tx
         .insert(clientes)
-        .values({ email: d.email, ...datosCliente, creadoEn: ctx.ahora })
-        .onConflictDoUpdate({ target: clientes.email, set: datosCliente })
+        .values({ estudioId: ctx.estudio, email: d.email, ...datosCliente, creadoEn: ctx.ahora })
+        .onConflictDoUpdate({ target: [clientes.estudioId, clientes.email], set: datosCliente })
         .returning();
       const [reserva] = await tx
         .insert(reservas)
         .values({
+          estudioId: ctx.estudio,
           clienteId: cliente.id,
           tipoSesionId: tipo.id,
           tipoNombre: tipo.nombre,
@@ -157,7 +162,7 @@ export async function ejecutar(
   accion: Accion,
   opciones: { conflictoVisto?: boolean } = {},
 ): Promise<Reserva> {
-  const a = await leerAjustes(ctx.db);
+  const a = await leerAjustes(ctx);
 
   if (accion.tipo === "proponer") {
     const choca = (await ocupados(ctx, accion.inicio, accion.fin, id)).some((o) =>
@@ -166,7 +171,7 @@ export async function ejecutar(
     if (choca) throw new HuecoOcupado("Ya tienes algo a esa hora o demasiado cerca. Elige otra.");
   }
   if ((accion.tipo === "confirmar" || accion.tipo === "pedir_senal") && !opciones.conflictoVisto) {
-    const [r] = await ctx.db.select().from(reservas).where(eq(reservas.id, id));
+    const [r] = await ctx.db.select().from(reservas).where(esta(ctx, id));
     const [otro] = r ? await conflictosManuales(ctx, r) : [];
     if (otro)
       throw new ConflictoCalendario("Ya tienes algo en tu calendario a esa hora. Revísalo antes de seguir.");
@@ -174,7 +179,7 @@ export async function ejecutar(
 
   const resultado = await traducirSolape(() =>
     ctx.db.transaction(async (tx) => {
-      const [r] = await tx.select().from(reservas).where(eq(reservas.id, id)).for("update");
+      const [r] = await tx.select().from(reservas).where(esta(ctx, id)).for("update");
       if (!r) throw new AccionNoPermitida("Esta reserva no existe.");
       // Si el plazo ya ha vencido, se libera el hueco aunque la tarea periódica no haya pasado.
       const vencida = accion.tipo !== "caducar" && estaVencida(r, ctx.ahora);
@@ -188,7 +193,7 @@ export async function ejecutar(
           ...((cambios.estado || cambios.inicio) && { calendarioPendiente: true }),
           version: r.version + 1,
         })
-        .where(eq(reservas.id, id))
+        .where(esta(ctx, id))
         .returning();
       await anotar(tx, nueva, real.tipo === "cancelar" ? `cancelar_${real.por}` : real.tipo, ctx.ahora);
       const [cliente] = await tx.select().from(clientes).where(eq(clientes.id, r.clienteId));
@@ -205,8 +210,8 @@ export async function ejecutar(
  * El pago llegó con la reserva ya caducada: crea otra confirmada en el mismo hueco, si sigue libre.
  */
 export async function recrear(ctx: Ctx, id: string): Promise<Reserva> {
-  const a = await leerAjustes(ctx.db);
-  const [r] = await ctx.db.select().from(reservas).where(eq(reservas.id, id));
+  const a = await leerAjustes(ctx);
+  const [r] = await ctx.db.select().from(reservas).where(esta(ctx, id));
   if (!r || r.estado !== "caducada") throw new AccionNoPermitida("Solo se puede recuperar una solicitud caducada.");
   if (r.inicio <= ctx.ahora) throw new AccionNoPermitida("La hora de esa sesión ya ha pasado.");
   await caducarVencidas(ctx);
@@ -217,6 +222,7 @@ export async function recrear(ctx: Ctx, id: string): Promise<Reserva> {
       const [creada] = await tx
         .insert(reservas)
         .values({
+          estudioId: ctx.estudio,
           clienteId: r.clienteId,
           tipoSesionId: r.tipoSesionId,
           tipoNombre: r.tipoNombre,
@@ -248,7 +254,7 @@ export async function recrear(ctx: Ctx, id: string): Promise<Reserva> {
 
 /** El productor quiere que el evento vuelva a su sitio. */
 export async function restaurarEvento(ctx: Ctx, id: string) {
-  await ctx.db.update(reservas).set({ calendarioPendiente: true }).where(eq(reservas.id, id));
+  await ctx.db.update(reservas).set({ calendarioPendiente: true }).where(esta(ctx, id));
   await sincronizar(ctx, id);
 }
 
@@ -257,7 +263,7 @@ export async function caducarVencidas(ctx: Ctx) {
   const vencidas = await ctx.db
     .select({ id: reservas.id })
     .from(reservas)
-    .where(and(inArray(reservas.estado, ESTADOS_PENDIENTES), lte(reservas.venceEn, ctx.ahora)));
+    .where(and(delEstudio(ctx, reservas), inArray(reservas.estado, ESTADOS_PENDIENTES), lte(reservas.venceEn, ctx.ahora)));
   for (const { id } of vencidas) {
     try {
       await ejecutar(ctx, id, { tipo: "caducar" });
@@ -278,12 +284,17 @@ export async function leerReserva(ctx: Ctx, id: string): Promise<Ficha | null> {
     .select()
     .from(reservas)
     .innerJoin(clientes, eq(clientes.id, reservas.clienteId))
-    .where(eq(reservas.id, id));
+    .where(esta(ctx, id));
   return f ? { reserva: f.reservas, cliente: f.clientes } : null;
 }
 
 export const leerHistorial = (ctx: Ctx, id: string) =>
-  ctx.db.select().from(historialReserva).where(eq(historialReserva.reservaId, id)).orderBy(historialReserva.en);
+  ctx.db
+    .select({ id: historialReserva.id, accion: historialReserva.accion, en: historialReserva.en })
+    .from(historialReserva)
+    .innerJoin(reservas, eq(reservas.id, historialReserva.reservaId))
+    .where(esta(ctx, id))
+    .orderBy(historialReserva.en);
 
 export interface Antecedentes {
   realizadas: number;
@@ -299,7 +310,7 @@ export async function antecedentes(ctx: Ctx, clienteIds: string[], meses: number
       : await ctx.db
           .select({ clienteId: reservas.clienteId, estado: reservas.estado, tardia: reservas.tardia, n: count() })
           .from(reservas)
-          .where(and(inArray(reservas.clienteId, clienteIds), gt(reservas.inicio, haceMeses(ctx.ahora, meses))))
+          .where(and(delEstudio(ctx, reservas), inArray(reservas.clienteId, clienteIds), gt(reservas.inicio, haceMeses(ctx.ahora, meses))))
           .groupBy(reservas.clienteId, reservas.estado, reservas.tardia);
   return (id) => {
     const suma = (f: (x: (typeof filas)[number]) => boolean) =>
@@ -321,7 +332,7 @@ export function haceMeses(ahora: Date, meses: number): Date {
 /** Todo lo que enseña el panel, de una vez. Sin conexión con el calendario, `propios` es nulo y lo demás sigue saliendo. */
 export async function leerPanel(ctx: Ctx) {
   await caducarVencidas(ctx);
-  const [a, { activas, cerradas }] = await Promise.all([leerAjustes(ctx.db), listarPanel(ctx)]);
+  const [a, { activas, cerradas }] = await Promise.all([leerAjustes(ctx), listarPanel(ctx)]);
   const z = a.reglas.zona;
   const hoy = DateTime.fromJSDate(ctx.ahora, { zone: z }).startOf("day");
   // Una hora propuesta puede caer más allá de lo que pueden pedir los clientes.
@@ -352,13 +363,13 @@ async function listarPanel(ctx: Ctx) {
     .select()
     .from(reservas)
     .innerJoin(clientes, eq(clientes.id, reservas.clienteId))
-    .where(inArray(reservas.estado, ESTADOS_QUE_BLOQUEAN))
+    .where(and(delEstudio(ctx, reservas), inArray(reservas.estado, ESTADOS_QUE_BLOQUEAN)))
     .orderBy(reservas.inicio);
   const pasadas = await ctx.db
     .select()
     .from(reservas)
     .innerJoin(clientes, eq(clientes.id, reservas.clienteId))
-    .where(and(sql`${reservas.estado} not in ('solicitada', 'esperando_senal', 'confirmada')`, gt(reservas.inicio, new Date(ctx.ahora.getTime() - 30 * 24 * HORA))))
+    .where(and(delEstudio(ctx, reservas), sql`${reservas.estado} not in ('solicitada', 'esperando_senal', 'confirmada')`, gt(reservas.inicio, new Date(ctx.ahora.getTime() - 30 * 24 * HORA))))
     .orderBy(desc(reservas.inicio))
     .limit(20);
   const ficha = (f: (typeof filas)[number]): Ficha => ({ reserva: f.reservas, cliente: f.clientes });

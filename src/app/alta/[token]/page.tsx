@@ -1,0 +1,47 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { accionGoogleConInvitacion } from "@/app/entrar/acciones";
+import { Barra } from "@/componentes/barra";
+import { BotonGoogle } from "@/componentes/boton-google";
+import { SERVICIO } from "@/dominio/servicio";
+import { invitacionVigente } from "@/servicios/altas";
+import { crearBase } from "@/servicios/contexto";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: `Invitación a ${SERVICIO}`, robots: { index: false } };
+
+/** Abrirla no gasta la invitación: los filtros de correo visitan los enlaces. */
+export default async function Invitacion({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const vale = await invitacionVigente(await crearBase(), token);
+  return (
+    <>
+      <Barra estudio={SERVICIO} />
+      <main className="pagina pagina-estrecha grid content-start gap-6">
+        {vale ? (
+          <>
+            <h1>Abre tu estudio en {SERVICIO}</h1>
+            <p>
+              Tendrás una página donde tus artistas ven tus huecos y te piden hora. Tú decides a quién aceptas, y las
+              sesiones se apuntan en tu Google Calendar.
+            </p>
+            <p>Entra con la cuenta de Google en la que llevas tu agenda. Ahora solo nos dice tu email.</p>
+            <BotonGoogle accion={accionGoogleConInvitacion.bind(null, token)} />
+          </>
+        ) : (
+          <>
+            <h1>Esta invitación ya no vale</h1>
+            <p>Se ha usado o ha caducado. Pide otra a quien te la envió.</p>
+            <p>
+              Si ya abriste tu estudio,{" "}
+              <Link className="enlace" href="/panel/entrar" prefetch={false}>
+                entra en tu panel
+              </Link>
+              .
+            </p>
+          </>
+        )}
+      </main>
+    </>
+  );
+}
