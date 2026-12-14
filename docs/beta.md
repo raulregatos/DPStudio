@@ -39,7 +39,7 @@ El plan gratuito de Supabase no hace copias. GitHub hace una cada noche, cifrada
 2. En GitHub, abre el repositorio y ve a **Settings > Secrets and variables > Actions**. Con **New repository secret**, añade:
    - `COPIA_CLAVE_PUBLICA`: la pública.
    - `DATABASE_URL`: la misma que en Render.
-3. En **Actions > Copia diaria**, pulsa **Run workflow**. Debe acabar en verde. Si alguna noche falla, GitHub te escribe.
+3. En **Actions > Copia diaria**, pulsa **Run workflow**. Debe acabar en verde. Si no aparece, es que la tarea todavía no está en `main`. Si alguna noche falla, GitHub te escribe.
 
 Además, haz una a mano antes de cada cambio que toque los datos. Esta no va cifrada: se queda en tu equipo, en `.datos/copias`.
 
