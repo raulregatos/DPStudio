@@ -2,7 +2,7 @@
 
 Cada productor tiene su página. El cliente llega desde Instagram, pide un hueco libre y el productor decide. Qué hace y por qué está en [docs/definicion-producto.md](docs/definicion-producto.md).
 
-> **Está en pruebas.** Con `pnpm dev` todo es local: los emails no se envían y el calendario es de prueba hasta que [conectes Google Calendar](docs/conectar-google-calendar.md). Para enseñarla un rato desde tu equipo, sigue [la guía de la sesión de prueba](docs/sesion-de-prueba.md). Para dejarla encendida con gente de confianza, [la de la web publicada](docs/beta.md).
+> **Está en pruebas.** Con `pnpm dev` todo es local: los emails no se envían y el calendario es de prueba hasta que [conectes Google Calendar](docs/conectar-google-calendar.md). Para enseñarla un rato desde tu equipo, sigue [la guía de la sesión de prueba](docs/sesion-de-prueba.md). La web publicada está en [docs/beta.md](docs/beta.md), y la beta con clientes reales, en [docs/primera-beta.md](docs/primera-beta.md).
 
 ## Arrancar
 

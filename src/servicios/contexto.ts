@@ -39,10 +39,9 @@ export const esLocal = () => process.env.NODE_ENV !== "production";
  */
 export const esPrototipo = () => !esLocal() && process.env.PROTOTIPO === "1";
 
-/** La web publicada para el productor y gente de confianza. Los pasos están en docs/beta.md. */
+/** La web publicada, por invitación. Los pasos están en docs/beta.md. */
 export const esBeta = () => !esLocal() && process.env.BETA === "1";
-/** Gente de confianza, no clientes: se avisa en la página. */
-export const esPrueba = () => esPrototipo() || esBeta();
+const publicada = () => esPrototipo() || esBeta();
 
 const NECESARIAS = ["DATABASE_URL", "EMAIL_ADMIN", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GMAIL_USUARIO", "GMAIL_PERMISO"] as const;
 type Entorno = Record<(typeof NECESARIAS)[number], string>;
@@ -58,7 +57,7 @@ function entornoBeta(): Entorno {
 const global_ = globalThis as unknown as { __db?: Promise<Db> };
 
 function baseDeDatos(): Promise<Db> {
-  if (!esLocal() && !esPrueba()) throw new Error("Falta decir cómo se publica esta web: pon BETA=1. Para usarla en tu equipo, «pnpm dev».");
+  if (!esLocal() && !publicada()) throw new Error("Falta decir cómo se publica esta web: pon BETA=1. Para usarla en tu equipo, «pnpm dev».");
   const abrir = () => {
     // Solo en la beta. Aunque DATABASE_URL esté en .env.local para hacer copias, «pnpm dev» no toca esos datos.
     if (!esBeta()) return abrirDb(path.join(/* turbopackIgnore: true */ process.cwd(), process.env.CARPETA_DATOS ?? ".datos/bd"));

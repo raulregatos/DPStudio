@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { anotarFallo } from "./fallos";
 import { esErrorPrevisto } from "./reservas";
 
 const linea = (max: number, vacio: string) =>
@@ -46,5 +47,6 @@ export function mensajeDeError(e: unknown): string {
   if (e instanceof z.ZodError) return primerError(e);
   if (esErrorPrevisto(e)) return e.message;
   console.error(e);
+  anotarFallo(e);
   return "Algo ha fallado y no se ha guardado nada. Vuelve a intentarlo.";
 }

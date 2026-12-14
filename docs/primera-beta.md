@@ -1,0 +1,55 @@
+# Primera beta con clientes reales
+
+Manto y Mayo usan la web con sus artistas. Cerrada, por invitación y gratis. Del 17 de diciembre de 2026 al 31 de enero de 2027.
+
+## Antes de empezar
+
+- [x] El permiso de los emails no caduca. Comprobado el 14 de diciembre.
+- [ ] En GitHub, **Pruebas**, **Vigilar la web** y **Copia de seguridad** salen en verde.
+- [ ] Una copia de GitHub se abre con tu clave privada. Pasos en [beta.md](beta.md#ensayar-la-recuperación).
+- [ ] Cada productor, desde su móvil: alguien le pide sesión, la acepta, la ve en su calendario y la cancela.
+- [ ] Los emails llegan a la bandeja de entrada, no a correo no deseado. Probado con Gmail y con Outlook o iCloud.
+- [ ] Cada productor ha revisado dirección, horario, precios, antelación, cancelación y señal.
+- [ ] Has leído `/condiciones` y `/privacidad`, y estás de acuerdo.
+
+Si falta algo, se retrasa.
+
+## El arranque
+
+1. **Jueves 17 de diciembre.** Cada productor pasa el enlace por chat a 2 o 3 clientes de confianza.
+2. **Lunes 21.** Si no ha habido ningún fallo grave, ponen el enlace en la bio y la respuesta automática en Instagram. El texto está en **Ajustes > Respuesta automática de Instagram**.
+
+### Mensaje para cada productor
+
+> Ya puedes usar la web con clientes de verdad. Empieza con 2 o 3 de confianza y pásales tu enlace por chat.
+>
+> Cuatro cosas:
+> 1. Activa las notificaciones de Gmail en el móvil. Cada solicitud te llega por email y, si no contestas a tiempo, caduca.
+> 2. Apunta tus cosas en tu calendario principal de Google, como «Ocupado». Lo que esté en otro calendario no quita huecos.
+> 3. Si la web no abre, tranquilo: tus sesiones confirmadas siguen en tu Google Calendar.
+> 4. Si algo falla, mándame una captura.
+
+## Cada día y cada semana
+
+- **Cada día:** mira `/admin`. Lo importante son las **caducadas sin respuesta**: cada una es un cliente que se ha quedado esperando.
+- **Cada semana:** 10 minutos con cada productor. Qué ha fallado, y qué ha tenido que hacer por chat porque la web no lo hace.
+- **Cambios:** solo arreglos, por la mañana y entre semana. Las ideas se apuntan para el final.
+
+## Si algo falla
+
+| Qué pasa | Qué hacer |
+|---|---|
+| Dos sesiones a la misma hora, una confirmación que no llega o datos de un estudio en otro | **Para la beta.** En `/admin`, pulsa **Suspender** en cada estudio: no entran solicitudes, y las sesiones confirmadas siguen. Después se busca la causa |
+| La web no abre | En Render, **Events > Rollback** si acabas de publicar. Si no, **Logs**. Avisa a los dos: sus sesiones están en su calendario |
+| GitHub te escribe | Abre la ejecución que ha fallado: dice qué pasa |
+| Lo demás | La tabla de [beta.md](beta.md#si-algo-no-va) |
+
+## Cómo termina
+
+El 31 de enero se da por buena si:
+
+- No ha habido ningún fallo grave.
+- Caducan sin respuesta menos de 1 de cada 10 solicitudes.
+- Los dos quieren seguir, y la usan sin ayuda.
+
+Con eso se decide qué construir primero: cambiar la hora de una sesión confirmada, avisos en el móvil o apuntar sesiones a mano. También si se invita a más gente, que antes necesita la revisión legal y la verificación de Google: [lanzamiento.md](lanzamiento.md).

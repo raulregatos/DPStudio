@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/db";
-import { ajustes, correos, invitaciones, tiposSesion } from "@/db/esquema";
+import { ajustes, clientes, correos, invitaciones, reservas, tiposSesion } from "@/db/esquema";
 import { aSlug, problemaDeSlug } from "@/dominio/servicio";
 import { entrar, leerSesion, pedirCodigo, pedirEnlace } from "@/servicios/acceso";
 import {
@@ -260,8 +260,38 @@ describe("administrar", () => {
   it("ve qué estudios hay y cuánto se usan, sin ningún dato de sus clientes", async () => {
     const [e, ...mas] = await listarEstudios(base);
     expect(mas).toEqual([]);
-    expect(e).toMatchObject({ slug: "mantotheplugg", solicitudes: 0, conCalendario: false, suspendidoEn: null });
-    expect(Object.keys(e).sort()).toEqual(["conCalendario", "creadoEn", "email", "estudio", "id", "slug", "solicitudes", "suspendidoEn", "ultimaEntradaEn"]);
+    expect(e).toMatchObject({ slug: "mantotheplugg", solicitudes: 0, confirmadas: 0, sinRespuesta: 0, ausencias: 0, conCalendario: false, suspendidoEn: null });
+    expect(Object.keys(e).sort()).toEqual([
+      "ausencias", "conCalendario", "confirmadas", "creadoEn", "email", "estudio", "id", "sinRespuesta", "slug", "solicitudes", "suspendidoEn", "ultimaEntradaEn",
+    ]);
+  });
+
+  it("cuenta las confirmadas, las que caducan sin respuesta y las ausencias de cada estudio", async () => {
+    await completarAlta(base, await empezarAlta(), datos());
+    const [uno, dos] = await listarEstudios(base);
+    const DIA = 86_400_000;
+    const poner = async (estudioId: number, filas: Partial<typeof reservas.$inferInsert>[]) => {
+      const [c] = await db.insert(clientes).values({ estudioId, email: "a@x.test", nombre: "Ana", instagram: "ana", creadoEn: base.ahora }).returning();
+      let n = 0;
+      for (const f of filas) {
+        const inicio = new Date(base.ahora.getTime() + ++n * DIA);
+        const fin = new Date(inicio.getTime() + 7_200_000);
+        await db.insert(reservas).values({
+          estudioId, clienteId: c.id, tipoNombre: "Grabación", descripcion: "", condicionesAceptadas: "", cancelacionGratisH: 48,
+          estado: "solicitada", inicio, fin, finBloqueo: fin, plazoDesde: base.ahora, creadaEn: base.ahora, ...f,
+        });
+      }
+    };
+    const confirmadaEn = base.ahora;
+    await poner(uno.id, [
+      { estado: "confirmada", confirmadaEn }, { estado: "no_presentado", confirmadaEn }, { estado: "caducada", causa: "sin_respuesta" },
+      { estado: "caducada", causa: "senal_vencida" }, {}, { estado: "caducada", causa: "sin_respuesta", creadaEn: new Date(base.ahora.getTime() - 31 * DIA) },
+    ]);
+    await poner(dos.id, [{ estado: "caducada", causa: "sin_respuesta" }]);
+    expect(await listarEstudios(base)).toMatchObject([
+      { solicitudes: 5, confirmadas: 2, sinRespuesta: 1, ausencias: 1 },
+      { solicitudes: 1, confirmadas: 0, sinRespuesta: 1, ausencias: 0 },
+    ]);
   });
 
   it("suspender cierra las solicitudes y se puede deshacer", async () => {

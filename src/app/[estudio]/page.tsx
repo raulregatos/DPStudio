@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { leerPortada, leerTipos } from "@/servicios/ajustes";
-import { esPrueba } from "@/servicios/contexto";
+import { esPrototipo } from "@/servicios/contexto";
 import { paginaDelEstudio } from "@/servicios/pagina";
 import { condicionesVigentes } from "@/servicios/reservas";
 import { Barra } from "@/componentes/barra";
@@ -50,7 +50,7 @@ export default async function PaginaDelEstudio({ params }: Props) {
         maximo={a.reglas.duracionMaxH * 60}
       />
       <footer className="pie">
-        <p className="flex min-h-11 items-center">© {a.estudio}{esPrueba() && ". Versión de prueba"}</p>
+        <p className="flex min-h-11 items-center">© {a.estudio}{esPrototipo() && ". Versión de prueba"}</p>
         <p className="flex flex-wrap gap-x-6">
           {a.instagram && (
             <a href={enlaceChat(a.instagram)} target="_blank" rel="noreferrer">

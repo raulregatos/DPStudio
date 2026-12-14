@@ -6,7 +6,7 @@ import { CalendarioNoDisponible } from "@/integraciones/calendario";
 import { CorreoGmailApi } from "@/integraciones/correo";
 import { cifrar } from "@/integraciones/google";
 import { desconectar, estadoConexion } from "@/servicios/conexion";
-import { contextoDe, crearBase } from "@/servicios/contexto";
+import { contextoDe, crearBase, esPrototipo } from "@/servicios/contexto";
 import { huecosLibres } from "@/servicios/reservas";
 import { ejecutarTareas } from "@/servicios/tareas";
 import { baseNueva, PRIMERO } from "./base";
@@ -22,6 +22,13 @@ beforeEach(async () => {
   for (const [clave, valor] of Object.entries(COMPLETO)) vi.stubEnv(clave, valor);
 });
 afterEach(() => vi.unstubAllEnvs());
+
+it("los avisos de versión de prueba solo salen al enseñarla desde este equipo", () => {
+  expect(esPrototipo()).toBe(false); // Los clientes de la web publicada no los ven.
+  vi.stubEnv("BETA", "");
+  vi.stubEnv("PROTOTIPO", "1");
+  expect(esPrototipo()).toBe(true);
+});
 
 it("sin calendario conectado no ofrece huecos ni manda avisos, y el panel invita a conectarlo", async () => {
   const ctx = await contextoDe(db, PRIMERO);

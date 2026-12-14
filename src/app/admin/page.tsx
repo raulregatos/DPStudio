@@ -16,6 +16,7 @@ import { accionAnular, accionInvitar, accionSuspender, accionTraspasar } from ".
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Estudios", robots: { index: false } };
 
+const cuantas = (n: number, una: string, varias: string) => `${n} ${n === 1 ? una : varias}`;
 const ZONA = "Europe/Madrid";
 
 /** Solo para quien lleva la web. De los clientes de cada estudio no enseña nada. */
@@ -82,7 +83,10 @@ export default async function Admin() {
               {e.email}
             </p>
             <p className="text-tenue">
-              {e.solicitudes === 1 ? "1 solicitud" : `${e.solicitudes} solicitudes`} en 30 días.{" "}
+              En 30 días, {cuantas(e.solicitudes, "solicitud", "solicitudes")}
+              {e.solicitudes > 0 &&
+                `: ${cuantas(e.confirmadas, "confirmada", "confirmadas")}, ${cuantas(e.sinRespuesta, "caducada sin respuesta", "caducadas sin respuesta")} y ${cuantas(e.ausencias, "ausencia", "ausencias")}`}
+              .{" "}
               {e.conCalendario ? "Calendario conectado." : "Sin calendario."}{" "}
               {e.ultimaEntradaEn ? `Entró el ${fechaHora(e.ultimaEntradaEn, ZONA)}.` : "No ha entrado nunca."}
             </p>

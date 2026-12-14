@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Barra, IrAReservar } from "@/componentes/barra";
 import { SERVICIO } from "@/dominio/servicio";
-import { esBeta, esPrueba } from "@/servicios/contexto";
+import { esBeta, esPrototipo } from "@/servicios/contexto";
 import { paginaDelEstudio } from "@/servicios/pagina";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export default async function PrivacidadDelEstudio({ params }: { params: Promise
       <Barra estudio={a.estudio} href={`/${a.slug}`} izquierda={<IrAReservar slug={a.slug} />} />
       <main className="pagina grid content-start gap-5">
         <h1>Qué hacemos con tus datos</h1>
-        {esPrueba() && <p className="aviso">Esto es una prueba con gente de confianza.</p>}
+        {esPrototipo() && <p className="aviso">Esto es una prueba con gente de confianza.</p>}
         <p>
           El responsable es {a.estudio}. Guarda tu nombre, tu usuario de Instagram, tu email y lo que cuentes de tu
           proyecto para gestionar tu solicitud, avisarte y organizar la sesión.

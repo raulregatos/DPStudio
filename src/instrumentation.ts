@@ -1,3 +1,9 @@
+import type { Instrumentation } from "next";
+import { anotarFallo } from "./servicios/fallos";
+
+/** Lo que falla al enseñar una página o en una ruta. Next.js ya lo escribe en los registros. */
+export const onRequestError: Instrumentation.onRequestError = (e) => anotarFallo(e);
+
 /** La tarea periódica corre dentro del propio servidor: en local, en la sesión de prueba y en la beta. */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;

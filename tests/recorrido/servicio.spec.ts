@@ -95,7 +95,7 @@ test("de la invitación a la primera sesión, sin tocar el estudio que ya había
   // Quien administra ve que hay dos y que uno se usa, pero no quién ha pedido hora.
   await admin.goto("/admin");
   await titulo(admin, "2 estudios");
-  await expect(admin.getByText("1 solicitud en 30 días")).toBeVisible();
+  await expect(admin.getByText(/En 30 días, 1 solicitud: 1 confirmada, 0 caducadas sin respuesta y 0 ausencias\./)).toBeVisible();
   expect(await admin.content()).not.toContain("olga");
   // Suspendido, no recibe solicitudes nuevas. La sesión de Olga sigue en pie.
   await admin.locator("section", { hasText: "Estudio Ñandú" }).getByRole("button", { name: "Suspender" }).click();
@@ -179,7 +179,7 @@ test("dentro de Instagram no se intenta entrar con Google: se explica cómo sali
   // A los clientes no les afecta.
   await instagram.goto(PAGINA);
   await expect(instagram.locator(".cal-zona")).toBeVisible();
-  expect(await (await page.request.get("/api/salud")).json()).toEqual({ ok: true, correos: true, tareas: true });
+  expect(await (await page.request.get("/api/salud")).json()).toEqual({ ok: true, correos: true, tareas: true, sinFallos: true });
 });
 
 test("la portada, las condiciones y la privacidad caben en cualquier pantalla", async ({ page }) => {

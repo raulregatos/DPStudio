@@ -19,4 +19,5 @@ jobs:
           mal=0
           grep -q '"correos":true' <<< "$salud" || { mal=1; echo "::error::Hay emails que llevan más de una hora sin salir. Mira /admin y los Logs de Render. Pasos en docs/beta.md."; }
           grep -q '"tareas":true' <<< "$salud" || { mal=1; echo "::error::Las tareas periódicas están paradas. Reinicia la web en Render: Manual Deploy > Restart service."; }
+          grep -q '"sinFallos":true' <<< "$salud" || { mal=1; echo "::error::La web ha fallado 3 veces o más en 2 horas. Mira los Logs de Render: cada fallo está ahí."; }
           exit $mal

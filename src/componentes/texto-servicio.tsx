@@ -15,7 +15,7 @@ export function TextoServicio({ titulo, children }: { titulo: string; children: 
 }
 
 /** Quién lleva el servicio. Se escribe en el servidor: aquí no se inventa. */
-export function Titular() {
+export function Titular({ asunto }: { asunto?: string }) {
   const [nombre, email] = [process.env.TITULAR?.trim(), process.env.EMAIL_CONTACTO?.trim()];
   return (
     <>
@@ -23,7 +23,7 @@ export function Titular() {
       {email && (
         <>
           {" "}
-          (<a className="enlace break-all" href={`mailto:${email}`}>{email}</a>)
+          (<a className="enlace break-all" href={`mailto:${email}${asunto ? `?subject=${encodeURIComponent(asunto)}` : ""}`}>{email}</a>)
         </>
       )}
     </>

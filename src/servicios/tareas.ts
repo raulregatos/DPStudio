@@ -8,6 +8,7 @@ import { buscarDesajustes, sincronizar } from "./agenda";
 import { enviarPendientes } from "./avisos";
 import { rehacerCalendario } from "./conexion";
 import { delEstudio, enEstudio, esBeta, leerAjustes, type Base, type Ctx } from "./contexto";
+import { anotarFallo } from "./fallos";
 import { PLANTILLAS } from "./plantillas";
 import { ejecutar, haceMeses } from "./reservas";
 
@@ -23,7 +24,10 @@ export async function ejecutarTodas(base: Base) {
   for (let i = 0; i < todos.length; i += A_LA_VEZ)
     await Promise.all(
       todos.slice(i, i + A_LA_VEZ).map((a) =>
-        ejecutarTareas(enEstudio(base, a)).catch((e) => console.error(`Fallo en la tarea periódica del estudio ${a.id}`, e)),
+        ejecutarTareas(enEstudio(base, a)).catch((e) => {
+          console.error(`Fallo en la tarea periódica del estudio ${a.id}`, e);
+          anotarFallo(e);
+        }),
       ),
     );
   await enviarPendientes(base);
@@ -49,7 +53,10 @@ async function avanzarReservas(ctx: Ctx) {
       try {
         r = await ejecutar(ctx, r.id, accion);
       } catch (e) {
-        if (!(e instanceof AccionNoPermitida)) console.error(`Fallo al procesar la reserva ${r.id}`, e);
+        if (!(e instanceof AccionNoPermitida)) {
+          console.error(`Fallo al procesar la reserva ${r.id}`, e);
+          anotarFallo(e);
+        }
         break;
       }
     }

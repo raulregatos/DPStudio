@@ -6,9 +6,8 @@ Actualizado el 14 de diciembre de 2026. Lo técnico está construido: varios est
 
 | Qué | Quién | Cuándo |
 |---|---|---|
-| El cambio a la versión nueva | Tú y yo | Cuando quieras |
-| Un mes sin incidencias con Manto y otro productor | Ellos | Después del cambio |
-| Verificación de Google | Tú, con [estos pasos](cambio.md#6-pedir-la-verificación-a-google) | Durante ese mes |
+| La [primera beta](primera-beta.md) con Manto y Mayo, sin fallos graves | Ellos | Hasta el 31 de enero |
+| Verificación de Google | Tú, con [estos pasos](cambio.md#6-pedir-la-verificación-a-google) | Durante la beta |
 | Revisión legal de condiciones, contrato de datos y privacidad | Un profesional | Antes de pasar de gente de confianza |
 | Decidir si se abre sin invitación | Tú | Al final |
 
@@ -57,5 +56,5 @@ Con todo, unos 52 $ al mes. Con una cuota de unos 12 €, entre 4 y 6 productore
 | **Que un productor vea datos de otro** | Cada consulta dice de qué estudio es, la base de datos impide cruzarlos y las pruebas intentan colarse |
 | Pocos productores lo prefieren a Instagram | Preguntar antes de seguir construyendo |
 | El soporte se come tu tiempo | La puesta en marcha tiene que bastar sin llamarte. Medirlo con el segundo productor |
-| Una caída afecta a todos a la vez | Volver a la versión anterior en Render, y copia diaria |
+| Una caída afecta a todos a la vez | Volver a la versión anterior en Render, y una copia cada 6 horas |
 | Gmail bloquea la cuenta por enviar mucho | Topes por persona, por conexión y por estudio, y aviso a los 400 |

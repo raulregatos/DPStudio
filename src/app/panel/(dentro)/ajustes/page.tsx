@@ -4,13 +4,15 @@ import { OPCIONES, type Regla } from "@/dominio/tipos";
 import { leerPortada, leerTipos } from "@/servicios/ajustes";
 import { enlacePagina } from "@/servicios/avisos";
 import { direccionDeVuelta, estadoConexion, type EstadoConexion } from "@/servicios/conexion";
-import { esBeta, esPrueba, leerAjustes } from "@/servicios/contexto";
+import { esBeta, esPrototipo, leerAjustes } from "@/servicios/contexto";
 import { faltaPorHacer, type Falta } from "@/servicios/puesta";
 import { condicionesAutomaticas, condicionesPropias, conHoras } from "@/servicios/reservas";
 import { leerAvisoEntrada, leerAvisoGoogle, paginaDelProductor } from "@/servicios/sesion-web";
 import { accionUnirGoogle } from "@/app/entrar/acciones";
 import { BotonGoogle } from "@/componentes/boton-google";
 import { SoloNavegador } from "@/componentes/solo-navegador";
+import { Titular } from "@/componentes/texto-servicio";
+import { SERVICIO } from "@/dominio/servicio";
 import { leerCredenciales } from "@/integraciones/google";
 import { accionAjustes, accionCerrar, accionCodigoEmail, accionConectar, accionDesconectar, accionEmail } from "./acciones";
 
@@ -151,7 +153,7 @@ export default async function Ajustes() {
           </Desplegable>
           <Desplegable titulo="Respuesta automática de Instagram">
             <p className="max-w-[65ch]">Copia este mensaje en la respuesta instantánea de tu cuenta profesional, desde Meta Business Suite.</p>
-            {(esPrueba() || new URL(ctx.urlBase).hostname === "localhost") && (
+            {(esPrototipo() || new URL(ctx.urlBase).hostname === "localhost") && (
               <p className="aviso">Todavía no lo copies: la web está en pruebas, solo para gente de confianza.</p>
             )}
             <p className="max-w-[65ch] border border-linea p-4 whitespace-pre-line select-all">{respuestaInstagram}</p>
@@ -175,6 +177,13 @@ export default async function Ajustes() {
         </div>
       </section>
       {!atento && calendario}
+      <section className="panel grid grid-cols-1 gap-2">
+        <h2>¿Algo no va?</h2>
+        <p className="max-w-[65ch]">
+          Escribe a <Titular asunto={`${SERVICIO}: algo no va en ${a.estudio}`} />. Di qué estabas haciendo y, si puedes, añade una captura.
+        </p>
+        <p className="max-w-[65ch] text-tenue">Si la web no abre, tus sesiones confirmadas siguen en tu Google Calendar.</p>
+      </section>
     </div>
   );
 }
