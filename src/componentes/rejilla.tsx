@@ -23,7 +23,8 @@ export function useTira(dias: DiaCal[], escala: Escala, tira: RefObject<HTMLDivE
 
   useEffect(() => {
     const medir = () => {
-      const [z, t] = [zona.current!, tira.current!];
+      const [z, t] = [zona.current, tira.current];
+      if (!z || !t) return; // Puede avisar justo al salir de la página.
       const ancho = z.getBoundingClientRect().width / dias.length;
       setMedida({ ancho, hora: (z.clientHeight / (escala.hasta - escala.desde)) * 60, visibles: Math.round((t.clientWidth - z.offsetLeft) / ancho) });
     };
