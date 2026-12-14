@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { Respuesta } from "@/componentes/formulario";
-import { anularInvitacion, crearInvitacion, suspender } from "@/servicios/altas";
+import { anularInvitacion, crearInvitacion, crearTraspaso, suspender } from "@/servicios/altas";
 import { esUuid } from "@/servicios/claves";
 import { mensajeDeError } from "@/servicios/formularios";
 import { baseDeAdmin } from "@/servicios/sesion-web";
@@ -16,6 +16,19 @@ export async function accionInvitar(_: Invitada, datos: FormData): Promise<Invit
     const enlace = await crearInvitacion(await baseDeAdmin(), nota);
     revalidatePath("/admin");
     return { enlace, nota };
+  } catch (e) {
+    return { error: mensajeDeError(e) };
+  }
+}
+
+/** Como una invitación, pero para un estudio que ya existe. */
+export async function accionTraspasar(id: number): Promise<Invitada> {
+  try {
+    const base = await baseDeAdmin();
+    if (!Number.isInteger(id)) return { error: "Ese estudio no existe." };
+    const enlace = await crearTraspaso(base, id);
+    revalidatePath("/admin");
+    return { enlace };
   } catch (e) {
     return { error: mensajeDeError(e) };
   }

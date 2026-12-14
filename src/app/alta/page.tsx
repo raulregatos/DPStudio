@@ -20,12 +20,12 @@ export default async function Alta() {
       <main className="pagina pagina-estrecha grid content-start gap-6">
         {alta ? (
           <>
-            <h1>Abre tu estudio</h1>
+            <h1>{alta.traspaso ? `Quédate con ${alta.traspaso}` : "Abre tu estudio"}</h1>
             <p>
               Entrarás con <strong className="break-all">{alta.email}</strong>, y ahí te llegarán los avisos.
             </p>
-            <Formulario accion={accionAlta} boton="Abrir mi estudio" enviando="Abriendo…">
-              <DireccionDeEstudio dominio={new URL(base.urlBase).host} />
+            <Formulario accion={accionAlta} boton={alta.traspaso ? "Quedarme con el estudio" : "Abrir mi estudio"} enviando="Un momento…">
+              {!alta.traspaso && <DireccionDeEstudio dominio={new URL(base.urlBase).host} />}
               <label className="flex items-start gap-2">
                 <input type="checkbox" name="acepto" className="mt-0.5 size-5 shrink-0" required />
                 <span>

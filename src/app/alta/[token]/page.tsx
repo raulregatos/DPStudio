@@ -13,12 +13,19 @@ export const metadata: Metadata = { title: `Invitación a ${SERVICIO}`, robots: 
 /** Abrirla no gasta la invitación: los filtros de correo visitan los enlaces. */
 export default async function Invitacion({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const vale = await invitacionVigente(await crearBase(), token);
+  const invitacion = await invitacionVigente(await crearBase(), token);
   return (
     <>
       <Barra estudio={SERVICIO} />
       <main className="pagina pagina-estrecha grid content-start gap-6">
-        {vale ? (
+        {invitacion?.traspaso ? (
+          <>
+            <h1>Quédate con {invitacion.traspaso}</h1>
+            <p>El estudio ya está montado: su página, sus ajustes y sus reservas pasan a ser tuyos.</p>
+            <p>Entra con la cuenta de Google en la que llevas tu agenda. Después conectarás tu calendario.</p>
+            <BotonGoogle accion={accionGoogleConInvitacion.bind(null, token)} />
+          </>
+        ) : invitacion ? (
           <>
             <h1>Abre tu estudio en {SERVICIO}</h1>
             <p>

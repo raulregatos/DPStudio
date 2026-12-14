@@ -5,7 +5,7 @@ import { ajustes, correos, invitaciones, tiposSesion } from "@/db/esquema";
 import { aSlug, problemaDeSlug } from "@/dominio/servicio";
 import { entrar, leerSesion, pedirCodigo, pedirEnlace } from "@/servicios/acceso";
 import {
-  altaEnCurso, anularInvitacion, completarAlta, crearInvitacion, empezarEntrada, entrarConGoogle, invitacionesPendientes, invitacionVigente,
+  altaEnCurso, anularInvitacion, completarAlta, crearInvitacion, crearTraspaso, empezarEntrada, entrarConGoogle, invitacionesPendientes, invitacionVigente,
   listarEstudios, quienVuelve, suspender, unirGoogle,
 } from "@/servicios/altas";
 import { enviarPendientes, TOPE_AVISO, TOPE_CODIGOS } from "@/servicios/avisos";
@@ -155,7 +155,7 @@ describe("invitaciones", () => {
     expect((await faltaPorHacer(ctx, a)).map((f) => f.donde)).toEqual(["sesiones", "horario", "pagina", "pagina", "pagina"]);
     await expect(huecosLibres(ctx, 120)).rejects.toThrow("no se pueden pedir");
 
-    expect(await invitacionVigente(base, tokenDe(enlace))).toBe(false);
+    expect(await invitacionVigente(base, tokenDe(enlace))).toBeNull();
     await expect(completarAlta(base, clave, datos({ slug: "segundo" }))).rejects.toThrow("caducado o ya se ha usado");
     await expect(entrarConGoogle(base, { id: "g-3", email: "c@x.test" }, tokenDe(enlace))).rejects.toThrow("ya se ha usado");
     // Y a partir de ahora entra sin ella.
@@ -203,6 +203,56 @@ describe("invitaciones", () => {
     const rutas = readdirSync("src/app", { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith("[") && d.name.length > 2);
     for (const { name } of rutas) expect(problemaDeSlug(name), name).not.toBeNull();
     expect(problemaDeSlug("r")).not.toBeNull();
+  });
+});
+
+describe("traspasar un estudio", () => {
+  const manto = { id: "g-manto", email: "manto@gmail.test" };
+  const aceptar = () => {
+    const d = new FormData();
+    d.set("acepto", "on");
+    return d;
+  };
+  async function recibir(quien = manto) {
+    const enlace = tokenDe(await crearTraspaso(base, PRIMERO));
+    const r = await entrarConGoogle(base, quien, enlace);
+    return { enlace, clave: "alta" in r ? r.alta : "" };
+  }
+
+  it("pasa entero a la cuenta nueva, y la anterior deja de entrar", async () => {
+    const yo = { id: "g-yo", email: "productor@ejemplo.test" };
+    const vieja = await entrarConGoogle(base, yo);
+    await db.update(ajustes).set({ googlePermiso: "x", calendarioId: "c", calendarioCuenta: "yo@gmail.test" });
+    const antes = await leerAjustes(await contextoDe(db, PRIMERO));
+    const { enlace, clave } = await recibir();
+    expect(await invitacionesPendientes(base)).toMatchObject([{ nota: "Traspaso de MANTOTHEPLUGG" }]);
+    // Hasta que acepta, no cambia nada.
+    expect(await leerAjustes(await contextoDe(db, PRIMERO))).toEqual(antes);
+    await expect(completarAlta(base, clave, new FormData())).rejects.toThrow("condiciones");
+    expect(await leerSesion(base, await completarAlta(base, clave, aceptar()))).toEqual({ estudio: PRIMERO, admin: false });
+
+    const ctx = await contextoDe(db, PRIMERO);
+    expect(await leerAjustes(ctx)).toEqual({
+      ...antes, googleId: "g-manto", emailProductor: "manto@gmail.test", googlePermiso: null, calendarioId: null, calendarioCuenta: null,
+      condicionesServicio: expect.any(String), condicionesServicioEn: expect.any(Date), ultimaEntradaEn: expect.any(Date),
+    });
+    expect(await sesionDe(vieja)).toBeNull();
+    await expect(entrarConGoogle(base, yo)).rejects.toThrow("hace falta una invitación");
+    expect(await sesionDe(await entrarConGoogle(base, manto))).toEqual({ estudio: PRIMERO, admin: false });
+    expect(await invitacionVigente(base, enlace)).toBeNull();
+    // Quien lo ha soltado puede abrir otro para sí.
+    const otra = await empezarAlta(yo);
+    expect((await leerSesion(base, await completarAlta(base, otra, datos({ slug: "mio" }))))!.estudio).not.toBe(PRIMERO);
+  });
+
+  it("no se lo puede quedar quien ya tiene otro, y un enlace nuevo anula el anterior", async () => {
+    const ocupada = await empezarAlta();
+    await completarAlta(base, ocupada, datos());
+    await expect(recibir(nuevo)).rejects.toThrow("ya tiene un estudio");
+    const viejo = tokenDe(await crearTraspaso(base, PRIMERO));
+    await crearTraspaso(base, PRIMERO);
+    expect(await invitacionVigente(base, viejo)).toBeNull();
+    expect((await leerAjustes(await contextoDe(db, PRIMERO))).googleId).toBeNull();
   });
 });
 

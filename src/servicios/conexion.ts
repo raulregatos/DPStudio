@@ -76,6 +76,18 @@ export async function desconectar(ctx: Ctx) {
   await llevarAlCalendarioNuevo(ctx);
 }
 
+/** Tras un traspaso: quita las sesiones del calendario de quien lo tenía. `ctx` y `a` son de antes del cambio. */
+export async function soltarCalendario(ctx: Ctx, a: Ajustes) {
+  const suyas = await ctx.db.select({ id: reservas.id }).from(reservas).where(activas(ctx));
+  // Quedan por apuntar en el calendario de la persona nueva.
+  await ctx.db.update(reservas).set({ calendarioPendiente: true, desajuste: null }).where(activas(ctx));
+  if (!a.googlePermiso) return;
+  for (const { id } of suyas) await ctx.calendario.borrar(id);
+  const credenciales = leerCredenciales();
+  const permiso = credenciales && descifrar(credenciales, a.googlePermiso);
+  if (permiso && (!esBeta() || correoAparte())) await retirarPermiso(permiso);
+}
+
 async function llevarAlCalendarioNuevo(ctx: Ctx) {
   await ctx.db.update(reservas).set({ calendarioPendiente: true, desajuste: null }).where(activas(ctx));
   await ejecutarTareas(await contextoDe(ctx.db, ctx.estudio));

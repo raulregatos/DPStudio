@@ -44,3 +44,27 @@ export function Invitar({ accion }: { accion: (previa: Invitada, datos: FormData
     </div>
   );
 }
+
+/** Para dejar un estudio en manos de otra persona. No cambia nada hasta que ella lo acepta. */
+export function Traspasar({ accion }: { accion: () => Promise<Invitada> }) {
+  const [respuesta, crear, pendiente] = useActionState(accion, null);
+  return (
+    <form action={crear} className="grid gap-4">
+      <p className="max-w-[65ch]">
+        Crea un enlace para quien se lo queda. Al abrirlo y entrar con su Google, el estudio pasa a su cuenta con la
+        página, los ajustes y las reservas. <strong>La cuenta de ahora deja de entrar</strong>, y tendrá que conectar su
+        calendario para volver a recibir solicitudes.
+      </p>
+      <button className="boton boton-claro w-full sm:w-fit" disabled={pendiente}>
+        {pendiente ? "Creando…" : "Crear enlace de traspaso"}
+      </button>
+      <Mensaje respuesta={respuesta?.error ? respuesta : null} />
+      {respuesta?.enlace && (
+        <div className="grid gap-2" role="status">
+          <p>Envíaselo solo a esa persona: quien lo abra se queda con el estudio. Vale una vez y no se vuelve a enseñar.</p>
+          <p className="border border-linea p-4 break-all select-all">{respuesta.enlace}</p>
+        </div>
+      )}
+    </form>
+  );
+}
