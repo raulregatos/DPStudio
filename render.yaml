@@ -6,7 +6,7 @@ services:
     plan: free
     region: frankfurt
     branch: main
-    autoDeployTrigger: commit # Subir a main es publicar.
+    autoDeployTrigger: checksPass # Subir a main es publicar, si las pruebas de GitHub salen bien.
     # Render instala en modo producción y faltarían TypeScript y Tailwind.
     buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm build
     startCommand: pnpm exec next start -H 0.0.0.0

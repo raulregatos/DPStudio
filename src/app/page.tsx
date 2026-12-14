@@ -40,7 +40,7 @@ export default function Inicio() {
               Google Calendar.
             </p>
             <SoloNavegador><BotonGoogle accion={accionGoogle.bind(null, "/panel")} /></SoloNavegador>
-            <p className="text-tenue">Está en pruebas: para abrir un estudio nuevo hace falta una invitación.</p>
+            <p className="text-tenue">Beta cerrada: para abrir un estudio hace falta una invitación.</p>
           </div>
           <Muestra fechas={semana()} />
         </div>

@@ -61,7 +61,7 @@ export default function Privacidad() {
         <li>Render: la web. Servidores en Alemania.</li>
         <li>Supabase: la base de datos. Servidores en Alemania.</li>
         <li>Google: el calendario, la entrada y el envío de emails.</li>
-        <li>GitHub: una copia de seguridad diaria, cifrada, que se borra a los 30 días.</li>
+        <li>GitHub: copias de seguridad cifradas, que se borran a los 30 días.</li>
       </ul>
       <p>Son empresas que pueden tratar datos fuera de Europa, con las garantías que exige la ley.</p>
 

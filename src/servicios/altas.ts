@@ -218,7 +218,11 @@ export const listarEstudios = (base: Base) =>
       ultimaEntradaEn: ajustes.ultimaEntradaEn,
       suspendidoEn: ajustes.suspendidoEn,
       conCalendario: sql<boolean>`${ajustes.googlePermiso} is not null and ${ajustes.calendarioId} is not null`,
+      // De los últimos 30 días.
       solicitudes: count(reservas.id),
+      confirmadas: count(reservas.confirmadaEn),
+      sinRespuesta: sql<number>`count(*) filter (where ${reservas.causa} = 'sin_respuesta')`.mapWith(Number),
+      ausencias: sql<number>`count(*) filter (where ${reservas.estado} = 'no_presentado')`.mapWith(Number),
     })
     .from(ajustes)
     .leftJoin(reservas, and(eq(reservas.estudioId, ajustes.id), gt(reservas.creadaEn, new Date(base.ahora.getTime() - 30 * DIA))))

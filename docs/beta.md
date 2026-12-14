@@ -1,6 +1,6 @@
 # La web publicada
 
-Una web para varios productores, siempre encendida. Cuesta 0 € y se actualiza sola al subir cambios a `main`.
+Una web para varios productores, siempre encendida. Cuesta 0 € y se actualiza sola al subir cambios a `main`, si las pruebas salen bien. La usan clientes reales: el plan está en [primera-beta.md](primera-beta.md).
 
 | Pieza | Dónde | Cuenta |
 |---|---|---|
@@ -16,7 +16,8 @@ Ni Render ni Supabase deberían pedir una tarjeta. Si lo hacen, para ahí.
 - **Enviar una invitación o un traspaso:** por WhatsApp o email. Desde el navegador de Instagram, Google no deja entrar.
 - **Invitar a un productor:** en `/admin`, con la cuenta de `EMAIL_ADMIN`. El enlace dura 30 días, vale una vez y solo se enseña al crearlo.
 - **Traspasar un estudio a su dueño:** en `/admin`, despliega **Traspasar a otra persona** en ese estudio y envíale el enlace. Entra con su Google, acepta y se lo queda. Después conecta su calendario.
-- **Publicar un cambio:** subirlo a `main`. Render tarda unos minutos.
+- **Publicar un cambio:** subirlo a `main`. GitHub pasa las pruebas y, si salen bien, Render lo publica. Entre todo, unos 20 minutos.
+- **Publicar con urgencia:** en Render, **Manual Deploy > Deploy latest commit**. No espera a las pruebas.
 - **Volver atrás:** en Render, **Events > Rollback**. Si el cambio tocaba los datos, además hay que recuperar la copia.
 - **Cuánto queda del plan gratuito:**
 
@@ -29,7 +30,7 @@ Ni Render ni Supabase deberían pedir una tarjeta. Si lo hacen, para ahí.
 
 ## Copias de seguridad
 
-El plan gratuito de Supabase no hace copias. GitHub hace una cada noche, cifrada, y la guarda 30 días. Para activarlo, una sola vez:
+El plan gratuito de Supabase no hace copias. GitHub hace una cada 6 horas, cifrada, y la guarda 30 días. Para activarlo, una sola vez:
 
 1. Crea las claves:
 
@@ -41,7 +42,7 @@ El plan gratuito de Supabase no hace copias. GitHub hace una cada noche, cifrada
 2. En GitHub, abre el repositorio y ve a **Settings > Secrets and variables > Actions**. Con **New repository secret**, añade:
    - `COPIA_CLAVE_PUBLICA`: la pública.
    - `DATABASE_URL`: la misma que en Render.
-3. En **Actions > Copia diaria**, pulsa **Run workflow**. Debe acabar en verde. Si no aparece, es que la tarea todavía no está en `main`. Si alguna noche falla, GitHub te escribe.
+3. En **Actions > Copia de seguridad**, pulsa **Run workflow**. Debe acabar en verde. Si no aparece, es que la tarea todavía no está en `main`. Si alguna falla, GitHub te escribe.
 
 Además, haz una a mano antes de cada cambio que toque los datos. Esta no va cifrada: se queda en tu equipo, en `.datos/copias`.
 
@@ -52,7 +53,7 @@ pnpm copia
 ### Recuperar una copia
 
 1. En Supabase, crea un proyecto nuevo y vacío. En el plan gratuito caben dos.
-2. Si la copia es de GitHub, descárgala en **Actions > Copia diaria**, abriendo el día que quieras, y descomprímela.
+2. Si la copia es de GitHub, descárgala en **Actions > Copia de seguridad**, abriendo la que quieras, y descomprímela.
 3. En `.env.local`, pon la dirección del proyecto nuevo en `DATABASE_RESTAURAR`. Si la copia acaba en `.copia`, pon también tu clave privada en `COPIA_CLAVE_PRIVADA`.
 4. Ejecuta, con el nombre de la copia:
 
@@ -63,6 +64,21 @@ pnpm copia
 5. Pon esa dirección en `DATABASE_URL`, en Render, y en los secretos de GitHub. Borra de `.env.local` las dos variables del paso 3.
 
 Nunca escribe encima de nada: si la base de datos no está vacía, se niega.
+
+### Ensayar la recuperación
+
+Una copia que no se ha abierto nunca no es una copia. Con Docker abierto, en tu equipo y sin tocar la web:
+
+1. Crea una base de datos vacía:
+
+   ```powershell
+   docker run --rm -d --name ensayo -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:55433:5432 postgres:17-alpine
+   ```
+
+2. Descarga la última copia de **Actions > Copia de seguridad** y descomprímela en `.datos/copias`.
+3. En `.env.local`, pon `DATABASE_RESTAURAR=postgres://postgres@127.0.0.1:55433/postgres` y tu clave en `COPIA_CLAVE_PRIVADA`.
+4. Ejecuta `pnpm restaurar .datos/copias/ARCHIVO`. Debe enseñar cuántas filas hay de cada cosa.
+5. Borra la clave, la dirección y la copia, y ejecuta `docker stop ensayo`: la base de datos desaparece.
 
 ## Emails en su propio proyecto
 
@@ -94,7 +110,7 @@ Hace falta antes de pedir la verificación a Google. Mientras, salen del mismo p
 **Render**
 1. Entra en **New > Blueprint** y conecta GitHub dando permiso solo al repositorio `DPStudio`.
 2. Rellena las variables que pide `render.yaml`. Si falta una necesaria, la web no arranca y dice cuál.
-3. Espera a que ponga **Live** y abre `https://TU-DIRECCION/api/salud`. Debe decir `{"ok":true}`.
+3. Espera a que ponga **Live** y abre `https://TU-DIRECCION/api/salud`. Debe empezar por `{"ok":true`.
 
 **Google:** los pasos de [conectar-google-calendar.md](conectar-google-calendar.md), con la dirección publicada en vez de `localhost`.
 
@@ -117,6 +133,7 @@ Render da 750 horas al mes entre todas tus webs gratuitas, y esta gasta unas 744
 | Qué pasa | Qué mirar |
 |---|---|
 | GitHub te escribe que «Vigilar la web» ha fallado | Abre la ejecución: dice qué pasa y qué hacer. Mira la web cada 2 horas |
+| He subido un cambio y no se publica | En GitHub, **Actions > Pruebas**. Si está en rojo, el cambio tiene un fallo y la web sigue con la versión anterior |
 | Tarda un minuto en abrir | Se había dormido. Revisa el aviso de «Que no se duerma» |
 | No llegan los emails | En Render, **Logs**. Si pone que Google ha dejado de aceptar el permiso, repite `pnpm permiso-correo` y copia el `GMAIL_PERMISO` nuevo en Render |
 | «Ahora mismo no se pueden pedir sesiones» | En los Ajustes de ese estudio, **Puesta en marcha** dice qué falta |
