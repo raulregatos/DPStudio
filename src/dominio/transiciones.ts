@@ -1,9 +1,9 @@
 import {
+  enHoras,
   HORA,
   plazoReclamacion,
   plazoRespuesta,
   plazoSenal,
-  plazoSenalReabierto,
   sumarHoras,
 } from "./plazos";
 import {
@@ -49,7 +49,8 @@ export type Accion =
   | { tipo: "rechazar"; motivo: string | null }
   | { tipo: "senal_recibida" }
   | { tipo: "senal_no_llegada" }
-  | { tipo: "cancelar"; por: "cliente" | "productor"; motivo: string | null }
+  /** `aPeticion`: lo hace el productor porque el cliente, ya fuera de plazo, se lo ha pedido. Cuenta como del cliente. */
+  | { tipo: "cancelar"; por: "cliente" | "productor"; motivo: string | null; aPeticion?: boolean }
   | { tipo: "no_presentado" }
   | { tipo: "aceptar_propuesta" }
   | { tipo: "rechazar_propuesta" }
@@ -95,7 +96,8 @@ export const estaVencida = (r: DatosReserva, ahora: Date) =>
 
 export const pideAsistencia = (r: DatosReserva) => r.recordatorioEn !== null && r.asistenciaEn === null;
 
-export function cancelacionConDevolucion(r: DatosReserva, ahora: Date): boolean {
+/** Después, el cliente ya no puede cancelar una sesión confirmada. */
+export function cancelacionEnPlazo(r: DatosReserva, ahora: Date): boolean {
   return r.inicio.getTime() - ahora.getTime() >= r.cancelacionGratisH * HORA;
 }
 
@@ -171,7 +173,7 @@ export function aplicar(r: DatosReserva, accion: Accion, ahora: Date, reglas: Re
       exigirPorResponder();
       if (accion.senal !== null) exigirImporte(accion.senal);
       if (accion.inicio < sumarHoras(ahora, reglas.antelacionMinH))
-        no(`La hora nueva debe estar al menos a ${reglas.antelacionMinH} horas.`);
+        no(`La hora nueva debe estar al menos a ${enHoras(reglas.antelacionMinH)}.`);
       if (accion.fin <= accion.inicio) no("La hora de fin debe ser posterior a la de inicio.");
       if (accion.inicio.getTime() === r.inicio.getTime() && accion.fin.getTime() === r.fin.getTime())
         no("Elige una hora distinta de la que pidió el cliente.");
@@ -206,7 +208,7 @@ export function aplicar(r: DatosReserva, accion: Accion, ahora: Date, reglas: Re
         cambios: {
           senalDeclaradaEn: null,
           plazoDesde: ahora,
-          venceEn: plazoSenalReabierto(ahora, r.inicio, reglas),
+          venceEn: plazoSenal(ahora, r.inicio, reglas),
         },
         avisos: ["pago_no_llegado_cliente"],
       };
@@ -216,12 +218,14 @@ export function aplicar(r: DatosReserva, accion: Accion, ahora: Date, reglas: Re
         no("Esta reserva ya está cerrada.");
       if (ahora >= r.inicio) no("La sesión ya ha empezado y no se puede cancelar.");
       const pagada = r.senalRecibidaEn !== null || r.senalDeclaradaEn !== null;
-      const tarde =
-        accion.por === "cliente" && r.estado === "confirmada" && !cancelacionConDevolucion(r, ahora);
+      const fuera = r.estado === "confirmada" && !cancelacionEnPlazo(r, ahora);
+      if (accion.por === "cliente" && fuera) no("Ya no se puede cancelar desde aquí. Escribe al estudio por Instagram.");
+      const delCliente = accion.por === "cliente" || accion.aPeticion === true;
+      const tarde = delCliente && fuera;
       return {
         cambios: {
           estado: "cancelada",
-          canceladaPor: accion.por,
+          canceladaPor: delCliente ? "cliente" : "productor",
           tardia: tarde,
           motivo: accion.motivo,
           venceEn: null,
@@ -261,7 +265,7 @@ export function aplicar(r: DatosReserva, accion: Accion, ahora: Date, reglas: Re
       if (r.estado !== "esperando_senal") no("Esta reserva no está esperando una señal.");
       if (r.senalDeclaradaEn) no("Ya habías avisado del pago.");
       return {
-        cambios: { senalDeclaradaEn: ahora, venceEn: plazoReclamacion(r.inicio) },
+        cambios: { senalDeclaradaEn: ahora, venceEn: plazoReclamacion(ahora, r.inicio) },
         avisos: ["pago_declarado_productor"],
       };
 

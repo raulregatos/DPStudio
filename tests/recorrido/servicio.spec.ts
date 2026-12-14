@@ -165,6 +165,23 @@ test("un estudio se traspasa a la cuenta de su dueño", async ({ browser }) => {
   await expect(vuelta.getByText("Recibes los avisos en productor@ejemplo.test")).toBeVisible();
 });
 
+test("dentro de Instagram no se intenta entrar con Google: se explica cómo salir", async ({ browser, page }) => {
+  const instagram = await (
+    await browser.newContext({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22C152 Instagram 361.0.0.35.82" })
+  ).newPage();
+  const enlace = await invitar(await comoAdmin(browser), "Nadia");
+  for (const ruta of [enlace, "/", "/panel/entrar"]) {
+    await instagram.goto(ruta);
+    await expect(instagram.getByText("Abre esta página en Safari o Chrome")).toBeVisible();
+    await expect(instagram.getByRole("button", { name: "Continuar con Google" })).toHaveCount(0);
+    await expect(instagram.locator(".select-all")).toHaveText(instagram.url());
+  }
+  // A los clientes no les afecta.
+  await instagram.goto(PAGINA);
+  await expect(instagram.locator(".cal-zona")).toBeVisible();
+  expect(await (await page.request.get("/api/salud")).json()).toEqual({ ok: true, correos: true, tareas: true });
+});
+
 test("la portada, las condiciones y la privacidad caben en cualquier pantalla", async ({ page }) => {
   for (const ruta of ["/", "/condiciones", "/privacidad", `${PAGINA}/privacidad`, "/panel/entrar"])
     for (const width of [320, 768, 1280]) {

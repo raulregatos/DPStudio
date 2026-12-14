@@ -6,10 +6,11 @@ import { enlacePagina } from "@/servicios/avisos";
 import { direccionDeVuelta, estadoConexion, type EstadoConexion } from "@/servicios/conexion";
 import { esBeta, esPrueba, leerAjustes } from "@/servicios/contexto";
 import { faltaPorHacer, type Falta } from "@/servicios/puesta";
-import { condicionesAutomaticas, condicionesPropias } from "@/servicios/reservas";
+import { condicionesAutomaticas, condicionesPropias, conHoras } from "@/servicios/reservas";
 import { leerAvisoEntrada, leerAvisoGoogle, paginaDelProductor } from "@/servicios/sesion-web";
 import { accionUnirGoogle } from "@/app/entrar/acciones";
 import { BotonGoogle } from "@/componentes/boton-google";
+import { SoloNavegador } from "@/componentes/solo-navegador";
 import { leerCredenciales } from "@/integraciones/google";
 import { accionAjustes, accionCerrar, accionCodigoEmail, accionConectar, accionDesconectar, accionEmail } from "./acciones";
 
@@ -69,7 +70,7 @@ export default async function Ajustes() {
           <div className="grid gap-4 sm:grid-cols-3">
             {regla("duracionMinH", "Sesión mínima")}
             {regla("margenMin", "Descanso entre sesiones")}
-            {regla("antelacionMinH", "Pueden pedirte hora hasta")}
+            {regla("antelacionMinH", "Pueden pedirte hora hasta", "Con poca antelación tendrás menos tiempo para responder: la mitad del que falte.")}
           </div>
           <p className="max-w-[65ch] text-tenue">
             ¿Vacaciones o un día libre? Apúntalo en tu Google Calendar y márcalo como «Ocupado». Los eventos de todo el día
@@ -79,7 +80,7 @@ export default async function Ajustes() {
 
         <section id="senal" className="panel grid grid-cols-1 gap-4">
           <h2>Cancelaciones y señal</h2>
-          <div className="grid gap-4 sm:grid-cols-2">{regla("cancelacionGratisH", "Pueden cancelar sin problema hasta")}</div>
+          <div className="grid gap-4 sm:grid-cols-2">{regla("cancelacionGratisH", "Pueden cancelar hasta", "Después ya no pueden desde la web. Tú puedes cancelar siempre.")}</div>
           <Senal activa={a.usaSenal}>
             <Area
               nombre="instrucciones"
@@ -125,7 +126,7 @@ export default async function Ajustes() {
               etiqueta="Tus propias condiciones (opcional)"
               valor={condicionesPropias(a)}
               filas={4}
-              ayuda={`Si lo dejas vacío, el cliente lee: «${condicionesAutomaticas(a).replaceAll("{horas}", String(a.reglas.cancelacionGratisH))}»`}
+              ayuda={`Si lo dejas vacío, el cliente lee: «${conHoras(condicionesAutomaticas(a), a.reglas.cancelacionGratisH)}»`}
             />
           </Desplegable>
         </div>
@@ -141,7 +142,7 @@ export default async function Ajustes() {
         {!a.googleId && leerCredenciales() && (
           <div className="grid gap-3">
             <p className="max-w-[65ch]">Para no esperar al email, entra también con Google:</p>
-            <BotonGoogle accion={accionUnirGoogle} />
+            <SoloNavegador><BotonGoogle accion={accionUnirGoogle} /></SoloNavegador>
           </div>
         )}
         <div>
@@ -195,6 +196,24 @@ const PuestaEnMarcha = ({ falta }: { falta: Falta[] }) => (
   </section>
 );
 
+/** Google avisa de que la aplicación no está verificada. Sin explicarlo, lo normal es echarse atrás. */
+const Conectar = ({ boton }: { boton: string }) => (
+  <SoloNavegador>
+    <div className="grid gap-3">
+      <p className="font-semibold">Qué verás en Google</p>
+      <ol className="grid max-w-[65ch] list-decimal gap-2 pl-5">
+        <li>Elige la cuenta en la que llevas tu agenda. Solo cuenta su calendario principal: lo que apuntes en otro no quita huecos.</li>
+        <li>
+          Saldrá el aviso «Google no ha verificado esta aplicación». Es normal: todavía está en pruebas. Pulsa{" "}
+          <strong>Configuración avanzada</strong> y después el enlace que empieza por <strong>Ir a</strong>.
+        </li>
+        <li>Deja marcadas las dos casillas del calendario y continúa.</li>
+      </ol>
+    </div>
+    <Formulario accion={accionConectar} boton={boton} enviando="Abriendo Google…" />
+  </SoloNavegador>
+);
+
 function Conexion({ estado: e, aviso, vuelta }: { estado: EstadoConexion; aviso?: string; vuelta: string }) {
   const desconectar = (
     <Desplegable titulo="Desconectar">
@@ -224,7 +243,7 @@ function Conexion({ estado: e, aviso, vuelta }: { estado: EstadoConexion; aviso?
             reservas pasan a un calendario propio, «Sesiones», que aparece junto a los tuyos. <strong>Hasta entonces, nadie puede pedirte hora.</strong>
           </p>
           {aviso && <p className="aviso">{aviso}</p>}
-          <Formulario accion={accionConectar} boton="Conectar Google Calendar" enviando="Abriendo Google…" />
+          <Conectar boton="Conectar Google Calendar" />
         </>
       );
     case "fallo":
@@ -233,7 +252,7 @@ function Conexion({ estado: e, aviso, vuelta }: { estado: EstadoConexion; aviso?
           <p className="aviso">
             {aviso ?? e.mensaje} Mientras tanto, el cliente no puede pedir sesiones.
           </p>
-          <Formulario accion={accionConectar} boton="Volver a conectar" enviando="Abriendo Google…" />
+          <Conectar boton="Volver a conectar" />
           {desconectar}
         </>
       );
@@ -252,7 +271,7 @@ function Conexion({ estado: e, aviso, vuelta }: { estado: EstadoConexion; aviso?
             </p>
           )}
           {aviso && <p className="aviso">{aviso}</p>}
-          <Formulario accion={accionConectar} boton="Conectar Google Calendar" enviando="Abriendo Google…" />
+          <Conectar boton="Conectar Google Calendar" />
         </>
       );
     case "sin_credenciales":

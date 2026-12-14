@@ -64,6 +64,14 @@ export async function pedirCodigo(ctx: Ctx, email: string, para = "terminar tu s
     creadoEn: ctx.ahora,
   });
   await enviarPendientes(ctx);
+  // Si no ha salido, que lo sepa ahora en vez de esperar un código que no llega.
+  const sinSalir = await ctx.db
+    .delete(correos)
+    .where(and(eq(correos.clave, `codigo:${c.id}`), isNull(correos.enviadoEn)))
+    .returning({ id: correos.id });
+  if (sinSalir.length === 0) return;
+  await ctx.db.delete(codigosAcceso).where(and(delEstudio(ctx, codigosAcceso), eq(codigosAcceso.id, c.id)));
+  throw new AccesoDenegado("No hemos podido enviar el código. Vuelve a intentarlo en unos minutos.");
 }
 
 /** Devuelve el id del código. Se gasta al crear la solicitud, no antes: si el hueco falla, sigue valiendo. */

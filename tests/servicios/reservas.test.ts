@@ -6,6 +6,7 @@ import { baseNueva, PRIMERO } from "./base";
 import { claveCaido } from "@/integraciones/calendario";
 import { ajustes, calendarioSimulado, clientes, correos, entorno, reservas, tiposSesion } from "@/db/esquema";
 import { sumarHoras } from "@/dominio/plazos";
+import { REGLAS_INICIALES } from "@/dominio/tipos";
 import { entrar, pedirCodigo, pedirEnlace, rutaSegura, salir, leerSesion } from "@/servicios/acceso";
 import { leerTokenReserva, tokenReserva } from "@/servicios/claves";
 import { contextoDe, type Ctx } from "@/servicios/contexto";
@@ -256,6 +257,39 @@ describe("tarea periódica", () => {
     expect(await base.db.select().from(clientes)).toHaveLength(1);
     await ejecutarTareas(tras(24 * 400));
     expect(await base.db.select().from(clientes)).toHaveLength(0);
+  });
+});
+
+describe("con poca antelación", () => {
+  it.each([1, 2, 3, 6])("se puede pedir para dentro de %s h, y una vez confirmada el cliente ya no cancela", async (h) => {
+    const reglas = { ...REGLAS_INICIALES, antelacionMinH: h };
+    const ahora = madrid("2027-01-21T11:00");
+    const ctx = en(ahora);
+    await expect(pedir(ctx, "antes@x.test", sumarHoras(ahora, h), { minutos: 120 })).rejects.toThrow("ocuparse");
+    await base.db.update(ajustes).set({ reglas });
+    const r = await pedir(ctx, "a@x.test", sumarHoras(ahora, h), { minutos: 120 });
+    expect(r.venceEn).toEqual(sumarHoras(ahora, h / 2));
+    await ejecutarTareas(en(sumarHoras(ahora, h / 4)));
+    expect((await leer(r.id)).estado).toBe("solicitada");
+    const luego = en(sumarHoras(ahora, h / 3));
+    await ejecutar(luego, r.id, { tipo: "confirmar" });
+    const [m] = (await base.db.select().from(correos).where(eq(correos.para, "a@x.test"))).filter((x) => x.asunto.startsWith("Sesión confirmada"));
+    expect(m.cuerpo).toContain("ya no se puede cancelar desde la web. Si te surge algo, escribe a Álex por Instagram.");
+    await expect(ejecutar(luego, r.id, { tipo: "cancelar", por: "cliente", motivo: null })).rejects.toThrow("Ya no se puede cancelar");
+    await ejecutar(luego, r.id, { tipo: "cancelar", por: "productor", motivo: null, aPeticion: true });
+    expect(await leer(r.id)).toMatchObject({ estado: "cancelada", canceladaPor: "cliente", tardia: true });
+  });
+
+  it("la señal también cabe", async () => {
+    const ahora = madrid("2027-01-21T11:00");
+    await base.db.update(ajustes).set({ reglas: { ...REGLAS_INICIALES, antelacionMinH: 2 } });
+    const r = await pedir(en(ahora), "a@x.test", sumarHoras(ahora, 2), { minutos: 120 });
+    await ejecutar(en(ahora), r.id, { tipo: "pedir_senal", importe: 2000 });
+    expect((await leer(r.id)).venceEn).toEqual(sumarHoras(ahora, 1));
+    await ejecutar(en(sumarHoras(ahora, 0.5)), r.id, { tipo: "he_pagado" });
+    expect((await leer(r.id)).venceEn).toEqual(sumarHoras(ahora, 1.25));
+    await ejecutar(en(sumarHoras(ahora, 1)), r.id, { tipo: "senal_recibida" });
+    expect((await leer(r.id)).estado).toBe("confirmada");
   });
 });
 

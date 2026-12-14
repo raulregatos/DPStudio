@@ -22,7 +22,7 @@ export async function leerAccion(ctx: Ctx, nombre: string, d: FormData): Promise
     case "rechazar":
       return { tipo: nombre, motivo: motivo(d) };
     case "cancelar":
-      return { tipo: nombre, por: "productor", motivo: motivo(d) };
+      return { tipo: nombre, por: "productor", motivo: motivo(d), aPeticion: d.has("a_peticion") };
     case "proponer": {
       const { reglas, usaSenal } = await leerAjustes(ctx);
       const inicio = DateTime.fromISO(`${texto(d, "fecha")}T${texto(d, "hora")}`, { zone: reglas.zona });

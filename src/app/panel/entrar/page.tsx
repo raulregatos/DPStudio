@@ -3,6 +3,7 @@ import Link from "next/link";
 import { accionGoogle } from "@/app/entrar/acciones";
 import { Barra } from "@/componentes/barra";
 import { BotonGoogle } from "@/componentes/boton-google";
+import { SoloNavegador } from "@/componentes/solo-navegador";
 import { Desplegable, Formulario } from "@/componentes/formulario";
 import { SERVICIO } from "@/dominio/servicio";
 import { leerCredenciales } from "@/integraciones/google";
@@ -45,7 +46,7 @@ export default async function Entrar({ searchParams }: { searchParams: Busqueda 
         ) : leerCredenciales() ? (
           <>
             {aviso && <p className="aviso">{aviso}</p>}
-            <BotonGoogle accion={accionGoogle.bind(null, destino)} />
+            <SoloNavegador><BotonGoogle accion={accionGoogle.bind(null, destino)} /></SoloNavegador>
             <div>
               <Desplegable titulo="Entrar con un enlace por email">{porEmail}</Desplegable>
             </div>

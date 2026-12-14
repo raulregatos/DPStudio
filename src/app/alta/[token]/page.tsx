@@ -3,6 +3,7 @@ import Link from "next/link";
 import { accionGoogleConInvitacion } from "@/app/entrar/acciones";
 import { Barra } from "@/componentes/barra";
 import { BotonGoogle } from "@/componentes/boton-google";
+import { SoloNavegador } from "@/componentes/solo-navegador";
 import { SERVICIO } from "@/dominio/servicio";
 import { invitacionVigente } from "@/servicios/altas";
 import { crearBase } from "@/servicios/contexto";
@@ -23,7 +24,7 @@ export default async function Invitacion({ params }: { params: Promise<{ token: 
             <h1>Quédate con {invitacion.traspaso}</h1>
             <p>El estudio ya está montado: su página, sus ajustes y sus reservas pasan a ser tuyos.</p>
             <p>Entra con la cuenta de Google en la que llevas tu agenda. Después conectarás tu calendario.</p>
-            <BotonGoogle accion={accionGoogleConInvitacion.bind(null, token)} />
+            <SoloNavegador><BotonGoogle accion={accionGoogleConInvitacion.bind(null, token)} /></SoloNavegador>
           </>
         ) : invitacion ? (
           <>
@@ -33,7 +34,7 @@ export default async function Invitacion({ params }: { params: Promise<{ token: 
               sesiones se apuntan en tu Google Calendar.
             </p>
             <p>Entra con la cuenta de Google en la que llevas tu agenda. Ahora solo nos dice tu email.</p>
-            <BotonGoogle accion={accionGoogleConInvitacion.bind(null, token)} />
+            <SoloNavegador><BotonGoogle accion={accionGoogleConInvitacion.bind(null, token)} /></SoloNavegador>
           </>
         ) : (
           <>

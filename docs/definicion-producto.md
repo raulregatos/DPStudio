@@ -142,7 +142,7 @@ Todos son **[supuesto]**. El productor elige el horario, las duraciones, el marg
 | Duración mínima / máxima | 2 h / 8 h |
 | Margen entre sesiones | 30 min |
 | Antelación mínima / máxima | 24 h / 60 días |
-| Plazo del productor para responder | 24 h, y como tarde 12 h antes de la sesión |
+| Plazo del productor para responder | 24 h, y como tarde 12 h antes de la sesión. Si queda menos de un día, la mitad de lo que quede |
 | Plazo del cliente ante otra hora | 24 h, y como tarde 12 h antes de la sesión |
 | Plazo para pagar la señal | 24 h, y como tarde 6 h antes de la sesión |
 | Importe sugerido de la señal | 30 % del precio; sin precio, lo escribe el productor |
@@ -175,7 +175,7 @@ Las medidas se suman, de menor a mayor fricción:
 | Quién y cuándo | Señal | Hueco |
 |---|---|---|
 | Cliente, hasta 48 h antes | Se devuelve | Se libera |
-| Cliente, con menos de 48 h | La conserva el productor, que puede devolverla | Se libera y se anota como tardía |
+| Cliente, con menos de 48 h | No puede cancelar desde la web. Si se lo pide al productor, este lo cancela y puede quedarse la señal | Se libera y se anota como tardía |
 | Productor, en cualquier momento | Se devuelve | Se libera |
 | Cliente que no se presenta | La conserva el productor | No aplica |
 

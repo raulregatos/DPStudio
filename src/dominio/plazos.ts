@@ -1,27 +1,26 @@
-import { HORAS_LIMITE_RECLAMACION, type Reglas } from "./tipos";
+import type { Reglas } from "./tipos";
 
 export const HORA = 3_600_000;
 export const MINUTO = 60_000;
 
 export const sumarHoras = (d: Date, h: number) => new Date(d.getTime() + h * HORA);
+export const enHoras = (n: number) => (n === 1 ? "1 hora" : `${n} horas`);
 
-const antes = (a: Date, b: Date) => (a < b ? a : b);
+/** Cuánto antes de la sesión vence cada plazo, si hay tiempo de sobra. */
+const LIMITE_RESPUESTA = 12;
+const LIMITE_SENAL = 6;
+const LIMITE_RECLAMACION = 2;
 
-/** Plazo de respuesta, acortado para que nunca venza demasiado cerca de la sesión. */
-export function plazoRespuesta(ahora: Date, inicio: Date, r: Reglas): Date {
-  return antes(sumarHoras(ahora, r.plazoRespuestaH), sumarHoras(inicio, -r.limiteRespuestaH));
+/**
+ * Vence a las `duracion` horas o, si la sesión está cerca, un poco antes de ella. Si queda muy poco, a mitad de camino:
+ * así siempre hay algo de tiempo para responder y algo para organizarse, aunque pidan hora para dentro de una hora.
+ */
+function plazo(ahora: Date, inicio: Date, duracion: number, limite: number): Date {
+  const quedan = (inicio.getTime() - ahora.getTime()) / HORA;
+  return sumarHoras(ahora, Math.min(duracion, quedan - Math.min(limite, quedan / 2)));
 }
 
-export function plazoSenal(ahora: Date, inicio: Date, r: Reglas): Date {
-  return antes(sumarHoras(ahora, r.plazoSenalH), sumarHoras(inicio, -r.limiteSenalH));
-}
-
-export function plazoReclamacion(inicio: Date): Date {
-  return sumarHoras(inicio, -HORAS_LIMITE_RECLAMACION);
-}
-
-/** El pago no ha llegado: vuelve a contar el plazo, o lo que quede si la sesión está muy cerca. */
-export function plazoSenalReabierto(ahora: Date, inicio: Date, r: Reglas): Date {
-  const normal = plazoSenal(ahora, inicio, r);
-  return normal > ahora ? normal : plazoReclamacion(inicio);
-}
+export const plazoRespuesta = (ahora: Date, inicio: Date, r: Reglas) => plazo(ahora, inicio, r.plazoRespuestaH, LIMITE_RESPUESTA);
+export const plazoSenal = (ahora: Date, inicio: Date, r: Reglas) => plazo(ahora, inicio, r.plazoSenalH, LIMITE_SENAL);
+/** Si el cliente dice que ha pagado, la hora se le guarda casi hasta la sesión. */
+export const plazoReclamacion = (ahora: Date, inicio: Date) => plazo(ahora, inicio, Infinity, LIMITE_RECLAMACION);

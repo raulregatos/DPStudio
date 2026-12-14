@@ -13,6 +13,7 @@ Ni Render ni Supabase deberían pedir una tarjeta. Si lo hacen, para ahí.
 
 ## El día a día
 
+- **Enviar una invitación o un traspaso:** por WhatsApp o email. Desde el navegador de Instagram, Google no deja entrar.
 - **Invitar a un productor:** en `/admin`, con la cuenta de `EMAIL_ADMIN`. El enlace dura 30 días, vale una vez y solo se enseña al crearlo.
 - **Traspasar un estudio a su dueño:** en `/admin`, despliega **Traspasar a otra persona** en ese estudio y envíale el enlace. Entra con su Google, acepta y se lo queda. Después conecta su calendario.
 - **Publicar un cambio:** subirlo a `main`. Render tarda unos minutos.
@@ -115,6 +116,7 @@ Render da 750 horas al mes entre todas tus webs gratuitas, y esta gasta unas 744
 
 | Qué pasa | Qué mirar |
 |---|---|
+| GitHub te escribe que «Vigilar la web» ha fallado | Abre la ejecución: dice qué pasa y qué hacer. Mira la web cada 2 horas |
 | Tarda un minuto en abrir | Se había dormido. Revisa el aviso de «Que no se duerma» |
 | No llegan los emails | En Render, **Logs**. Si pone que Google ha dejado de aceptar el permiso, repite `pnpm permiso-correo` y copia el `GMAIL_PERMISO` nuevo en Render |
 | «Ahora mismo no se pueden pedir sesiones» | En los Ajustes de ese estudio, **Puesta en marcha** dice qué falta |

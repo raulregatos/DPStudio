@@ -3,7 +3,7 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const beta = process.env.NODE_ENV === "production" && process.env.BETA === "1";
   if (process.env.NODE_ENV === "production" && process.env.PROTOTIPO !== "1" && !beta) return;
-  const g = globalThis as unknown as { __tareas?: NodeJS.Timeout };
+  const g = globalThis as unknown as { __tareas?: NodeJS.Timeout; __ultimaPasada?: number };
   if (g.__tareas) return;
   let ocupada = false;
   const pasada = async () => {
@@ -13,6 +13,7 @@ export async function register() {
       const { crearBase } = await import("./servicios/contexto");
       const { ejecutarTodas } = await import("./servicios/tareas");
       await ejecutarTodas(await crearBase());
+      g.__ultimaPasada = Date.now(); // La mira /api/salud.
     } catch (e) {
       console.error("Fallo en la tarea periódica", e);
     } finally {

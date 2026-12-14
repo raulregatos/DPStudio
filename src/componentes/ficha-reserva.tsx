@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { diasAbiertos, type Intervalo } from "@/dominio/disponibilidad";
 import { dinero, duracionMin, fechaHora, precioSesion } from "@/dominio/formato";
 import { DIAS_PARA_MARCAR_AUSENCIA, ESTADOS_PENDIENTES, ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
-import { pideAsistencia } from "@/dominio/transiciones";
+import { cancelacionEnPlazo, pideAsistencia } from "@/dominio/transiciones";
 import { conflictosManuales } from "@/servicios/agenda";
 import { enlaceChat, enlacePerfil, textoCausa, textoSenal, type Reserva } from "@/servicios/avisos";
 import { leerAjustes, type Ajustes, type Ctx } from "@/servicios/contexto";
@@ -23,6 +23,7 @@ const HISTORIAL: Record<string, string> = {
   senal_no_llegada: "Dijiste que la señal no había llegado",
   cancelar_cliente: "El cliente canceló",
   cancelar_productor: "Cancelaste la sesión",
+  cancelar_peticion: "El cliente te pidió cancelar fuera de plazo, y lo hiciste",
   no_presentado: "Marcaste que no se presentó",
   aceptar_propuesta: "El cliente aceptó la otra hora",
   rechazar_propuesta: "El cliente rechazó la otra hora",
@@ -327,6 +328,15 @@ export function DetalleReserva({
                   ` Tendrás que devolverle la señal de ${dinero(r.senalImporte ?? 0)} si te ha llegado.`}
               </p>
               <Formulario accion={accion("cancelar")} boton="Cancelar la reserva" clase="boton boton-rec">
+                {r.estado === "confirmada" && !cancelacionEnPlazo(r, ahora) && (
+                  <label className="flex items-start gap-2">
+                    <input type="checkbox" name="a_peticion" className="mt-0.5 size-5 shrink-0" />
+                    <span>
+                      Me lo ha pedido el cliente fuera de plazo. Queda en su historial
+                      {r.senalRecibidaEn && " y puedes quedarte la señal"}.
+                    </span>
+                  </label>
+                )}
                 <Motivo />
               </Formulario>
             </Desplegable>

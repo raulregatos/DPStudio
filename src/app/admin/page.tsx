@@ -9,7 +9,7 @@ import { CambiarTema } from "@/componentes/tema";
 import { fechaCorta, fechaHora } from "@/dominio/formato";
 import { SERVICIO } from "@/dominio/servicio";
 import { invitacionesPendientes, listarEstudios } from "@/servicios/altas";
-import { enviadosHoy, TOPE_CODIGOS } from "@/servicios/avisos";
+import { correosAtascados, enviadosHoy, TOPE_CODIGOS } from "@/servicios/avisos";
 import { paginaDeAdmin, sesionActual } from "@/servicios/sesion-web";
 import { accionAnular, accionInvitar, accionSuspender, accionTraspasar } from "./acciones";
 
@@ -22,8 +22,8 @@ const ZONA = "Europe/Madrid";
 export default async function Admin() {
   const base = await paginaDeAdmin();
   if (!base) notFound();
-  const [estudios, invitaciones, emails, sesion] = await Promise.all([
-    listarEstudios(base), invitacionesPendientes(base), enviadosHoy(base), sesionActual(),
+  const [estudios, invitaciones, emails, atascados, sesion] = await Promise.all([
+    listarEstudios(base), invitacionesPendientes(base), enviadosHoy(base), correosAtascados(base), sesionActual(),
   ]);
   return (
     <>
@@ -42,6 +42,13 @@ export default async function Admin() {
           <p>
             <strong>{emails}</strong> de 500. A partir de {TOPE_CODIGOS}, nadie puede pedir hora hasta que baje.
           </p>
+          {atascados.length > 0 && (
+            <p className="aviso">
+              Hay emails que llevan más de una hora sin salir:{" "}
+              {atascados.map((x) => `${estudios.find((e) => e.id === x.estudio)?.estudio ?? SERVICIO} (${x.n})`).join(", ")}. Se
+              siguen intentando durante un día.
+            </p>
+          )}
         </section>
 
         <section className="panel grid grid-cols-1 gap-4">

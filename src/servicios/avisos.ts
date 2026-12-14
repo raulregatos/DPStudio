@@ -1,8 +1,8 @@
-import { and, asc, count, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, count, eq, gt, isNull, like, lt, not, or } from "drizzle-orm";
 import type { Tx } from "@/db";
 import { ajustes, correos, type clientes, type reservas } from "@/db/esquema";
 import { dinero, diaSemana, fechaHora, fechaLarga, hora } from "@/dominio/formato";
-import { cancelacionConDevolucion, type Causa } from "@/dominio/transiciones";
+import { cancelacionEnPlazo, type Causa } from "@/dominio/transiciones";
 import { HORA, sumarHoras } from "@/dominio/plazos";
 import { SERVICIO } from "@/dominio/servicio";
 import { tokenReserva } from "./claves";
@@ -44,13 +44,13 @@ export function textoCausa(causa: Causa | null, para: "cliente" | "productor", a
   }
 }
 
-export function textoDevolucion(r: Reserva, ahora: Date, zona: string): string {
-  const h = r.cancelacionGratisH;
-  const hayDinero = r.senalImporte !== null;
-  if (!hayDinero) return "Si no puedes venir, cancela cuanto antes.";
-  return cancelacionConDevolucion(r, ahora)
-    ? `Si cancelas antes del ${fechaHora(sumarHoras(r.inicio, -h), zona)}, se te devolverá la señal.`
-    : `Quedan menos de ${h} horas para la sesión, así que la señal no se devuelve si cancelas tú.`;
+/** Hasta cuándo puede cancelar y qué pasa con la señal. */
+export function textoCancelar(r: Reserva, a: Ajustes, ahora: Date): string {
+  const senal = r.senalImporte !== null;
+  if (cancelacionEnPlazo(r, ahora))
+    return `Si no puedes venir, cancela antes del ${fechaHora(sumarHoras(r.inicio, -r.cancelacionGratisH), a.reglas.zona)}${senal ? " y se te devolverá la señal" : ""}.`;
+  const yaNo = r.estado === "confirmada" ? "Queda poco y ya no se puede cancelar desde la web" : "Queda poco: cuando se confirme, ya no podrás cancelar desde la web";
+  return `${yaNo}${senal ? ", y si no vienes la señal no se devuelve" : ""}. Si te surge algo, escribe a ${a.productor} por Instagram.`;
 }
 
 export function textoSenal(r: Reserva, para: "cliente" | "productor"): string {
@@ -84,7 +84,7 @@ function campos(
     importe: r.senalImporte === null ? "" : dinero(r.senalImporte),
     instrucciones: a.instruccionesSenal,
     nota: a.notaConfirmacion,
-    devolucion: textoDevolucion(r, ctx.ahora, z),
+    devolucion: textoCancelar(r, a, ctx.ahora),
     motivo: r.motivo ?? "",
     causa: textoCausa(r.causa, para, a),
     quien,
@@ -169,12 +169,32 @@ async function vigilarTope(base: Base, enviados: number) {
     .onConflictDoNothing();
 }
 
-/**
- * Envía lo que quede pendiente, de un estudio o de todos. Si un envío falla, se reintenta en las siguientes pasadas durante
- * una hora: después, lo más probable es que la dirección esté mal escrita.
- */
+/** Códigos y enlaces de entrada: pasado un rato no sirven, así que no se reenvían. */
+const urgente = or(like(correos.clave, "codigo:%"), like(correos.clave, "enlace:%"))!;
+const MINUTOS_URGENTE = 15;
+/** Lo demás se intenta durante un día: una confirmación tiene que llegar aunque Gmail falle unas horas. */
+const HORAS_INTENTANDO = 24;
+
+/** Emails que llevan más de una hora sin poder salir, por estudio. Es señal de que algo va mal. */
+export const correosAtascados = (base: Base) =>
+  base.db
+    .select({ estudio: correos.estudioId, n: count() })
+    .from(correos)
+    .where(
+      and(
+        isNull(correos.enviadoEn),
+        not(urgente),
+        lt(correos.creadoEn, new Date(base.ahora.getTime() - HORA)),
+        gt(correos.creadoEn, new Date(base.ahora.getTime() - HORAS_INTENTANDO * HORA)),
+      ),
+    )
+    .groupBy(correos.estudioId);
+
+/** Envía lo que quede pendiente, de un estudio o de todos. */
 export async function enviarPendientes(base: Base & { estudio?: number }) {
-  const haceUnaHora = new Date(base.ahora.getTime() - HORA);
+  const hace = (h: number) => new Date(base.ahora.getTime() - h * HORA);
+  // La primera hora, en cada pasada. Después, solo al empezar cada hora, para no insistir sin parar.
+  const desde = base.ahora.getUTCMinutes() < 10 ? hace(HORAS_INTENTANDO) : hace(1);
   const lista = await base.db
     .select({ m: correos, estudio: ajustes.estudio, responderA: ajustes.emailProductor })
     .from(correos)
@@ -182,7 +202,7 @@ export async function enviarPendientes(base: Base & { estudio?: number }) {
     .where(
       and(
         isNull(correos.enviadoEn),
-        gt(correos.creadoEn, haceUnaHora),
+        or(and(not(urgente), gt(correos.creadoEn, desde)), and(urgente, gt(correos.creadoEn, hace(MINUTOS_URGENTE / 60)))),
         base.estudio === undefined ? undefined : eq(correos.estudioId, base.estudio),
       ),
     )

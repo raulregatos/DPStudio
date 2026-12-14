@@ -112,7 +112,7 @@ test("6. otra hora, aceptada y rechazada", async ({ page }) => {
   }
 });
 
-test("7. cancelación tardía: el cliente sabe antes que pierde la señal", async ({ page }) => {
+test("7. fuera de plazo el cliente no cancela, y el productor lo hace a petición suya", async ({ page }) => {
   const email = await pedir(page, "Iris", 2);
   await titulo(page, "Solicitud enviada");
   await entrar(page);
@@ -124,15 +124,57 @@ test("7. cancelación tardía: el cliente sabe antes que pierde la señal", asyn
   // Avanza hasta quedar a menos de 48 horas.
   for (let i = 0; i < 8; i++) {
     await abrirEmail(page, email, /Sesión confirmada/, "Gestionar mi reserva");
-    if (await page.getByText(/puede quedarse la señal/).count()) break;
+    if (await page.getByText(/ya no se puede cancelar desde la web/).count()) break;
+    await expect(page.getByText("No puedo ir")).toBeVisible();
     await adelantar(page, "12 horas");
   }
-  await page.getByText("No puedo ir").click();
-  await expect(page.getByText("el estudio puede quedarse la señal de 21 €")).toBeVisible();
-  await page.getByRole("button", { name: "Cancelar la sesión" }).click();
-  await titulo(page, "Has cancelado");
-  await page.goto("/dev");
-  await expect(mensaje(page, PRODUCTOR, /Cancelada la sesión de Iris/)).toContainText("Puedes quedarte la señal");
+  await expect(page.getByText("la señal no se devuelve")).toBeVisible();
+  await expect(page.getByText("No puedo ir")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /por Instagram/ })).toBeVisible();
+
+  await page.goto("/panel");
+  await desplegar(page, "Iris");
+  await page.locator("summary", { hasText: /^Cancelar/ }).click();
+  await page.getByLabel(/Me lo ha pedido el cliente fuera de plazo/).check();
+  await page.getByRole("button", { name: "Cancelar la reserva" }).click();
+  await page.getByText("Últimos 30 días").click();
+  await expect(enLista(page, "Iris")).toContainText("Cancelada");
+  await expect(enLista(page, "Iris")).toContainText("Puedes quedarte la señal de 21 €");
+});
+
+test("8. con poca antelación se avisa antes de pedir", async ({ page }) => {
+  const antelacion = async (cual: string) => {
+    await page.goto("/panel/ajustes");
+    await page.getByLabel(/^Pueden pedirte hora hasta/).selectOption(cual);
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page.getByText("Guardado.")).toBeVisible();
+  };
+  await entrar(page);
+  await antelacion("2 horas antes");
+  await page.goto(PAGINA);
+  await page.getByRole("button", { name: /Próximo hueco libre/ }).click();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByText("ya no podrás cancelarla desde la web")).toBeVisible();
+  await rellenar(page, "Petra", "petra@cliente.test");
+  await codigo(page, "petra@cliente.test");
+  await titulo(page, "Solicitud enviada");
+  await expect(page.getByText("Cancelar la solicitud").first()).toBeVisible(); // Sin confirmar, puede retirarla.
+  const suya = page.url();
+  await page.goto("/panel");
+  await page.getByRole("button", { name: "Aceptar", exact: true }).click();
+  await expect(page.getByText("Aceptada: @petra")).toBeVisible();
+  await page.goto(suya);
+  await titulo(page, "Sesión confirmada");
+  await expect(page.getByText(/ya no se puede cancelar desde la web/)).toBeVisible();
+  await expect(page.getByText("No puedo ir")).toHaveCount(0);
+  await antelacion("1 día antes");
+  // Con tiempo de sobra no se dice nada.
+  await page.goto(PAGINA);
+  await elegirDia(page, 8);
+  await elegirHora(page, "16:00");
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByLabel("Nombre")).toBeVisible();
+  await expect(page.getByText("ya no podrás cancelarla")).toHaveCount(0);
 });
 
 test("el botón atrás vuelve al paso anterior sin perder nada", async ({ page }) => {
