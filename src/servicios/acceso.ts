@@ -12,6 +12,8 @@ const MAX_POR_EMAIL_HORA = 5;
 /** Por estudio, para que las prisas o los abusos en uno no dejen sin códigos a los demás. */
 const MAX_ESTUDIO_HORA = 30;
 const MAX_ESTUDIO_DIA = 120;
+/** A una misma persona, contando todos los estudios: que nadie le llene el buzón desde varias páginas. */
+const MAX_POR_EMAIL_TOTAL = 10;
 
 export class AccesoDenegado extends Error {}
 
@@ -43,6 +45,12 @@ async function crearCodigo(base: Base, estudioId: number | null, uso: "cliente" 
 export async function pedirCodigo(ctx: Ctx, email: string, para = "terminar tu solicitud") {
   if (!(await dentroDelLimite(ctx, ctx.estudio, "cliente", email)))
     throw new AccesoDenegado("Se han pedido demasiados códigos. Espera un rato y vuelve a intentarlo.");
+  const [{ n }] = await ctx.db
+    .select({ n: count() })
+    .from(codigosAcceso)
+    // A propósito, de todos los estudios.
+    .where(and(eq(codigosAcceso.email, email), gt(codigosAcceso.creadoEn, new Date(ctx.ahora.getTime() - HORA))));
+  if (n >= MAX_POR_EMAIL_TOTAL) throw new AccesoDenegado("Se han pedido demasiados códigos. Espera un rato y vuelve a intentarlo.");
   if ((await enviadosHoy(ctx)) >= TOPE_CODIGOS) throw new AccesoDenegado("Ahora mismo no podemos enviar el código. Vuelve a intentarlo en unas horas.");
   const { estudio } = await leerAjustes(ctx);
   const codigo = codigoNuevo();
@@ -128,7 +136,7 @@ export async function abrirSesion(base: Base, estudioId: number | null, email: s
   await base.db.insert(sesionesProductor).values({
     hash: hashToken(sesion),
     estudioId,
-    admin: email !== "" && email === emailAdmin(),
+    admin: email !== "" && email === emailAdmin() ? email : null,
     caducaEn: new Date(base.ahora.getTime() + DIAS_SESION * 24 * HORA),
   });
   if (estudioId !== null) await base.db.update(ajustes).set({ ultimaEntradaEn: base.ahora }).where(eq(ajustes.id, estudioId));
@@ -156,7 +164,7 @@ export async function leerSesion(base: Base, sesion: string | undefined): Promis
     .select({ estudio: sesionesProductor.estudioId, admin: sesionesProductor.admin })
     .from(sesionesProductor)
     .where(and(eq(sesionesProductor.hash, hashToken(sesion)), gt(sesionesProductor.caducaEn, base.ahora)));
-  return s ?? null;
+  return s ? { estudio: s.estudio, admin: s.admin !== null && s.admin === emailAdmin() } : null;
 }
 
 export async function salir(base: Base, sesion: string | undefined) {

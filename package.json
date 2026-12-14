@@ -6,6 +6,8 @@
     "dev": "next dev -H localhost",
     "prototipo": "node scripts/prototipo.mjs",
     "copia": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/copia.mjs",
+    "restaurar": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/restaurar.mjs",
+    "claves-copia": "node scripts/claves-copia.mjs",
     "permiso-correo": "node scripts/permiso-correo.mjs",
     "build": "next build",
     "start": "next start -H localhost",

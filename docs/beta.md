@@ -1,48 +1,102 @@
-# Publicar la beta
+# La web publicada
 
-Una web encendida siempre, para el productor y gente de confianza. Cuesta 0 € y se actualiza sola al subir cambios a `main`.
+Una web para varios productores, siempre encendida. Cuesta 0 € y se actualiza sola al subir cambios a `main`.
 
 | Pieza | Dónde | Cuenta |
 |---|---|---|
 | Web | Render, plan gratuito, Fráncfort | La secundaria |
-| Reservas | Supabase, plan gratuito, Fráncfort | La secundaria |
+| Datos | Supabase, plan gratuito, Fráncfort | La secundaria |
 | Emails y permisos | Google Cloud | La secundaria |
-| Código | GitHub, repositorio privado | La personal |
+| Código y copias cifradas | GitHub, repositorio privado | La personal |
 
 Ni Render ni Supabase deberían pedir una tarjeta. Si lo hacen, para ahí.
 
-## 1. Supabase
+## El día a día
 
-1. Crea un proyecto en la región **Central EU (Frankfurt)**. Genera la contraseña de la base de datos y guárdala en un gestor de contraseñas.
-2. En **Project Settings > Data API**, desactívala. La web no la usa, y así nadie puede leer las reservas por ahí.
+- **Invitar a un productor:** en `/admin`, con la cuenta de `EMAIL_ADMIN`. El enlace dura 30 días, vale una vez y solo se enseña al crearlo.
+- **Publicar un cambio:** subirlo a `main`. Render tarda unos minutos.
+- **Volver atrás:** en Render, **Events > Rollback**. Si el cambio tocaba los datos, además hay que recuperar la copia.
+- **Cuánto queda del plan gratuito:**
+
+| Límite | Dónde mirarlo | Qué pasa al llegar |
+|---|---|---|
+| 500 emails al día | `/admin`. Te llega un aviso a los 400 | A los 450 nadie puede pedir hora hasta que baje. Las confirmaciones siguen saliendo |
+| 5 GB de salida al mes, unas 9.000 visitas nuevas | Render, **Billing** | Render apaga la web hasta el mes siguiente |
+| 500 MB de datos | Supabase, **Usage** | Con 50 estudios y 2.000 reservas ocupa 11 MB |
+| 100 personas sin verificar | Google, **Público** | Nadie nuevo puede conectar. Se quita con la verificación: [cambio.md](cambio.md) |
+
+## Copias de seguridad
+
+El plan gratuito de Supabase no hace copias. GitHub hace una cada noche, cifrada, y la guarda 30 días. Para activarlo, una sola vez:
+
+1. Crea las claves:
+
+   ```powershell
+   pnpm claves-copia
+   ```
+
+   Enseña la pública y deja la privada en `.datos/clave-privada-copias.txt`. **Guárdala en tu gestor de contraseñas y borra el archivo.** Sin ella, las copias no se pueden abrir.
+2. En GitHub, abre el repositorio y ve a **Settings > Secrets and variables > Actions**. Con **New repository secret**, añade:
+   - `COPIA_CLAVE_PUBLICA`: la pública.
+   - `DATABASE_URL`: la misma que en Render.
+3. En **Actions > Copia diaria**, pulsa **Run workflow**. Debe acabar en verde. Si alguna noche falla, GitHub te escribe.
+
+Además, haz una a mano antes de cada cambio que toque los datos. Esta no va cifrada: se queda en tu equipo, en `.datos/copias`.
+
+```powershell
+pnpm copia
+```
+
+### Recuperar una copia
+
+1. En Supabase, crea un proyecto nuevo y vacío. En el plan gratuito caben dos.
+2. Si la copia es de GitHub, descárgala en **Actions > Copia diaria**, abriendo el día que quieras, y descomprímela.
+3. En `.env.local`, pon la dirección del proyecto nuevo en `DATABASE_RESTAURAR`. Si la copia acaba en `.copia`, pon también tu clave privada en `COPIA_CLAVE_PRIVADA`.
+4. Ejecuta, con el nombre de la copia:
+
+   ```powershell
+   pnpm restaurar .datos/copias/ARCHIVO
+   ```
+
+5. Pon esa dirección en `DATABASE_URL`, en Render, y en los secretos de GitHub. Borra de `.env.local` las dos variables del paso 3.
+
+Nunca escribe encima de nada: si la base de datos no está vacía, se niega.
+
+## Emails en su propio proyecto
+
+Hace falta antes de pedir la verificación a Google. Mientras, salen del mismo proyecto que el calendario.
+
+1. En [Google Cloud](https://console.cloud.google.com), con la cuenta que envía, crea un proyecto nuevo, por ejemplo «DPStudio emails».
+2. Habilita **Gmail API**.
+3. Configura la pantalla de permiso como **Externo**. En **Acceso a los datos**, añade `https://www.googleapis.com/auth/gmail.send`. En **Público**, pulsa **Publicar app**. Solo la usarás tú, así que no hay que verificarla.
+4. En **Clientes**, crea uno de tipo **Aplicación web** con esta dirección de vuelta: `http://localhost:3000/panel/calendario/vuelta`.
+5. Pon sus valores en `.env.local`, en `GMAIL_CLIENT_ID` y `GMAIL_CLIENT_SECRET`, y ejecuta una cada vez:
+
+   ```powershell
+   pnpm permiso-correo
+   ```
+
+   ```powershell
+   pnpm permiso-correo --probar
+   ```
+
+6. Copia a Render `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` y el `GMAIL_PERMISO` nuevo, los tres a la vez.
+
+## Montarla desde cero
+
+**Supabase**
+1. Crea un proyecto en **Central EU (Frankfurt)**. Genera la contraseña y guárdala en un gestor de contraseñas.
+2. En **Project Settings > Data API**, desactívala. La web no la usa, y así nadie puede leer los datos por ahí.
 3. Pulsa **Connect** y copia la dirección de **Session pooler**, la del puerto `5432`. Cambia `[YOUR-PASSWORD]` por la contraseña. Si lleva símbolos raros, genera otra solo con letras y números.
 
-## 2. Render
-
+**Render**
 1. Entra en **New > Blueprint** y conecta GitHub dando permiso solo al repositorio `DPStudio`.
-2. Render lee `render.yaml` y pide estos valores:
-
-| Variable | Qué poner |
-|---|---|
-| `DATABASE_URL` | La dirección del paso anterior |
-| `EMAIL_PRODUCTOR` | El email con el que se entra al panel. Solo cuenta la primera vez: después se cambia en Ajustes |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GMAIL_USUARIO`, `GMAIL_PERMISO` | Los mismos de tu `.env.local` |
-
+2. Rellena las variables que pide `render.yaml`. Si falta una necesaria, la web no arranca y dice cuál.
 3. Espera a que ponga **Live** y abre `https://TU-DIRECCION/api/salud`. Debe decir `{"ok":true}`.
 
-## 3. Google
+**Google:** los pasos de [conectar-google-calendar.md](conectar-google-calendar.md), con la dirección publicada en vez de `localhost`.
 
-En **Clientes**, añade esta dirección de vuelta sin borrar la de `localhost`:
-
-```
-https://TU-DIRECCION/panel/calendario/vuelta
-```
-
-En **Información de marca** pon la página principal (`https://TU-DIRECCION`) y la de privacidad (`https://TU-DIRECCION/privacidad`). Después, en **Público**, pulsa **Publicar app**. Mientras siga en «Prueba», los permisos del calendario y de los emails caducan a los 7 días.
-
-## 4. Que no se duerma
-
-Render apaga las webs gratuitas a los 15 minutos sin visitas. En Supabase, abre **SQL Editor** y ejecuta:
+**Que no se duerma.** Render apaga las webs gratuitas a los 15 minutos sin visitas. En Supabase, abre **SQL Editor** y ejecuta:
 
 ```sql
 create extension if not exists pg_cron;
@@ -54,53 +108,16 @@ select cron.schedule(
 );
 ```
 
-## 5. Panel
-
-Entra en `https://TU-DIRECCION/panel` con el email del productor y abre Ajustes. Arriba, **Puesta en marcha** dice qué falta: calendario, sesiones, días, nombre, Instagram y dirección. **Hasta completarla, nadie puede pedir hora.**
-
-## Para el productor
-
-- Tu página para clientes es `https://TU-DIRECCION`. Pásala solo a gente de confianza.
-- Cuando alguien pida una sesión te llega un email. Puedes responder desde ahí o en `/panel`, que enseña tu calendario y la lista juntos.
-- Lo que apuntes en tu Google Calendar como «Ocupado» quita ese hueco. Para cerrar un día entero, cambia el evento de «Disponible» a «Ocupado».
-- No pidas señales de dinero durante la prueba.
-- Apunta lo que eches en falta, lo que te sobre y lo que no entiendas.
-
-## Otro productor
-
-Para probar con un segundo productor se monta otra copia: mismo código, otra dirección, otra base de datos y su propio calendario. Empieza en blanco y los datos de uno y otro nunca se mezclan. Cada subida a `main` actualiza las dos.
-
-| Servicio | ¿Cabe otro gratis? |
-|---|---|
-| Supabase | Sí. Son dos proyectos como mucho, así que este es el último |
-| Google | Sí. Admite 100 personas en total sin verificar |
-| Gmail que envía | Sí. Comparten la cuenta, y cada email lleva el nombre de su estudio |
-| **Render** | **No.** Da 750 horas al mes entre todas las webs, y una siempre despierta gasta 744. Si se acaban, apaga las dos hasta el mes siguiente |
-
-Por eso la segunda copia va en el plan de pago más pequeño de Render, unos 7 $ al mes, que se cancela al terminar.
-
-1. **Supabase:** repite el paso 1 con un proyecto nuevo.
-2. **Render:** **New > Web Service**, mismo repositorio, región de Fráncfort y plan de pago. Copia las órdenes de `render.yaml`, la ruta `/api/salud` y todas las variables. Solo cambian `DATABASE_URL` y `EMAIL_PRODUCTOR`.
-3. **Google:** añade su dirección de vuelta, como en el paso 3, sin borrar las demás.
-4. **Que no se duerma:** no hace falta, en el plan de pago está siempre encendida. Supabase tampoco se pausa, porque la web la usa a diario.
-5. **Panel:** lo rellena el propio productor con la Puesta en marcha. Apunta dónde se atasca.
-
-Con más de dos productores, este método no compensa. El plan para eso está en [lanzamiento.md](lanzamiento.md).
-
-## El día a día
-
-- **Publicar un cambio:** subirlo a `main`. Render tarda unos minutos.
-- **Volver atrás:** en Render, **Events > Rollback**.
-- **Copia de los datos:** pon `DATABASE_URL` en `.env.local` y ejecuta `pnpm copia`. El plan gratuito no hace copias: haz una por semana y antes de cada cambio que afecte a los datos. `pnpm dev` no usa esa dirección.
-- **Terminar la beta:** borra el servicio en Render y el proyecto en Supabase.
+Render da 750 horas al mes entre todas tus webs gratuitas, y esta gasta unas 744. **No montes otra en la misma cuenta.**
 
 ## Si algo no va
 
 | Qué pasa | Qué mirar |
 |---|---|
-| Tarda un minuto en abrir | Se había dormido. Revisa el paso 4 |
+| Tarda un minuto en abrir | Se había dormido. Revisa el aviso de «Que no se duerma» |
 | No llegan los emails | En Render, **Logs**. Si pone que Google ha dejado de aceptar el permiso, repite `pnpm permiso-correo` y copia el `GMAIL_PERMISO` nuevo en Render |
-| «No hay conexión con el calendario» | En Panel > Ajustes, **Volver a conectar** |
-| `redirect_uri_mismatch` | Falta la dirección del paso 3 o no coincide letra por letra |
+| «Ahora mismo no se pueden pedir sesiones» | En los Ajustes de ese estudio, **Puesta en marcha** dice qué falta |
+| «Falta el calendario "Sesiones"» | Lo ha borrado. Se crea otro solo en unos minutos |
+| `redirect_uri_mismatch` | Falta una dirección de vuelta en Google, o no coincide letra por letra |
 | No arranca: «Faltan variables en el servidor» | Esas variables están vacías en Render, en **Environment** |
-| Supabase avisa de que va a pausar el proyecto | Comprueba que el aviso del paso 4 sigue activo |
+| Supabase avisa de que va a pausar el proyecto | El aviso de «Que no se duerma» ha dejado de funcionar |

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { desplegar, elegirDia, elegirHora, enLista, PRODUCTOR, abrirEmail, adelantar, codigo, entrar, mensaje, pedir, pulsarEnDev, rellenar, titulo } from "./ayudas";
+import { desplegar, elegirDia, elegirHora, enLista, PRODUCTOR, abrirEmail, adelantar, codigo, entrar, mensaje, pedir, pulsarEnDev, rellenar, titulo, PAGINA } from "./ayudas";
 
 test.beforeEach(async ({ page }) => {
   await pulsarEnDev(page, "Vaciar los datos de prueba", "Todo vacío");
@@ -73,7 +73,7 @@ test("4. el productor no responde", async ({ page }) => {
 
 test("5. dos clientes quieren el mismo hueco", async ({ page, context }) => {
   // Eva llega hasta el código, pero Fina se adelanta.
-  await page.goto("/");
+  await page.goto(PAGINA);
   await elegirDia(page);
   await elegirHora(page, "16:00");
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -136,7 +136,7 @@ test("7. cancelación tardía: el cliente sabe antes que pierde la señal", asyn
 });
 
 test("el botón atrás vuelve al paso anterior sin perder nada", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(PAGINA);
   await page.getByRole("main").getByRole("link", { name: "Reservar" }).click(); // Deja una entrada propia en el historial.
   await elegirDia(page, 2);
   await elegirHora(page, "16:00");
@@ -233,7 +233,7 @@ test("el calendario manda: evento encima, evento borrado y desconexión", async 
   await page.getByRole("button", { name: "Devolverlo a su sitio" }).click();
   await expect(page.getByText("Has borrado este evento")).toHaveCount(0);
   await pulsarEnDev(page, "Simular una desconexión", "Calendario desconectado");
-  await page.goto("/");
+  await page.goto(PAGINA);
   await expect(page.getByText("Ahora mismo no se pueden pedir sesiones")).toBeVisible();
   await pulsarEnDev(page, "Volver a conectar", "Calendario conectado");
 });

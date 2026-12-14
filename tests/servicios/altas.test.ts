@@ -10,6 +10,7 @@ import {
 } from "@/servicios/altas";
 import { enviarPendientes, TOPE_AVISO, TOPE_CODIGOS } from "@/servicios/avisos";
 import { baseDe, contextoDe, leerAjustes, type Base } from "@/servicios/contexto";
+import { contar, MAX_POR_DIRECCION } from "@/servicios/frecuencia";
 import { faltaPorHacer } from "@/servicios/puesta";
 import { huecosLibres } from "@/servicios/reservas";
 import { GoogleFalso } from "../google-falso";
@@ -73,6 +74,20 @@ describe("entrar con Google", () => {
     expect(await sesionDe(await entrarConGoogle(base, { id: "g-manto", email: "personal@gmail.test" }))).toEqual({ estudio: PRIMERO, admin: false });
     await expect(unirGoogle(await contextoDe(db, estudio!), { id: "g-manto", email: "x@gmail.test" })).rejects.toThrow("ya es de otro estudio");
   });
+});
+
+it("si cambia quien administra, la sesión del anterior deja de servir para eso", async () => {
+  const r = await entrarConGoogle(base, { id: "g-a", email: "admin@ejemplo.test" });
+  vi.stubEnv("EMAIL_ADMIN", "nueva@ejemplo.test");
+  expect(await sesionDe(r)).toEqual({ estudio: null, admin: false });
+});
+
+it("frena a quien pide códigos sin parar, y lo olvida a la hora", () => {
+  const t = Date.now();
+  for (let i = 0; i < MAX_POR_DIRECCION; i++) expect(contar("1.2.3.4", t)).toBe(true);
+  expect(contar("1.2.3.4", t)).toBe(false);
+  expect(contar("5.6.7.8", t)).toBe(true);
+  expect(contar("1.2.3.4", t + 3_600_001)).toBe(true);
 });
 
 describe("lo que responde Google", () => {

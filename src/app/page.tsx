@@ -25,7 +25,9 @@ export default function Inicio() {
   return (
     <>
       <Barra estudio={SERVICIO}>
-        <CambiarTema corto />
+        <span className="max-sm:hidden">
+          <CambiarTema corto />
+        </span>
         <Link href="/panel" prefetch={false}>Entrar</Link>
       </Barra>
       <main>
@@ -84,6 +86,9 @@ export default function Inicio() {
         <p className="flex flex-wrap gap-x-6">
           <Link href="/privacidad">Privacidad</Link>
           <Link href="/condiciones">Condiciones</Link>
+          <span className="sm:hidden">
+            <CambiarTema />
+          </span>
         </p>
       </footer>
     </>

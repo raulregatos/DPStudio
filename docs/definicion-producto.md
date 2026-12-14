@@ -35,7 +35,7 @@ Eso le cuesta en tres sitios **[supuesto]**:
 | Horas de estudio con el productor presente | Alquiler de sala y encargos sin cita (mezcla, máster, beats) |
 | Instagram como canal de entrada y de conversación | WhatsApp y bot conversacional |
 | Aprobación manual y señal opcional | Pago con tarjeta y facturación |
-| Un productor, una sala, un Google Calendar | Varias salas o productores, otros calendarios, app nativa |
+| Por estudio: un productor, una sala, un Google Calendar | Varias salas, otros calendarios, app nativa |
 
 ---
 
@@ -338,7 +338,7 @@ No hay datos previos del productor, así que el primer mes de uso servirá como 
 
 ## 11. Decisión tomada
 
-Se construye una **herramienta propia para un solo productor**. La primera versión funciona en local, con calendario y email simulados. Instrucciones y pasos para publicarla: [README](../README.md).
+Se empezó como una **herramienta propia para un solo productor**. Desde el 14 de diciembre de 2026 sirve para varios, cada uno con su página y sus datos. La primera versión funciona en local, con calendario y email simulados. Instrucciones y pasos para publicarla: [README](../README.md).
 
 Consecuencias:
 - Si más adelante entran otros estudios, habrá que rehacer parte de los datos y del acceso.
