@@ -5,7 +5,7 @@
    Los errores van en negro para que no se confundan con la marca.
    En oscuro, papel y tinta se cambian el sitio y el rojo se queda. Los colores van siempre por su papel, nunca a mano. */
 :root {
-  color-scheme: light;
+  color-scheme: only light; /* «only»: que el navegador tampoco lo oscurezca por su cuenta. */
 }
 @theme {
   --color-papel: #ffffff;
@@ -27,24 +27,7 @@
   --ease-sale: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-/* Sin elegir nada, manda el dispositivo. Las dos listas son iguales. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema="claro"]) {
-    color-scheme: dark;
-    --color-papel: #121212;
-    --color-tinta: #f2f2f2;
-    --color-tinta-viva: #cfcfcf;
-    --color-linea: #6e6e6e;
-    --color-tenue: #a6a6a6;
-    --color-apagado: #5f5f5f;
-    --color-gris: #282828;
-    --color-hora: #2b2b2b;
-    --color-trama: #666666;
-    --color-trama-fondo: #1c1c1c;
-    --color-rojo-letra: #ff6257;
-    --color-rojo-letra-viva: #ff8a81;
-  }
-}
+/* Solo si se elige con el botón: el modo del dispositivo no cambia nada. */
 :root[data-tema="oscuro"] {
   color-scheme: dark;
   --color-papel: #121212;
@@ -262,17 +245,9 @@
       letter-spacing: 0.06em;
     }
   }
-  /* El servidor no sabe qué prefiere el dispositivo: están los dos nombres y se ve el que toca. */
+  /* Están los dos nombres y se ve el que toca, sin esperar a React. */
   .tema-claro {
     display: none;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-tema="claro"]) .tema-oscuro {
-      display: none;
-    }
-    :root:not([data-tema="claro"]) .tema-claro {
-      display: inline;
-    }
   }
   :root[data-tema="oscuro"] .tema-oscuro {
     display: none;

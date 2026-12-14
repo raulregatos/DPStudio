@@ -5,17 +5,11 @@ const fondo = (page: Page) => page.evaluate(() => getComputedStyle(document.body
 const CLARO = "rgb(255, 255, 255)";
 const OSCURO = "rgb(18, 18, 18)";
 
-test("el color sigue al dispositivo hasta que se elige otro, y entonces se recuerda", async ({ page }) => {
+test("siempre empieza en claro; el oscuro se elige y se recuerda", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 }); // En el móvil, el botón de desarrollo de Next.js lo tapa.
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
-  expect(await fondo(page)).toBe(OSCURO);
-  await page.getByRole("button", { name: "Modo claro" }).click();
-  expect(await fondo(page)).toBe(CLARO);
-  await page.reload();
-  expect(await fondo(page)).toBe(CLARO);
-
-  await page.emulateMedia({ colorScheme: "light" });
+  expect(await fondo(page)).toBe(CLARO); // Aunque el dispositivo esté en oscuro.
   await page.getByRole("button", { name: "Modo oscuro" }).click();
   await page.reload();
   expect(await fondo(page)).toBe(OSCURO);
@@ -28,11 +22,12 @@ test("el color sigue al dispositivo hasta que se elige otro, y entonces se recue
   expect(await fondo(page)).toBe(CLARO);
 });
 
-test("en oscuro, los textos se leen", async ({ page }) => {
+test("en oscuro, los textos se leen", async ({ page, context, baseURL }) => {
   await pulsarEnDev(page, "Vaciar los datos de prueba", "Todo vacío");
-  await page.emulateMedia({ colorScheme: "dark" });
+  await context.addCookies([{ name: "tema", value: "oscuro", url: baseURL! }]);
   await page.goto("/");
   await expect(page.locator(".cal-zona")).toBeVisible();
+  expect(await fondo(page)).toBe(OSCURO);
   const flojos = () =>
     page.evaluate(() => {
       const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
