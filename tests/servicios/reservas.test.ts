@@ -2,10 +2,11 @@ import { eq } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { beforeEach, describe, expect, it } from "vitest";
 import { esSolape } from "@/db";
-import { baseNueva } from "./base";
+import { baseNueva, PRIMERO } from "./base";
+import { claveCaido } from "@/integraciones/calendario";
 import { ajustes, calendarioSimulado, clientes, correos, entorno, reservas, tiposSesion } from "@/db/esquema";
 import { sumarHoras } from "@/dominio/plazos";
-import { entrar, pedirCodigo, pedirEnlace, rutaSegura, salir, sesionValida } from "@/servicios/acceso";
+import { entrar, pedirCodigo, pedirEnlace, rutaSegura, salir, leerSesion } from "@/servicios/acceso";
 import { leerTokenReserva, tokenReserva } from "@/servicios/claves";
 import { contextoDe, type Ctx } from "@/servicios/contexto";
 import { solicitudCompleta } from "@/servicios/formularios";
@@ -21,7 +22,7 @@ const en = (ahora: Date): Ctx => ({ ...base, ahora });
 const tras = (h: number) => en(sumarHoras(HOY, h));
 
 beforeEach(async () => {
-  base = { ...(await contextoDe(await baseNueva())), ahora: HOY };
+  base = { ...(await contextoDe(await baseNueva(), PRIMERO)), ahora: HOY };
 });
 
 async function codigoPara(ctx: Ctx, email: string) {
@@ -94,7 +95,7 @@ describe("solicitud", () => {
 
   it("rechaza horas que no se ofrecen y eventos apuntados a mano", async () => {
     await expect(pedir(base, "a@x.test", madrid("2027-01-21T23:00"))).rejects.toThrow("acaba de ocuparse");
-    await base.db.insert(calendarioSimulado).values({ titulo: "Dentista", inicio: JUEVES_16, fin: sumarHoras(JUEVES_16, 1) });
+    await base.db.insert(calendarioSimulado).values({ estudioId: PRIMERO, titulo: "Dentista", inicio: JUEVES_16, fin: sumarHoras(JUEVES_16, 1) });
     await expect(pedir(base, "a@x.test")).rejects.toThrow("acaba de ocuparse");
   });
 
@@ -117,7 +118,7 @@ describe("solicitud", () => {
   });
 
   it("sin calendario no se aceptan solicitudes, y se avisa una vez al día", async () => {
-    await base.db.insert(entorno).values({ clave: "calendario_caido", valor: "1" });
+    await base.db.insert(entorno).values({ clave: claveCaido(PRIMERO), valor: "1" });
     await expect(huecosLibres(base, 120)).rejects.toThrow("calendario");
     await expect(pedir(base, "a@x.test")).rejects.toThrow("calendario");
     await ejecutarTareas(base);
@@ -170,7 +171,7 @@ describe("respuesta del productor", () => {
 
   it("avisa si hay otro evento a esa hora antes de confirmar", async () => {
     const r = await pedir(base, "a@x.test");
-    await base.db.insert(calendarioSimulado).values({ titulo: "Dentista", inicio: JUEVES_16, fin: sumarHoras(JUEVES_16, 1) });
+    await base.db.insert(calendarioSimulado).values({ estudioId: PRIMERO, titulo: "Dentista", inicio: JUEVES_16, fin: sumarHoras(JUEVES_16, 1) });
     await expect(ejecutar(tras(1), r.id, { tipo: "confirmar" })).rejects.toThrow("Ya tienes algo en tu calendario");
     await expect(ejecutar(tras(1), r.id, { tipo: "confirmar" }, { conflictoVisto: true })).resolves.toBeTruthy();
   });
@@ -241,10 +242,10 @@ describe("tarea periódica", () => {
 
   it("recupera el calendario cuando vuelve la conexión", async () => {
     const r = await pedir(base, "a@x.test");
-    await base.db.insert(entorno).values({ clave: "calendario_caido", valor: "1" });
+    await base.db.insert(entorno).values({ clave: claveCaido(PRIMERO), valor: "1" });
     await ejecutar(tras(1), r.id, { tipo: "rechazar", motivo: null });
     expect((await leer(r.id)).calendarioPendiente).toBe(true);
-    await base.db.delete(entorno).where(eq(entorno.clave, "calendario_caido"));
+    await base.db.delete(entorno).where(eq(entorno.clave, claveCaido(PRIMERO)));
     await ejecutarTareas(tras(1));
     expect(await base.db.select().from(calendarioSimulado)).toHaveLength(0);
   });
@@ -280,12 +281,12 @@ describe("acceso", () => {
     expect(await enlace("intruso@x.test")).toBeNull();
     const token = (await enlace())!.searchParams.get("token")!;
     const sesion = await entrar(base, token);
-    expect(await sesionValida(base, sesion)).toBe(true);
-    expect(await sesionValida(base, "otra")).toBe(false);
-    expect(await sesionValida(tras(24 * 91), sesion)).toBe(false);
+    expect(await leerSesion(base, sesion)).toEqual({ estudio: PRIMERO, admin: false });
+    expect(await leerSesion(base, "otra")).toBeNull();
+    expect(await leerSesion(tras(24 * 91), sesion)).toBeNull();
     await expect(entrar(base, token)).rejects.toThrow("ya se ha usado");
     await salir(base, sesion);
-    expect(await sesionValida(base, sesion)).toBe(false);
+    expect(await leerSesion(base, sesion)).toBeNull();
   });
   it("el enlace caduca", async () => {
     const token = (await enlace())!.searchParams.get("token")!;

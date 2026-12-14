@@ -1,62 +1,89 @@
 import type { Metadata } from "next";
-import { leerPortada, leerTipos } from "@/servicios/ajustes";
-import { crearContexto, esPrueba, leerAjustes } from "@/servicios/contexto";
-import { condicionesVigentes } from "@/servicios/reservas";
+import Link from "next/link";
+import { DateTime } from "luxon";
+import { accionGoogle } from "@/app/entrar/acciones";
 import { Barra } from "@/componentes/barra";
+import { BotonGoogle } from "@/componentes/boton-google";
+import { Muestra } from "@/componentes/muestra";
 import { CambiarTema } from "@/componentes/tema";
-import { enlaceChat, enlacePerfil } from "@/servicios/avisos";
-import { Solicitud } from "./solicitud";
+import { SERVICIO } from "@/dominio/servicio";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = {
+  title: `${SERVICIO}: reservas para productores musicales`,
+  description: "Una página donde tus artistas ven tus huecos y te piden hora de estudio. Tú decides a quién aceptas.",
+};
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { db } = await crearContexto();
-  const { estudio } = await leerAjustes(db);
-  return { title: `Reservar en ${estudio}` };
-}
+/** Cinco días de trabajo seguidos, desde el próximo lunes. */
+const semana = () => {
+  const lunes = DateTime.now().setZone("Europe/Madrid").startOf("week").plus({ weeks: 1 });
+  return Array.from({ length: 5 }, (_, i) => lunes.plus({ days: i }).toISODate()!);
+};
 
-export default async function Inicio() {
-  const ctx = await crearContexto();
-  const a = await leerAjustes(ctx.db);
-  const [tipos, foto] = await Promise.all([leerTipos(ctx), leerPortada(ctx)]);
+/** Para productores. Google la lee para verificar la aplicación: tiene que contar qué hace y para qué pide el calendario. */
+export default function Inicio() {
   return (
     <>
-      <Solicitud
-        cabecera={
-          <Barra estudio={a.estudio} inicio izquierda={<a href="#reservar">Reservar</a>}>
-            {/* En el móvil no cabe arriba: va en el pie. */}
-            <span className="max-sm:hidden">
-              <CambiarTema corto />
-            </span>
-            {a.instagram && (
-              <a href={enlacePerfil(a.instagram)} target="_blank" rel="noreferrer">
-                Instagram
-              </a>
-            )}
-          </Barra>
-        }
-        tipos={tipos.map(({ id, nombre, precioHora }) => ({ id, nombre, precioHora }))}
-        productor={a.productor || a.estudio}
-        foto={foto}
-        enlace={a.enlaceUrl ? { texto: a.enlaceTexto, url: a.enlaceUrl } : null}
-        condiciones={condicionesVigentes(a)}
-        zona={a.reglas.zona}
-        horario={a.reglas.horario}
-        minimo={a.reglas.duracionMinH * 60}
-        maximo={a.reglas.duracionMaxH * 60}
-      />
+      <Barra estudio={SERVICIO}>
+        <CambiarTema corto />
+        <Link href="/panel" prefetch={false}>Entrar</Link>
+      </Barra>
+      <main>
+        <div className="servicio">
+          <div className="servicio-texto">
+            <h1>Reservas para productores musicales</h1>
+            <p>
+              Tus artistas ven tus huecos y te piden hora desde un enlace. Tú aceptas o no, y la sesión se apunta en tu
+              Google Calendar.
+            </p>
+            <BotonGoogle accion={accionGoogle.bind(null, "/panel")} />
+            <p className="text-tenue">Está en pruebas: para abrir un estudio nuevo hace falta una invitación.</p>
+          </div>
+          <Muestra fechas={semana()} />
+        </div>
+
+        <ol className="servicio-pasos">
+          <li>
+            <h2>Pones tu enlace en Instagram</h2>
+            <p>Quien te escribe para grabar ve qué horas tienes libres, sin registrarse y sin preguntarte.</p>
+          </li>
+          <li>
+            <h2>Te llega la solicitud</h2>
+            <p>Con su Instagram, lo que quiere hacer y si ya ha venido antes. La aceptas, propones otra hora o la rechazas.</p>
+          </li>
+          <li>
+            <h2>Se encarga de lo demás</h2>
+            <p>Le confirma por email, le recuerda la sesión y te guarda la hora para que nadie más la pida.</p>
+          </li>
+        </ol>
+
+        <section className="servicio-google">
+          <h2>Qué usa de tu cuenta de Google</h2>
+          <ul>
+            <li>
+              <strong>Tu email,</strong> para saber quién eres al entrar.
+            </li>
+            <li>
+              <strong>A qué horas estás ocupado,</strong> para no ofrecerlas. No puede ver qué tienes, con quién ni dónde.
+            </li>
+            <li>
+              <strong>Un calendario nuevo, «Sesiones»,</strong> que crea para apuntar tus reservas. Es el único que puede
+              cambiar.
+            </li>
+          </ul>
+          <p>
+            Lo quitas cuando quieras.{" "}
+            <Link className="enlace" href="/privacidad">
+              Todo sobre la privacidad
+            </Link>
+          </p>
+        </section>
+      </main>
       <footer className="pie">
-        <p className="flex min-h-11 items-center">© {a.estudio}{esPrueba() && ". Versión de prueba"}</p>
+        <p className="flex min-h-11 items-center">{SERVICIO}</p>
         <p className="flex flex-wrap gap-x-6">
-          {a.instagram && (
-            <a href={enlaceChat(a.instagram)} target="_blank" rel="noreferrer">
-              Contacto por Instagram
-            </a>
-          )}
-          <a href="/privacidad">Privacidad</a>
-          <span className="sm:hidden">
-            <CambiarTema />
-          </span>
+          <Link href="/privacidad">Privacidad</Link>
+          <Link href="/condiciones">Condiciones</Link>
         </p>
       </footer>
     </>

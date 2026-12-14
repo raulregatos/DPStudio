@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Barra } from "@/componentes/barra";
 import { FichaReserva } from "@/componentes/ficha-reserva";
-import { leerTokenReserva } from "@/servicios/claves";
-import { crearContexto, leerAjustes } from "@/servicios/contexto";
+import { leerAjustes } from "@/servicios/contexto";
+import { abrirEnlace } from "@/servicios/enlaces";
 import { accionDirecta } from "./acciones";
 
 export const dynamic = "force-dynamic";
@@ -11,14 +11,14 @@ export const metadata: Metadata = { title: "Responder a la solicitud", robots: {
 
 /** Abrirla nunca cambia nada: los filtros de correo visitan los enlaces. */
 export default async function Responder({ params }: { params: Promise<{ token: string }> }) {
-  const ctx = await crearContexto();
   const { token } = await params;
-  const id = leerTokenReserva(ctx.secreto, token, "responder");
-  if (!id) notFound();
-  const { estudio } = await leerAjustes(ctx.db);
+  const enlace = await abrirEnlace(token, "responder");
+  if (!enlace) notFound();
+  const { ctx, id } = enlace;
+  const { estudio, slug } = await leerAjustes(ctx);
   return (
     <>
-      <Barra estudio={estudio} />
+      <Barra estudio={estudio} href={`/${slug}`} />
       <main className="pagina">
         <FichaReserva ctx={ctx} id={id} accion={(nombre) => accionDirecta.bind(null, token, nombre)} directo />
       </main>

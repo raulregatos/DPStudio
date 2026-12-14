@@ -1,9 +1,8 @@
-import { eq } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/db";
-import { baseNueva } from "./base";
-import { calendarioSimulado, clientes, correos, entorno, reservas } from "@/db/esquema";
+import { baseNueva, PRIMERO } from "./base";
+import { ajustes, calendarioSimulado, clientes, correos, reservas } from "@/db/esquema";
 import { cifrar, descifrar } from "@/integraciones/google";
 import { ocupados, sincronizar } from "@/servicios/agenda";
 import { desconectar, empezarConexion, estadoConexion, terminarConexion } from "@/servicios/conexion";
@@ -20,7 +19,7 @@ const FIN = madrid("2027-01-21T18:00");
 let google: GoogleFalso;
 let db: Db;
 let ctx: Ctx;
-const renovar = async () => (ctx = { ...(await contextoDe(db)), ahora: HOY });
+const renovar = async () => (ctx = { ...(await contextoDe(db, PRIMERO)), ahora: HOY });
 
 beforeEach(async () => {
   google = new GoogleFalso();
@@ -44,11 +43,11 @@ async function conectar() {
   await renovar();
 }
 async function reserva(estado: "solicitada" | "confirmada" = "confirmada") {
-  const [c] = await db.insert(clientes).values({ email: "a@x.test", nombre: "Ana", instagram: "ana", creadoEn: HOY }).returning();
+  const [c] = await db.insert(clientes).values({ estudioId: PRIMERO, email: "a@x.test", nombre: "Ana", instagram: "ana", creadoEn: HOY }).returning();
   const [r] = await db
     .insert(reservas)
     .values({
-      clienteId: c.id, tipoNombre: "Grabación", descripcion: "Voz", condicionesAceptadas: "-", cancelacionGratisH: 48,
+      estudioId: PRIMERO, clienteId: c.id, tipoNombre: "Grabación", descripcion: "Voz", condicionesAceptadas: "-", cancelacionGratisH: 48,
       estado, inicio: INICIO, fin: FIN, finBloqueo: madrid("2027-01-21T18:30"), plazoDesde: HOY,
       venceEn: estado === "solicitada" ? madrid("2027-01-12T10:00") : null, confirmadaEn: estado === "confirmada" ? HOY : null, creadaEn: HOY,
     })
@@ -62,12 +61,13 @@ const horas = async (fecha: string) =>
 const a_las = (d: string, h: string) => ({ dateTime: `${d}T${h}:00+01:00` });
 
 describe("conexión", () => {
-  it("pide un permiso duradero y solo el de eventos propios", () => {
-    const { url, estado } = empezarConexion(ctx);
+  it("pide un permiso duradero, y solo saber cuándo está ocupado y un calendario propio", async () => {
+    const { url, estado } = await empezarConexion(ctx);
     const q = new URL(url).searchParams;
     expect(Object.fromEntries(q)).toMatchObject({
       access_type: "offline", prompt: "consent", state: estado, response_type: "code",
-      scope: "https://www.googleapis.com/auth/calendar.events.owned",
+      scope: "openid email https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/calendar.app.created",
+      login_hint: "productor@ejemplo.test",
       redirect_uri: "http://localhost:3000/panel/calendario/vuelta",
     });
   });
@@ -75,9 +75,9 @@ describe("conexión", () => {
   it("guarda el permiso cifrado y lleva a Google las reservas activas", async () => {
     const r = await reserva();
     await conectar();
-    expect(await estadoConexion(ctx)).toEqual({ tipo: "conectado", nombre: "alex@gmail.test" });
-    const [g] = await db.select().from(entorno).where(eq(entorno.clave, "google_permiso"));
-    expect(g.valor).not.toContain("permiso");
+    expect(await estadoConexion(ctx)).toEqual({ tipo: "conectado", cuenta: "alex@gmail.test", calendario: "Sesiones · MANTOTHEPLUGG" });
+    expect((await db.select().from(ajustes))[0].googlePermiso).not.toContain("permiso");
+    expect(google.enPrincipal()).toEqual([]);
     // Las tareas de conexión usan el reloj real, anterior a la sesión.
     expect(google.vivos()).toMatchObject([
       { id: r.id.replaceAll("-", ""), summary: "@ana · Grabación", description: expect.stringContaining(`/panel/reservas/${r.id}`) },
@@ -85,7 +85,7 @@ describe("conexión", () => {
   });
 
   it("no conecta si falta el permiso o el código no vale", async () => {
-    await expect(terminarConexion(ctx, "parcial")).rejects.toThrow("Falta el permiso");
+    await expect(terminarConexion(ctx, "parcial")).rejects.toThrow("Faltan permisos");
     await expect(terminarConexion(ctx, "malo")).rejects.toThrow("invalid_grant");
     expect((await estadoConexion(ctx)).tipo).toBe("prueba");
   });
@@ -148,9 +148,10 @@ describe("disponibilidad con Google", () => {
     expect((await horas("2027-01-22"))[0]).toBe("11:00");
   });
 
-  it("lee todas las páginas", async () => {
+  it("lee todas las páginas de su calendario de sesiones, y lo que apunte ahí a mano también quita huecos", async () => {
     google.porPagina = 2;
-    for (let d = 18; d <= 22; d++) google.anotar({ start: a_las(`2027-01-${d}`, "11:00"), end: a_las(`2027-01-${d}`, "21:00") });
+    const [calendario] = google.calendarios;
+    for (let d = 18; d <= 22; d++) google.anotar({ calendario, start: a_las(`2027-01-${d}`, "11:00"), end: a_las(`2027-01-${d}`, "21:00") });
     for (let d = 18; d <= 22; d++) expect(await horas(`2027-01-${d}`)).toEqual([]);
   });
 
@@ -204,6 +205,56 @@ describe("reservas en Google", () => {
     expect((await db.select().from(reservas))[0].desajuste).toBe("movido");
     expect(await horas("2027-01-22")).toEqual([]);
     expect(await horas("2027-01-21")).not.toContain("16:00");
+  });
+});
+
+describe("el calendario de sesiones", () => {
+  it("si lo borra, se hace otro y vuelven las reservas", async () => {
+    await conectar();
+    const r = await reserva();
+    await sincronizar(ctx, r.id);
+    google.calendarios.clear();
+    await expect(huecosLibres(ctx, 120)).rejects.toThrow("Falta el calendario");
+    await renovar();
+    await ejecutarTareas(ctx);
+    await renovar();
+    expect(google.calendarios.size).toBe(1);
+    expect(google.vivos()).toMatchObject([{ summary: "@ana · Grabación" }]);
+    expect((await huecosLibres(ctx, 120)).length).toBeGreaterThan(0);
+    expect(await db.select().from(correos)).toEqual([]);
+  });
+
+  it("al volver a conectar la misma cuenta, sigue con el mismo", async () => {
+    await conectar();
+    await conectar();
+    expect(google.calendarios.size).toBe(1);
+  });
+
+  it("quien conectó con los permisos de antes tiene que volver a conectar, y sus sesiones cambian de sitio", async () => {
+    const r = await reserva();
+    google.permisos.add("permiso-antiguo");
+    await db.update(ajustes).set({ googlePermiso: cifrar({ id: "cliente", secreto: "secreto" }, "permiso-antiguo") });
+    google.anotar({
+      id: r.id.replaceAll("-", ""), summary: "Ana · Grabación", start: { dateTime: INICIO.toISOString() }, end: { dateTime: FIN.toISOString() },
+      extendedProperties: { private: { reservaId: r.id } },
+    });
+    google.anotar({ summary: "Dentista", start: a_las("2027-01-22", "12:00"), end: a_las("2027-01-22", "13:00") });
+    await renovar();
+    expect((await estadoConexion(ctx)).tipo).toBe("renovar");
+    await expect(huecosLibres(ctx, 120)).rejects.toThrow("Vuelve a conectar");
+    await conectar();
+    expect(google.enPrincipal()).toMatchObject([{ summary: "Dentista" }]);
+    expect(google.vivos()).toMatchObject([{ summary: "@ana · Grabación" }]);
+  });
+
+  it("si Google no dice cuándo está ocupado, no se ofrece nada", async () => {
+    await conectar();
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", async (u: string, o: RequestInit) =>
+      u.endsWith("/freeBusy") ? Response.json({ calendars: { primary: { errors: [{ reason: "notFound" }], busy: [] } } }) : real(u, o),
+    );
+    await expect(huecosLibres(ctx, 120)).rejects.toThrow("No hay conexión");
+    vi.unstubAllGlobals();
   });
 });
 

@@ -3,10 +3,7 @@ export default function NoEncontrada() {
     <main className="pagina grid content-start gap-5">
       <h1>No encontramos esta página</h1>
       <p>Si vienes de un email, abre el enlace desde el propio mensaje o cópialo entero.</p>
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-      <a className="boton w-fit" href="/">
-        Reservar
-      </a>
+      <p>Si buscas un estudio, revisa que la dirección esté bien escrita.</p>
     </main>
   );
 }

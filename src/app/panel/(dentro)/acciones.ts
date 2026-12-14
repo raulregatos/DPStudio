@@ -6,13 +6,13 @@ import type { Respuesta } from "@/componentes/formulario";
 import { salir } from "@/servicios/acceso";
 import { leerAccion } from "@/servicios/acciones-productor";
 import { esUuid } from "@/servicios/claves";
-import { crearContexto } from "@/servicios/contexto";
+import { crearBase } from "@/servicios/contexto";
 import { mensajeDeError } from "@/servicios/formularios";
 import { DatosNoValidos, ejecutar, recrear, restaurarEvento } from "@/servicios/reservas";
 import { borrarCookie, contextoDelProductor, leerCookie } from "@/servicios/sesion-web";
 
 export async function accionSalir() {
-  await salir(await crearContexto(), await leerCookie());
+  await salir(await crearBase(), await leerCookie());
   await borrarCookie();
   redirect("/panel/entrar");
 }

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  boolean, check, customType, index, integer, jsonb, pgTable, text, timestamp, uuid,
+  boolean, check, customType, foreignKey, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 import type { Estado, Reglas } from "@/dominio/tipos";
 import type { Causa, DestinoSenal } from "@/dominio/transiciones";
@@ -12,11 +12,27 @@ const bytes = customType<{ data: Buffer; driverData: Uint8Array }>({
   fromDriver: (v) => Buffer.from(v),
 });
 
-/** Una sola fila: la herramienta es para un único productor. */
+/** Una fila por estudio. Todo lo demás cuelga de ella: al borrarla, se borra. */
 export const ajustes = pgTable(
   "ajustes",
   {
-    id: integer("id").primaryKey().default(1),
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    /** Su dirección en la web: dominio/slug. No cambia, porque estará en su bio. */
+    slug: text("slug").notNull().unique(),
+    /** Su cuenta de Google, con la que entra. El email puede cambiar; esto, no. */
+    googleId: text("google_id").unique(),
+    /** Permiso para su calendario, cifrado. */
+    googlePermiso: text("google_permiso"),
+    /** El calendario «Sesiones» que la web creó en su cuenta, y qué cuenta es. */
+    calendarioId: text("calendario_id"),
+    calendarioCuenta: text("calendario_cuenta"),
+    creadoEn: fecha("creado_en").notNull().defaultNow(),
+    ultimaEntradaEn: fecha("ultima_entrada_en"),
+    /** Lo cierra quien administra la web: no se aceptan solicitudes nuevas. */
+    suspendidoEn: fecha("suspendido_en"),
+    /** Qué condiciones del servicio aceptó y cuándo. */
+    condicionesServicio: text("condiciones_servicio"),
+    condicionesServicioEn: fecha("condiciones_servicio_en"),
     estudio: text("estudio").notNull(),
     productor: text("productor").notNull(),
     emailProductor: text("email_productor").notNull(),
@@ -36,46 +52,59 @@ export const ajustes = pgTable(
     /** Ya no se usa: los emails no se editan. Se conserva lo que hubiera. */
     textos: jsonb("textos").$type<Record<string, { asunto: string; cuerpo: string }>>().notNull().default({}),
   },
-  (t) => [check("ajustes_una_fila", sql`${t.id} = 1`)],
+  (t) => [
+    check("ajustes_slug", sql`${t.slug} ~ '^[a-z0-9][a-z0-9_-]{2,39}$'`),
+    uniqueIndex("ajustes_email").on(sql`lower(${t.emailProductor})`),
+  ],
 );
+
+const estudioId = () => integer("estudio_id").notNull().references(() => ajustes.id, { onDelete: "cascade" });
 
 /** La foto de su página. Aparte de los ajustes, que se leen a todas horas. */
-export const portada = pgTable(
-  "portada",
+export const portada = pgTable("portada", {
+  estudioId: integer("id").primaryKey().references(() => ajustes.id, { onDelete: "cascade" }),
+  tipo: text("tipo").$type<"image/jpeg" | "image/webp">().notNull(),
+  datos: bytes("datos").notNull(),
+  ancho: integer("ancho").notNull(),
+  alto: integer("alto").notNull(),
+  /** Cambia con la foto: así el navegador puede guardarla para siempre. */
+  version: text("version").notNull(),
+});
+
+export const tiposSesion = pgTable(
+  "tipos_sesion",
   {
-    id: integer("id").primaryKey().default(1),
-    tipo: text("tipo").$type<"image/jpeg" | "image/webp">().notNull(),
-    datos: bytes("datos").notNull(),
-    ancho: integer("ancho").notNull(),
-    alto: integer("alto").notNull(),
-    /** Cambia con la foto: así el navegador puede guardarla para siempre. */
-    version: text("version").notNull(),
+    id: uuid("id").primaryKey().defaultRandom(),
+    estudioId: estudioId(),
+    nombre: text("nombre").notNull(),
+    /** Céntimos por hora. Nulo: no se muestra precio. */
+    precioHora: integer("precio_hora"),
+    activo: boolean("activo").notNull().default(true),
+    orden: integer("orden").notNull().default(0),
   },
-  (t) => [check("portada_una_fila", sql`${t.id} = 1`)],
+  (t) => [index("tipos_sesion_estudio").on(t.estudioId)],
 );
 
-export const tiposSesion = pgTable("tipos_sesion", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  nombre: text("nombre").notNull(),
-  /** Céntimos por hora. Nulo: no se muestra precio. */
-  precioHora: integer("precio_hora"),
-  activo: boolean("activo").notNull().default(true),
-  orden: integer("orden").notNull().default(0),
-});
-
-export const clientes = pgTable("clientes", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  email: text("email").notNull().unique(),
-  nombre: text("nombre").notNull(),
-  instagram: text("instagram").notNull(),
-  creadoEn: fecha("creado_en").notNull(),
-});
+/** Cada estudio tiene los suyos: la misma persona en dos estudios son dos clientes que no se conocen. */
+export const clientes = pgTable(
+  "clientes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    estudioId: estudioId(),
+    email: text("email").notNull(),
+    nombre: text("nombre").notNull(),
+    instagram: text("instagram").notNull(),
+    creadoEn: fecha("creado_en").notNull(),
+  },
+  (t) => [unique("clientes_estudio_email").on(t.estudioId, t.email), unique("clientes_estudio_id").on(t.estudioId, t.id)],
+);
 
 export const reservas = pgTable(
   "reservas",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    clienteId: uuid("cliente_id").notNull().references(() => clientes.id, { onDelete: "cascade" }),
+    estudioId: estudioId(),
+    clienteId: uuid("cliente_id").notNull(),
     tipoSesionId: uuid("tipo_sesion_id").references(() => tiposSesion.id, { onDelete: "set null" }),
     tipoNombre: text("tipo_nombre").notNull(),
     precioHora: integer("precio_hora"),
@@ -115,7 +144,9 @@ export const reservas = pgTable(
   },
   (t) => [
     check("reservas_orden", sql`${t.inicio} < ${t.fin} and ${t.fin} <= ${t.finBloqueo}`),
-    index("reservas_estado_inicio").on(t.estado, t.inicio),
+    // El cliente tiene que ser del mismo estudio: lo impide la base de datos, no solo el código.
+    foreignKey({ name: "reservas_cliente_del_estudio", columns: [t.estudioId, t.clienteId], foreignColumns: [clientes.estudioId, clientes.id] }).onDelete("cascade"),
+    index("reservas_estudio_estado_inicio").on(t.estudioId, t.estado, t.inicio),
     index("reservas_cliente").on(t.clienteId),
   ],
 );
@@ -136,6 +167,8 @@ export const correos = pgTable(
   "correos",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    /** Nulo: es del servicio, no de un estudio. */
+    estudioId: integer("estudio_id").references(() => ajustes.id, { onDelete: "cascade" }),
     /** Evita enviar dos veces el mismo aviso. */
     clave: text("clave").notNull().unique(),
     reservaId: uuid("reserva_id").references(() => reservas.id, { onDelete: "cascade" }),
@@ -153,6 +186,8 @@ export const codigosAcceso = pgTable(
   "codigos_acceso",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    /** Nulo: entra quien administra la web, que puede no tener estudio. */
+    estudioId: integer("estudio_id").references(() => ajustes.id, { onDelete: "cascade" }),
     uso: text("uso").$type<"cliente" | "productor">().notNull(),
     email: text("email").notNull(),
     hash: text("hash").notNull(),
@@ -161,18 +196,38 @@ export const codigosAcceso = pgTable(
     intentos: integer("intentos").notNull().default(0),
     usadoEn: fecha("usado_en"),
   },
-  (t) => [index("codigos_email").on(t.uso, t.email, t.creadoEn)],
+  (t) => [index("codigos_email").on(t.estudioId, t.uso, t.email, t.creadoEn)],
 );
 
 export const sesionesProductor = pgTable("sesiones_productor", {
   hash: text("hash").primaryKey(),
+  /** De quién es el panel que abre. Nulo: solo administra la web. */
+  estudioId: integer("estudio_id").references(() => ajustes.id, { onDelete: "cascade" }),
+  admin: boolean("admin").notNull().default(false),
   caducaEn: fecha("caduca_en").notNull(),
+});
+
+/** Un enlace de un solo uso para abrir un estudio. */
+export const invitaciones = pgTable("invitaciones", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  hash: text("hash").notNull().unique(),
+  /** Para quién es. Solo lo ve quien administra. */
+  nota: text("nota").notNull(),
+  creadaEn: fecha("creada_en").notNull(),
+  caducaEn: fecha("caduca_en").notNull(),
+  /** Con qué cuenta de Google la ha abierto, mientras elige su dirección. */
+  googleId: text("google_id"),
+  email: text("email"),
+  altaHash: text("alta_hash").unique(),
+  usadaEn: fecha("usada_en"),
+  estudioId: integer("estudio_id").references(() => ajustes.id, { onDelete: "set null" }),
 });
 
 /** Sustituye a Google Calendar mientras la herramienta funciona en local. */
 export const calendarioSimulado = pgTable("calendario_simulado", {
   /** Los eventos de una reserva usan el id de la reserva: guardar dos veces no duplica. */
   id: uuid("id").primaryKey().defaultRandom(),
+  estudioId: estudioId(),
   titulo: text("titulo").notNull(),
   inicio: fecha("inicio").notNull(),
   fin: fecha("fin").notNull(),

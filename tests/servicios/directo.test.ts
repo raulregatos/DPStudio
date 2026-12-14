@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vitest";
 import { accionDirecta } from "@/app/responder/[token]/acciones";
-import { baseNueva } from "./base";
+import { baseNueva, PRIMERO } from "./base";
 import { clientes, reservas } from "@/db/esquema";
 import { HORA } from "@/dominio/plazos";
 import { tokenReserva, type UsoEnlace } from "@/servicios/claves";
@@ -11,20 +11,20 @@ const actual = vi.hoisted(() => ({ ctx: null as unknown }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/servicios/contexto", async (original) => ({
   ...(await original<typeof import("@/servicios/contexto")>()),
-  crearContexto: async () => actual.ctx,
+  crearBase: async () => actual.ctx,
 }));
 
 let ctx: Ctx;
 let id: string;
 beforeEach(async () => {
-  ctx = await contextoDe(await baseNueva());
+  ctx = await contextoDe(await baseNueva(), PRIMERO);
   actual.ctx = ctx;
   const inicio = new Date(Math.ceil(ctx.ahora.getTime() / HORA) * HORA + 100 * HORA);
-  const [c] = await ctx.db.insert(clientes).values({ email: "a@x.test", nombre: "Ana", instagram: "ana", creadoEn: ctx.ahora }).returning();
+  const [c] = await ctx.db.insert(clientes).values({ estudioId: PRIMERO, email: "a@x.test", nombre: "Ana", instagram: "ana", creadoEn: ctx.ahora }).returning();
   const [r] = await ctx.db
     .insert(reservas)
     .values({
-      clienteId: c.id, tipoNombre: "Grabación", descripcion: "", condicionesAceptadas: "-", cancelacionGratisH: 48, estado: "solicitada",
+      estudioId: PRIMERO, clienteId: c.id, tipoNombre: "Grabación", descripcion: "", condicionesAceptadas: "-", cancelacionGratisH: 48, estado: "solicitada",
       inicio, fin: new Date(inicio.getTime() + 2 * HORA), finBloqueo: new Date(inicio.getTime() + 2.5 * HORA),
       plazoDesde: ctx.ahora, venceEn: new Date(ctx.ahora.getTime() + 24 * HORA), creadaEn: ctx.ahora,
     })

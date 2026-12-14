@@ -92,7 +92,7 @@ export async function FichaReserva({
   const ficha = await leerReserva(ctx, id);
   if (!ficha) notFound();
   const { reserva: r, cliente: c } = ficha;
-  const a = await leerAjustes(ctx.db);
+  const a = await leerAjustes(ctx);
   const z = a.reglas.zona;
   const cabecera = (
     <div>

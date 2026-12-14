@@ -5,10 +5,11 @@ import { redirect } from "next/navigation";
 import type { Respuesta } from "@/componentes/formulario";
 import { pedirCodigo } from "@/servicios/acceso";
 import { cambiarEmail, emailNuevo, guardarAjustes } from "@/servicios/ajustes";
+import { cerrarEstudio } from "@/servicios/cierre";
 import { desconectar, empezarConexion } from "@/servicios/conexion";
 import type { Ctx } from "@/servicios/contexto";
 import { mensajeDeError } from "@/servicios/formularios";
-import { contextoDelProductor, guardarEstadoGoogle } from "@/servicios/sesion-web";
+import { borrarCookie, contextoDelProductor, guardarEstadoGoogle } from "@/servicios/sesion-web";
 
 async function guardar(hacer: (ctx: Ctx) => Promise<void>, hecho = "Guardado."): Promise<Respuesta> {
   try {
@@ -23,7 +24,7 @@ async function guardar(hacer: (ctx: Ctx) => Promise<void>, hecho = "Guardado."):
 export async function accionConectar(): Promise<Respuesta> {
   let destino: string;
   try {
-    const { url, estado } = empezarConexion(await contextoDelProductor());
+    const { url, estado } = await empezarConexion(await contextoDelProductor());
     await guardarEstadoGoogle(estado);
     destino = url;
   } catch (e) {
@@ -44,4 +45,14 @@ export const accionCodigoEmail = async (d: FormData): Promise<Respuesta> => {
     return { error: mensajeDeError(e) };
   }
 };
+/** Borra el estudio y sale. */
+export async function accionCerrar(_: Respuesta, d: FormData): Promise<Respuesta> {
+  try {
+    await cerrarEstudio(await contextoDelProductor(), String(d.get("confirmo") ?? ""));
+  } catch (e) {
+    return { error: mensajeDeError(e) };
+  }
+  await borrarCookie();
+  redirect("/");
+}
 export const accionEmail = async (d: FormData) => guardar((ctx) => cambiarEmail(ctx, d), "Cambiado. La próxima vez entra con este email.");

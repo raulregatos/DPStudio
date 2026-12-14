@@ -11,13 +11,13 @@ import { cambiarEmail, guardarAjustes, leerPortada, leerTipos } from "@/servicio
 import { contextoDe, leerAjustes, type Ctx } from "@/servicios/contexto";
 import { faltaPorHacer } from "@/servicios/puesta";
 import { condicionesVigentes, EstudioSinPreparar, huecosLibres } from "@/servicios/reservas";
-import { baseNueva } from "./base";
+import { baseNueva, PRIMERO } from "./base";
 
 let db: Db;
 let ctx: Ctx;
 beforeEach(async () => {
   db = await baseNueva();
-  ctx = await contextoDe(db);
+  ctx = await contextoDe(db, PRIMERO);
 });
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
@@ -72,7 +72,7 @@ describe("guardar los ajustes", () => {
     await guardarAjustes(ctx, d);
     await guardarAjustes(ctx, d); // Guardar dos veces no duplica nada.
 
-    const a = await leerAjustes(db);
+    const a = await leerAjustes(ctx);
     expect(a).toMatchObject({ estudio: "Estudio", instagram: "manto", notaConfirmacion: "Llama al 2.º B", enlaceUrl: "https://ejemplo.com/beats" });
     expect(a.reglas).toMatchObject({ antelacionMinH: 48, limiteRespuestaH: 12, recordatorioH: 72 });
     expect(a.reglas.horario[6]).toBeNull();
@@ -88,7 +88,7 @@ describe("guardar los ajustes", () => {
       const d = await formulario({ direccion: "Otra", enlace_texto: campo === "enlace_url" ? "Beats" : "", [campo]: valor });
       await expect(guardarAjustes(ctx, d), campo).rejects.toThrow();
     }
-    expect((await leerAjustes(db)).direccion).toBe("Calle de ejemplo, 1");
+    expect((await leerAjustes(ctx)).direccion).toBe("Calle de ejemplo, 1");
   });
 
   it("horas distintas según el día", async () => {
@@ -98,7 +98,7 @@ describe("guardar los ajustes", () => {
       d.set(`hasta${i}`, "24:00");
     }
     await guardarAjustes(ctx, d);
-    const { horario } = (await leerAjustes(db)).reglas;
+    const { horario } = (await leerAjustes(ctx)).reglas;
     expect([horario[5], horario[6]]).toEqual([{ desde: "10:00", hasta: "24:00" }, { desde: "16:00", hasta: "24:00" }]);
   });
 
@@ -117,24 +117,24 @@ describe("guardar los ajustes", () => {
 
 describe("puesta en marcha", () => {
   it("a medias no se puede pedir hora, y dice qué falta", async () => {
-    expect(await faltaPorHacer(ctx, await leerAjustes(db))).toEqual([]);
+    expect(await faltaPorHacer(ctx, await leerAjustes(ctx))).toEqual([]);
     await expect(huecosLibres(ctx, 120)).resolves.not.toHaveLength(0);
     await guardarAjustes(ctx, await formulario({ direccion: "", instrucciones: "" }));
-    expect((await faltaPorHacer(ctx, await leerAjustes(db))).map((f) => f.donde)).toEqual(["senal", "pagina"]);
+    expect((await faltaPorHacer(ctx, await leerAjustes(ctx))).map((f) => f.donde)).toEqual(["senal", "pagina"]);
     await expect(huecosLibres(ctx, 120)).rejects.toBeInstanceOf(EstudioSinPreparar);
     // Sin señales, no hace falta explicar cómo enviarlas.
     await guardarAjustes(ctx, await formulario({ usa_senal: null }));
-    expect(await faltaPorHacer(ctx, await leerAjustes(db))).toEqual([]);
+    expect(await faltaPorHacer(ctx, await leerAjustes(ctx))).toEqual([]);
     await db.delete(tiposSesion);
-    expect((await faltaPorHacer(ctx, await leerAjustes(db))).map((f) => f.donde)).toEqual(["sesiones"]);
+    expect((await faltaPorHacer(ctx, await leerAjustes(ctx))).map((f) => f.donde)).toEqual(["sesiones"]);
   });
 
   it("las condiciones solo hablan de la señal a quien la usa, y las propias mandan", async () => {
-    expect(condicionesVigentes(await leerAjustes(db))).toContain("señal");
+    expect(condicionesVigentes(await leerAjustes(ctx))).toContain("señal");
     await guardarAjustes(ctx, await formulario({ usa_senal: null, cancelacionGratisH: "24" }));
-    expect(condicionesVigentes(await leerAjustes(db))).toMatch(/^(?!.*señal).*24 horas antes/);
+    expect(condicionesVigentes(await leerAjustes(ctx))).toMatch(/^(?!.*señal).*24 horas antes/);
     await guardarAjustes(ctx, await formulario({ condiciones: "Avisa {horas} horas antes." }));
-    expect(condicionesVigentes(await leerAjustes(db))).toBe("Avisa 48 horas antes.");
+    expect(condicionesVigentes(await leerAjustes(ctx))).toBe("Avisa 48 horas antes.");
   });
 });
 
@@ -152,10 +152,10 @@ describe("cambiar el email del panel", () => {
     const otro = codigo === "000000" ? "000001" : "000000";
     await expect(cambiarEmail(ctx, datos("nuevo@x.test", otro))).rejects.toThrow("no es correcto");
     await expect(cambiarEmail(ctx, datos("otro@x.test", codigo))).rejects.toThrow();
-    expect((await leerAjustes(db)).emailProductor).toBe("productor@ejemplo.test");
+    expect((await leerAjustes(ctx)).emailProductor).toBe("productor@ejemplo.test");
 
     await cambiarEmail(ctx, datos("nuevo@x.test", codigo));
-    expect((await leerAjustes(db)).emailProductor).toBe("nuevo@x.test");
+    expect((await leerAjustes(ctx)).emailProductor).toBe("nuevo@x.test");
     await expect(cambiarEmail(ctx, datos("nuevo@x.test", codigo))).rejects.toThrow(); // Cada código, una vez.
     await pedirEnlace(ctx, "nuevo@x.test", "/panel");
     expect((await db.select().from(correos).where(eq(correos.para, "nuevo@x.test"))).map((c) => c.asunto)).toContain("Tu enlace para entrar");
@@ -195,6 +195,6 @@ describe("paso de la versión anterior", () => {
   it("un estudio nuevo no hereda nada de otro", async () => {
 
     expect(await db.select().from(portada)).toEqual([]);
-    expect((await leerAjustes(db)).enlaceUrl).toBe("");
+    expect((await leerAjustes(ctx)).enlaceUrl).toBe("");
   });
 });

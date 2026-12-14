@@ -5,7 +5,7 @@ import { MINUTO } from "@/dominio/plazos";
 import { ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import type { EventoCalendario } from "@/integraciones/calendario";
 import { esUuid } from "./claves";
-import type { Ctx } from "./contexto";
+import { delEstudio, type Ctx } from "./contexto";
 
 const DIA = 86_400_000;
 
@@ -19,7 +19,7 @@ const mismaHora = (a: Intervalo, b: Intervalo) =>
 export async function ocupados(ctx: Ctx, desde: Date, hasta: Date, excluir?: string): Promise<Intervalo[]> {
   const [eventos, activas] = await Promise.all([
     ctx.calendario.eventos(new Date(desde.getTime() - DIA), new Date(hasta.getTime() + DIA)),
-    ctx.db.select().from(reservas).where(inArray(reservas.estado, ESTADOS_QUE_BLOQUEAN)),
+    ctx.db.select().from(reservas).where(and(delEstudio(ctx, reservas), inArray(reservas.estado, ESTADOS_QUE_BLOQUEAN))),
   ]);
   const porId = new Map(activas.map((r) => [r.id, r]));
   const conocidas = await reservasConocidas(ctx, eventos);
@@ -50,7 +50,7 @@ export const conflictosManuales = (ctx: Ctx, r: Intervalo) => eventosPropios(ctx
 async function reservasConocidas(ctx: Ctx, eventos: EventoCalendario[]): Promise<Set<string>> {
   const ids = eventos.flatMap((e) => (e.reservaId && esUuid(e.reservaId) ? [e.reservaId] : []));
   if (ids.length === 0) return new Set();
-  const filas = await ctx.db.select({ id: reservas.id }).from(reservas).where(inArray(reservas.id, ids));
+  const filas = await ctx.db.select({ id: reservas.id }).from(reservas).where(and(delEstudio(ctx, reservas), inArray(reservas.id, ids)));
   return new Set(filas.map((f) => f.id));
 }
 
@@ -60,7 +60,7 @@ export async function sincronizar(ctx: Ctx, id: string): Promise<void> {
     .select()
     .from(reservas)
     .innerJoin(clientes, eq(clientes.id, reservas.clienteId))
-    .where(and(eq(reservas.id, id), eq(reservas.calendarioPendiente, true)));
+    .where(and(delEstudio(ctx, reservas), eq(reservas.id, id), eq(reservas.calendarioPendiente, true)));
   if (!fila) return;
   const { reservas: r, clientes: c } = fila;
   try {
@@ -82,7 +82,7 @@ export async function sincronizar(ctx: Ctx, id: string): Promise<void> {
     await ctx.db
       .update(reservas)
       .set({ calendarioPendiente: false, desajuste: null })
-      .where(and(eq(reservas.id, id), eq(reservas.version, r.version)));
+      .where(and(delEstudio(ctx, reservas), eq(reservas.id, id), eq(reservas.version, r.version)));
   } catch (e) {
     console.error(`No se pudo llevar al calendario la reserva ${id}`, e);
   }
@@ -100,6 +100,7 @@ export async function buscarDesajustes(
     .from(reservas)
     .where(
       and(
+        delEstudio(ctx, reservas),
         inArray(reservas.estado, ESTADOS_QUE_BLOQUEAN),
         eq(reservas.calendarioPendiente, false),
         gt(reservas.inicio, ctx.ahora),
@@ -107,7 +108,7 @@ export async function buscarDesajustes(
     );
   if (activas.length === 0) return [];
   const hasta = Math.max(...activas.map((r) => r.fin.getTime())) + 60 * DIA;
-  const eventos = await ctx.calendario.eventos(new Date(ctx.ahora.getTime() - 60 * DIA), new Date(hasta));
+  const eventos = await ctx.calendario.sesiones(new Date(ctx.ahora.getTime() - 60 * DIA), new Date(hasta));
   const porReserva = new Map(eventos.map((e) => [e.reservaId, e]));
   return activas.flatMap((r) => {
     const e = porReserva.get(r.id);

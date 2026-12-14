@@ -1,19 +1,21 @@
 "use server";
 
-import { eq, gt, sql } from "drizzle-orm";
+import { eq, gt, ne, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { revalidatePath } from "next/cache";
 import type { Respuesta } from "@/componentes/formulario";
-import { calendarioSimulado, clientes, codigosAcceso, correos, entorno, reservas, sesionesProductor } from "@/db/esquema";
-import { contextoDe, crearContexto, esLocal, leerAjustes, type Ctx } from "@/servicios/contexto";
+import { ajustes, calendarioSimulado, clientes, codigosAcceso, correos, entorno, invitaciones, reservas, sesionesProductor } from "@/db/esquema";
+import { claveCaido } from "@/integraciones/calendario";
+import { baseDe, esLocal, estudioDePruebas, leerAjustes, type Ctx } from "@/servicios/contexto";
 import { mensajeDeError } from "@/servicios/formularios";
 import { DatosNoValidos } from "@/servicios/reservas";
-import { ejecutarTareas } from "@/servicios/tareas";
+import { ejecutarTareas, ejecutarTodas } from "@/servicios/tareas";
 
+/** Sobre el estudio con el que se está probando, que siempre es el de ejemplo. */
 async function local(hacer: (ctx: Ctx) => Promise<string>): Promise<Respuesta> {
   if (!esLocal()) return { error: "No disponible." };
   try {
-    return { hecho: await hacer(await crearContexto()) };
+    return { hecho: await hacer(await estudioDePruebas()) };
   } catch (e) {
     return { error: mensajeDeError(e) };
   } finally {
@@ -33,18 +35,19 @@ export const accionAdelantar = async (horas: number) =>
           target: entorno.clave,
           set: { valor: sql`(${entorno.valor}::bigint + 3600000)::text` },
         });
-      await ejecutarTareas(await contextoDe(ctx.db));
+      await ejecutarTodas(await baseDe(ctx.db));
     }
     return horas === 1 ? "Ha pasado una hora." : `Han pasado ${horas} horas.`;
   });
 
 export const accionAnotar = async (_: Respuesta, d: FormData) =>
   local(async (ctx) => {
-    const { reglas } = await leerAjustes(ctx.db);
+    const { reglas } = await leerAjustes(ctx);
     const inicio = DateTime.fromISO(`${d.get("fecha")}T${d.get("hora")}`, { zone: reglas.zona });
     const horas = Number(d.get("horas"));
     if (!inicio.isValid || !(horas > 0 && horas <= 24)) throw new DatosNoValidos("Elige día, hora y duración.");
     await ctx.db.insert(calendarioSimulado).values({
+      estudioId: ctx.estudio,
       titulo: String(d.get("titulo") || "Ocupado").slice(0, 100),
       inicio: inicio.toJSDate(),
       fin: inicio.plus({ hours: horas }).toJSDate(),
@@ -74,13 +77,13 @@ export const accionMoverEvento = async (id: string) =>
 
 export const accionConexion = async (caida: boolean) =>
   local(async (ctx) => {
-    if (caida) await ctx.db.insert(entorno).values({ clave: "calendario_caido", valor: "1" }).onConflictDoNothing();
-    else await ctx.db.delete(entorno).where(eq(entorno.clave, "calendario_caido"));
-    await ejecutarTareas(await contextoDe(ctx.db));
+    if (caida) await ctx.db.insert(entorno).values({ clave: claveCaido(ctx.estudio), valor: "1" }).onConflictDoNothing();
+    else await ctx.db.delete(entorno).where(eq(entorno.clave, claveCaido(ctx.estudio)));
+    await ejecutarTareas(ctx);
     return caida ? "Calendario desconectado." : "Calendario conectado.";
   });
 
-/** Borra reservas, mensajes y calendario. Los ajustes y la conexión con Google se conservan. */
+/** Borra reservas, mensajes, calendario y los demás estudios. Los ajustes y la conexión con Google se conservan. */
 export const accionVaciar = async () =>
   local(async (ctx) => {
     const { db } = ctx;
@@ -89,12 +92,14 @@ export const accionVaciar = async () =>
       const activas = await db.select({ id: reservas.id }).from(reservas).where(gt(reservas.fin, ctx.ahora));
       for (const { id } of activas) await ctx.calendario.borrar(id);
     }
+    await db.delete(ajustes).where(ne(ajustes.id, ctx.estudio));
+    await db.delete(invitaciones);
     await db.delete(clientes);
     await db.delete(correos);
     await db.delete(codigosAcceso);
     await db.delete(calendarioSimulado);
     await db.delete(sesionesProductor);
     await db.delete(entorno).where(eq(entorno.clave, "reloj_desfase_ms"));
-    await db.delete(entorno).where(eq(entorno.clave, "calendario_caido"));
+    await db.delete(entorno).where(eq(entorno.clave, claveCaido(ctx.estudio)));
     return "Todo vacío y el reloj en hora.";
   });

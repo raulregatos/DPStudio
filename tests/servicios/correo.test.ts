@@ -2,7 +2,7 @@ import { eq, isNull } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { createTransport } from "nodemailer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { baseNueva } from "./base";
+import { baseNueva, PRIMERO } from "./base";
 import { correos } from "@/db/esquema";
 import { sumarHoras } from "@/dominio/plazos";
 import { CorreoGmail, CorreoGmailApi, CorreoSimulado, enHtml, type Correo, type Mensaje } from "@/integraciones/correo";
@@ -19,7 +19,7 @@ let ctx: Ctx;
 
 beforeEach(async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
-  ctx = { ...(await contextoDe(await baseNueva())), ahora: HOY };
+  ctx = { ...(await contextoDe(await baseNueva(), PRIMERO)), ahora: HOY };
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -120,7 +120,7 @@ describe("envío de pendientes", () => {
   it("dos pasadas a la vez no lo mandan dos veces", async () => {
     const [{ id }] = await ctx.db
       .insert(correos)
-      .values({ clave: "a", para: "ana@x.test", asunto: "a", cuerpo: "a", creadoEn: HOY })
+      .values({ estudioId: PRIMERO, clave: "a", para: "ana@x.test", asunto: "a", cuerpo: "a", creadoEn: HOY })
       .returning();
     const enviar = vi.fn(() => new Promise<void>((r) => setTimeout(r, 50)));
     await Promise.all([enviarPendientes(con(enviar)), enviarPendientes(con(enviar))]);
@@ -132,8 +132,8 @@ describe("envío de pendientes", () => {
     vi.stubEnv("GMAIL_USUARIO", "a@gmail.test");
     vi.stubEnv("GMAIL_CLAVE", "abcd efgh ijkl mnop");
     vi.stubEnv("PROTOTIPO", "1");
-    expect((await contextoDe(ctx.db)).correo).toBeInstanceOf(CorreoSimulado);
+    expect((await contextoDe(ctx.db, PRIMERO)).correo).toBeInstanceOf(CorreoSimulado);
     vi.stubEnv("NODE_ENV", "production");
-    expect((await contextoDe(ctx.db)).correo).toBeInstanceOf(CorreoGmail);
+    expect((await contextoDe(ctx.db, PRIMERO)).correo).toBeInstanceOf(CorreoGmail);
   });
 });

@@ -1,11 +1,12 @@
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, count, eq, gt, isNull } from "drizzle-orm";
 import type { Tx } from "@/db";
-import { clientes, correos, reservas } from "@/db/esquema";
+import { ajustes, correos, type clientes, type reservas } from "@/db/esquema";
 import { dinero, diaSemana, fechaHora, fechaLarga, hora } from "@/dominio/formato";
 import { cancelacionConDevolucion, type Causa } from "@/dominio/transiciones";
 import { HORA, sumarHoras } from "@/dominio/plazos";
+import { SERVICIO } from "@/dominio/servicio";
 import { tokenReserva } from "./claves";
-import { leerAjustes, type Ajustes, type Ctx } from "./contexto";
+import { emailAdmin, type Ajustes, type Base, type Ctx } from "./contexto";
 import { PLANTILLAS, rellenar, type Campo, type Plantilla } from "./plantillas";
 
 export type Reserva = typeof reservas.$inferSelect;
@@ -14,6 +15,9 @@ export type Cliente = typeof clientes.$inferSelect;
 export const enlaceChat = (instagram: string) => `https://ig.me/m/${encodeURIComponent(instagram)}`;
 export const enlacePerfil = (instagram: string) =>
   `https://www.instagram.com/${encodeURIComponent(instagram)}/`;
+
+/** La página del estudio, la que va en su bio. */
+export const enlacePagina = (ctx: Pick<Ctx, "urlBase">, a: Pick<Ajustes, "slug">) => `${ctx.urlBase}/${a.slug}`;
 
 export const enlaceCliente = (ctx: Pick<Ctx, "secreto" | "urlBase">, id: string) =>
   `${ctx.urlBase}/r/${tokenReserva(ctx.secreto, id, "reserva")}`;
@@ -119,13 +123,14 @@ export async function guardarAviso(
         : { texto: "Ver la reserva", url: `${ctx.urlBase}/panel/reservas/${r.id}` },
     );
   } else if (OTROS_HUECOS.includes(plantilla)) {
-    botones.push({ texto: "Ver otros huecos", url: ctx.urlBase });
+    botones.push({ texto: "Ver otros huecos", url: enlacePagina(ctx, a) });
   } else {
     botones.push({ texto: BOTON[plantilla] ?? "Ver mi reserva", url: enlaceCliente(ctx, r.id) });
   }
   await tx
     .insert(correos)
     .values({
+      estudioId: ctx.estudio,
       clave: `${r.id}:${plantilla}:${r.version}`,
       reservaId: r.id,
       para: para === "cliente" ? c.email : a.emailProductor,
@@ -137,33 +142,68 @@ export async function guardarAviso(
     .onConflictDoNothing();
 }
 
+/** Gmail admite 500 al día para toda la web. Los códigos se cortan antes, para que las confirmaciones sigan saliendo. */
+export const TOPE_AVISO = 400;
+export const TOPE_CODIGOS = 450;
+const TOPE = 495;
+const DIA = 24 * HORA;
+
+export async function enviadosHoy(base: Base): Promise<number> {
+  const [{ n }] = await base.db.select({ n: count() }).from(correos).where(gt(correos.enviadoEn, new Date(base.ahora.getTime() - DIA)));
+  return n;
+}
+
+/** Avisa una vez al día a quien administra la web de que se acerca el tope. */
+async function vigilarTope(base: Base, enviados: number) {
+  const para = emailAdmin();
+  if (enviados < TOPE_AVISO || !para) return;
+  await base.db
+    .insert(correos)
+    .values({
+      clave: `tope:${base.ahora.toISOString().slice(0, 10)}`,
+      para,
+      asunto: `Hoy se han enviado ${enviados} emails`,
+      cuerpo: `Gmail deja enviar 500 al día. A partir de ${TOPE_CODIGOS}, la web deja de dar códigos y nadie puede pedir hora hasta que baje, para que las confirmaciones sigan saliendo.\n\nSi pasa a menudo, toca usar un servicio de emails con dominio propio.`,
+      creadoEn: base.ahora,
+    })
+    .onConflictDoNothing();
+}
+
 /**
- * Envía lo que quede pendiente. Si un envío falla, se reintenta en las siguientes pasadas durante una hora:
- * después, lo más probable es que la dirección esté mal escrita.
+ * Envía lo que quede pendiente, de un estudio o de todos. Si un envío falla, se reintenta en las siguientes pasadas durante
+ * una hora: después, lo más probable es que la dirección esté mal escrita.
  */
-export async function enviarPendientes(ctx: Ctx) {
-  const haceUnaHora = new Date(ctx.ahora.getTime() - HORA);
-  const lista = await ctx.db
-    .select()
+export async function enviarPendientes(base: Base & { estudio?: number }) {
+  const haceUnaHora = new Date(base.ahora.getTime() - HORA);
+  const lista = await base.db
+    .select({ m: correos, estudio: ajustes.estudio, responderA: ajustes.emailProductor })
     .from(correos)
-    .where(and(isNull(correos.enviadoEn), gt(correos.creadoEn, haceUnaHora)))
+    .leftJoin(ajustes, eq(ajustes.id, correos.estudioId))
+    .where(
+      and(
+        isNull(correos.enviadoEn),
+        gt(correos.creadoEn, haceUnaHora),
+        base.estudio === undefined ? undefined : eq(correos.estudioId, base.estudio),
+      ),
+    )
     .orderBy(asc(correos.creadoEn))
     .limit(50);
   if (lista.length === 0) return;
-  const a = await leerAjustes(ctx.db);
-  for (const m of lista) {
+  const enviados = await enviadosHoy(base);
+  await vigilarTope(base, enviados + lista.length);
+  for (const { m, estudio, responderA } of lista.slice(0, Math.max(TOPE - enviados, 0))) {
     // Se marca antes de enviar: la tarea periódica puede coincidir con la petición y mandarlo dos veces.
-    const [mio] = await ctx.db
+    const [mio] = await base.db
       .update(correos)
-      .set({ enviadoEn: ctx.ahora })
+      .set({ enviadoEn: base.ahora })
       .where(and(eq(correos.id, m.id), isNull(correos.enviadoEn)))
       .returning({ id: correos.id });
     if (!mio) continue;
     try {
-      await ctx.correo.enviar(m, { nombre: a.estudio, responderA: a.emailProductor });
+      await base.correo.enviar(m, { nombre: estudio ?? SERVICIO, responderA: responderA ?? m.para });
     } catch (e) {
       console.error(`No se pudo enviar el aviso ${m.clave}`, e instanceof Error ? e.message : e);
-      await ctx.db.update(correos).set({ enviadoEn: null }).where(eq(correos.id, m.id));
+      await base.db.update(correos).set({ enviadoEn: null }).where(eq(correos.id, m.id));
     }
   }
 }

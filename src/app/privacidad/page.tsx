@@ -1,41 +1,91 @@
 import type { Metadata } from "next";
-import { Barra, IrAReservar } from "@/componentes/barra";
-import { crearContexto, esBeta, esPrueba, leerAjustes } from "@/servicios/contexto";
+import { TextoServicio, Titular } from "@/componentes/texto-servicio";
+import { SERVICIO } from "@/dominio/servicio";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Privacidad" };
+export const metadata: Metadata = { title: `Privacidad de ${SERVICIO}` };
 
-export default async function Privacidad() {
-  const a = await leerAjustes((await crearContexto()).db);
+/** La lee Google para verificar la aplicación: lo que dice de sus datos tiene que ser exacto. */
+export default function Privacidad() {
   return (
-    <>
-      <Barra estudio={a.estudio} izquierda={<IrAReservar />} />
-      <main className="pagina grid content-start gap-5">
-        <h1>Qué hacemos con tus datos</h1>
-        <p className="aviso">
-          {esPrueba()
-            ? "Esto es una prueba con gente de confianza. Borraremos tus datos cuando termine."
-            : "Borrador. Este texto necesita una revisión legal antes de usarse con clientes reales."}
-        </p>
-        <p>
-          El responsable es {a.estudio}. Guardamos tu nombre, tu usuario de Instagram, tu email y lo que cuentes de tu
-          proyecto para gestionar tu solicitud, avisarte y organizar la sesión.
-        </p>
-        <p>
-          También guardamos si viniste a las sesiones o las cancelaste tarde. {a.productor} lo ve cuando haces otra
-          solicitud.
-        </p>
-        {esBeta() && (
-          <p>
-            La web está en Render y los datos en Supabase, en servidores de Alemania. Los emails y el calendario pasan por
-            Google.
-          </p>
-        )}
-        <p>
-          Lo borramos todo a los {a.reglas.conservacionMeses} meses de tu última sesión. Puedes pedir antes una copia, una
-          corrección o el borrado escribiendo a {a.emailProductor}.
-        </p>
-      </main>
-    </>
+    <TextoServicio titulo="Privacidad">
+      <p>
+        {SERVICIO} es una web con la que productores musicales reciben solicitudes de sesión. La lleva <Titular />.
+      </p>
+
+      <h2>Si eres productor</h2>
+      <p>
+        Guardamos tu email, los datos que pones de tu estudio y cuándo entraste por última vez. Sirven para que tu página
+        funcione y para avisarte.
+      </p>
+
+      <h2>Qué vemos de tu cuenta de Google</h2>
+      <ul>
+        <li>
+          <strong>Al entrar:</strong> tu email y el número que identifica tu cuenta. Nada más.
+        </li>
+        <li>
+          <strong>Al conectar el calendario:</strong> a qué horas estás ocupado, para no ofrecerlas. Google no nos dice
+          qué tienes, con quién ni dónde.
+        </li>
+        <li>
+          <strong>El calendario «Sesiones»:</strong> lo creamos nosotros en tu cuenta y apuntamos ahí tus reservas. Es el
+          único que podemos ver y cambiar.
+        </li>
+      </ul>
+      <p>
+        Las horas ocupadas se consultan cuando hacen falta y no se guardan. El permiso se guarda cifrado. Puedes quitarlo
+        en Ajustes o en{" "}
+        <a className="enlace" href="https://myaccount.google.com/connections" target="_blank" rel="noreferrer">
+          tu cuenta de Google
+        </a>
+        .
+      </p>
+      <p>
+        El uso que hace {SERVICIO} de la información recibida de las API de Google cumple la{" "}
+        <a className="enlace" href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">
+          Política de Datos de Usuario de los Servicios de las API de Google
+        </a>
+        , incluidos los requisitos de uso limitado. No se vende, no se usa para publicidad ni para entrenar modelos de
+        inteligencia artificial, y ninguna persona la lee salvo que tú lo pidas, por seguridad o por obligación legal.
+      </p>
+
+      <h2>Si eres cliente de un estudio</h2>
+      <p>
+        El responsable de tus datos es el estudio al que pides hora. Su página tiene su propia información de privacidad, y
+        es a quien debes pedir una copia, un cambio o el borrado. Nosotros solo los guardamos por encargo suyo.
+      </p>
+
+      <h2>Quién más interviene</h2>
+      <ul>
+        <li>Render: la web. Servidores en Alemania.</li>
+        <li>Supabase: la base de datos. Servidores en Alemania.</li>
+        <li>Google: el calendario, la entrada y el envío de emails.</li>
+        <li>GitHub: una copia de seguridad diaria, cifrada, que se borra a los 30 días.</li>
+      </ul>
+      <p>Son empresas que pueden tratar datos fuera de Europa, con las garantías que exige la ley.</p>
+
+      <h2>Cuánto tiempo</h2>
+      <p>
+        Los datos de los clientes se borran a los 12 meses de su última sesión. Los de tu estudio, cuando lo cierras desde
+        Ajustes. En las copias de seguridad desaparecen como mucho 30 días después.
+      </p>
+
+      <h2>Tus derechos</h2>
+      <p>
+        Puedes ver, corregir, descargar y borrar tus datos desde Ajustes, o pedírselo a <Titular />. Si crees que no se
+        tratan bien, puedes reclamar ante la{" "}
+        <a className="enlace" href="https://www.aepd.es" target="_blank" rel="noreferrer">
+          Agencia Española de Protección de Datos
+        </a>
+        .
+      </p>
+
+      <h2>Cookies</h2>
+      <p>
+        Solo las necesarias: una para mantenerte dentro de tu panel, otras que duran minutos mientras entras con Google y
+        una que recuerda si prefieres el modo oscuro. No hay publicidad ni analítica.
+      </p>
+    </TextoServicio>
   );
 }

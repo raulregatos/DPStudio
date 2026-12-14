@@ -7,8 +7,8 @@ import { PistaReserva } from "@/componentes/pista-reserva";
 import { dinero, fechaHora } from "@/dominio/formato";
 import { cancelacionConDevolucion, pideAsistencia } from "@/dominio/transiciones";
 import { enlaceChat, textoCausa, textoDevolucion, textoSenal, type Reserva } from "@/servicios/avisos";
-import { leerTokenReserva } from "@/servicios/claves";
-import { crearContexto, leerAjustes, type Ajustes } from "@/servicios/contexto";
+import { leerAjustes, type Ajustes } from "@/servicios/contexto";
+import { abrirEnlace } from "@/servicios/enlaces";
 import { caducarVencidas, leerReserva } from "@/servicios/reservas";
 import { accionCliente } from "./acciones";
 
@@ -57,15 +57,15 @@ function titular(r: Reserva, a: Ajustes): { titulo: string; detalle: string } {
 }
 
 export default async function PaginaReserva({ params }: { params: Promise<{ token: string }> }) {
-  const ctx = await crearContexto();
   const { token } = await params;
-  const id = leerTokenReserva(ctx.secreto, token, "reserva");
-  if (!id) notFound();
+  const enlace = await abrirEnlace(token, "reserva");
+  if (!enlace) notFound();
+  const { ctx, id } = enlace;
   await caducarVencidas(ctx);
   const ficha = await leerReserva(ctx, id);
   if (!ficha) notFound();
   const { reserva: r } = ficha;
-  const a = await leerAjustes(ctx.db);
+  const a = await leerAjustes(ctx);
   const z = a.reglas.zona;
   const { titulo, detalle } = titular(r, a);
   const accion = (nombre: string) => accionCliente.bind(null, token, nombre);
@@ -74,7 +74,7 @@ export default async function PaginaReserva({ params }: { params: Promise<{ toke
 
   return (
     <>
-      <Barra estudio={a.estudio} izquierda={<IrAReservar />} />
+      <Barra estudio={a.estudio} href={`/${a.slug}`} izquierda={<IrAReservar slug={a.slug} />} />
       <main className="pagina grid grid-cols-1 content-start gap-7">
         <div>
           <h1>{titulo}</h1>
@@ -144,8 +144,7 @@ export default async function PaginaReserva({ params }: { params: Promise<{ toke
 
         <div className="flex flex-wrap gap-x-6 gap-y-3">
           {cerrada && (
-            // eslint-disable-next-line @next/next/no-html-link-for-pages -- recarga completa: los huecos deben ser los de ahora
-            <a className="boton" href="/">
+            <a className="boton" href={`/${a.slug}`}>
               Ver otros huecos
             </a>
           )}

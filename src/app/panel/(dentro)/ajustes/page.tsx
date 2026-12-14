@@ -2,12 +2,16 @@ import { CambiarEmail, Foto, FormularioAjustes, HorarioSemanal, Senal, Sesiones 
 import { Desplegable, Formulario } from "@/componentes/formulario";
 import { OPCIONES, type Regla } from "@/dominio/tipos";
 import { leerPortada, leerTipos } from "@/servicios/ajustes";
+import { enlacePagina } from "@/servicios/avisos";
 import { direccionDeVuelta, estadoConexion, type EstadoConexion } from "@/servicios/conexion";
 import { esBeta, esPrueba, leerAjustes } from "@/servicios/contexto";
 import { faltaPorHacer, type Falta } from "@/servicios/puesta";
 import { condicionesAutomaticas, condicionesPropias } from "@/servicios/reservas";
-import { leerAvisoGoogle, paginaDelProductor } from "@/servicios/sesion-web";
-import { accionAjustes, accionCodigoEmail, accionConectar, accionDesconectar, accionEmail } from "./acciones";
+import { leerAvisoEntrada, leerAvisoGoogle, paginaDelProductor } from "@/servicios/sesion-web";
+import { accionUnirGoogle } from "@/app/entrar/acciones";
+import { BotonGoogle } from "@/componentes/boton-google";
+import { leerCredenciales } from "@/integraciones/google";
+import { accionAjustes, accionCerrar, accionCodigoEmail, accionConectar, accionDesconectar, accionEmail } from "./acciones";
 
 export const dynamic = "force-dynamic";
 
@@ -15,16 +19,17 @@ const euros = (c: number | null) => (c === null ? "" : (c / 100).toFixed(c % 100
 
 export default async function Ajustes() {
   const ctx = await paginaDelProductor("/panel/ajustes");
-  const a = await leerAjustes(ctx.db);
-  const [tipos, foto, falta, conexion, avisoGoogle] = await Promise.all([
-    leerTipos(ctx), leerPortada(ctx), faltaPorHacer(ctx, a), estadoConexion(ctx), leerAvisoGoogle(),
+  const a = await leerAjustes(ctx);
+  const [tipos, foto, falta, conexion, avisoGoogle, avisoEntrada] = await Promise.all([
+    leerTipos(ctx), leerPortada(ctx), faltaPorHacer(ctx, a), estadoConexion(ctx), leerAvisoGoogle(), leerAvisoEntrada(),
   ]);
   const regla = (campo: Regla, etiqueta: string, ayuda?: string) => (
     <Opcion campo={campo} etiqueta={etiqueta} valor={a.reglas[campo]} ayuda={ayuda} />
   );
-  const respuestaInstagram = `¡Hola! Gracias por escribir 🎙️\nSi quieres sesión en el estudio, mira los huecos libres y haz tu solicitud aquí:\n${ctx.urlBase}\nTe confirmo yo personalmente. Si es por otra cosa, cuéntame por aquí y te leo en cuanto pueda.`;
+  const pagina = enlacePagina(ctx, a);
+  const respuestaInstagram = `¡Hola! Gracias por escribir 🎙️\nSi quieres sesión en el estudio, mira los huecos libres y haz tu solicitud aquí:\n${pagina}\nTe confirmo yo personalmente. Si es por otra cosa, cuéntame por aquí y te leo en cuanto pueda.`;
   // Solo va arriba cuando hay que hacer algo con él. Mientras funciona, al final.
-  const atento = conexion.tipo === "fallo" || (esBeta() && conexion.tipo === "prueba") || avisoGoogle !== undefined;
+  const atento = conexion.tipo === "fallo" || conexion.tipo === "renovar" || (esBeta() && conexion.tipo === "prueba") || avisoGoogle !== undefined;
   const calendario = (
     <section id="calendario" className="panel grid grid-cols-1 gap-4">
       <h2>Google Calendar</h2>
@@ -35,7 +40,20 @@ export default async function Ajustes() {
   return (
     <div className="grid grid-cols-1">
       <h1 className="mb-6">Ajustes</h1>
-      {falta.length > 0 && <PuestaEnMarcha falta={falta} />}
+      {a.suspendidoEn && <p className="aviso mb-6">Tu estudio está suspendido y no recibe solicitudes nuevas. Escribe a quien te invitó.</p>}
+      {falta.length > 0 ? (
+        <PuestaEnMarcha falta={falta} />
+      ) : (
+        <section className="panel grid grid-cols-1 gap-2">
+          <h2>Tu página</h2>
+          <p className="break-all">
+            <a className="enlace" href={`/${a.slug}`} target="_blank">
+              {pagina.replace(/^https?:\/\//, "")}
+            </a>
+          </p>
+          <p className="text-tenue">Es el enlace para tus artistas: el que va en tu bio de Instagram.</p>
+        </section>
+      )}
       {atento && calendario}
 
       <FormularioAjustes accion={accionAjustes}>
@@ -74,7 +92,7 @@ export default async function Ajustes() {
         </section>
 
         <section id="pagina" className="panel grid grid-cols-1 gap-4">
-          <h2>Tu página</h2>
+          <h2>Qué se ve en tu página</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo nombre="estudio" etiqueta="Nombre del estudio" valor={a.estudio} />
             <Campo nombre="productor" etiqueta="Tu nombre" valor={a.productor} />
@@ -113,11 +131,19 @@ export default async function Ajustes() {
         </div>
       </FormularioAjustes>
 
-      <section className="panel panel-seguido grid grid-cols-1 gap-4">
+      <section id="cuenta" className="panel panel-seguido grid grid-cols-1 gap-4">
         <h2>Tu cuenta</h2>
+        {avisoEntrada && <p className="aviso">{avisoEntrada}</p>}
         <p className="max-w-[65ch]">
-          Entras y recibes los avisos en <strong className="break-all">{a.emailProductor}</strong>.
+          Recibes los avisos en <strong className="break-all">{a.emailProductor}</strong>.
+          {a.googleId ? " Entras con tu cuenta de Google." : " Entras con un enlace que te llega ahí."}
         </p>
+        {!a.googleId && leerCredenciales() && (
+          <div className="grid gap-3">
+            <p className="max-w-[65ch]">Para no esperar al email, entra también con Google:</p>
+            <BotonGoogle accion={accionUnirGoogle} />
+          </div>
+        )}
         <div>
           <Desplegable titulo="Cambiar el email">
             <CambiarEmail pedir={accionCodigoEmail} cambiar={accionEmail} />
@@ -128,6 +154,22 @@ export default async function Ajustes() {
               <p className="aviso">Todavía no lo copies: la web está en pruebas, solo para gente de confianza.</p>
             )}
             <p className="max-w-[65ch] border border-linea p-4 whitespace-pre-line select-all">{respuestaInstagram}</p>
+          </Desplegable>
+          <Desplegable titulo="Descargar mis datos o cerrar el estudio">
+            <p className="max-w-[65ch]">El archivo lleva tus ajustes, tus clientes y todas tus reservas.</p>
+            <a className="boton boton-claro w-full sm:w-fit" href="/panel/datos" download>
+              Descargar mis datos
+            </a>
+            <p className="max-w-[65ch] pt-3">
+              Al cerrar el estudio se borra todo: tu página, tus clientes y tus reservas. <strong>No se puede deshacer.</strong>{" "}
+              El calendario «Sesiones» se queda en tu cuenta de Google.
+            </p>
+            <Formulario accion={accionCerrar} boton="Cerrar el estudio y borrarlo todo" enviando="Borrando…" clase="boton boton-rec">
+              <label className="grid gap-1.5">
+                <span className="font-semibold">Para confirmarlo, escribe «{a.slug}»</span>
+                <input className="campo" name="confirmo" autoCapitalize="none" autoComplete="off" spellCheck={false} required />
+              </label>
+            </Formulario>
           </Desplegable>
         </div>
       </section>
@@ -168,10 +210,21 @@ function Conexion({ estado: e, aviso, vuelta }: { estado: EstadoConexion; aviso?
       return (
         <>
           <p className="aviso aviso-firme">
-            Conectado a <strong className="break-all">{e.nombre}</strong>. Lo que apuntes ahí como «Ocupado» quita huecos,
-            y las sesiones aparecen solas.
+            Conectado a <strong className="break-all">{e.cuenta}</strong>. Lo que apuntes ahí como «Ocupado» quita huecos, sin
+            que la web sepa qué es. Las reservas se apuntan solas en el calendario «{e.calendario}».
           </p>
           {desconectar}
+        </>
+      );
+    case "renovar":
+      return (
+        <>
+          <p className="max-w-[65ch]">
+            Hay que conectarlo otra vez. Ahora la web pide menos permisos: solo ve cuándo estás ocupado, no con qué. Las
+            reservas pasan a un calendario propio, «Sesiones», que aparece junto a los tuyos. <strong>Hasta entonces, nadie puede pedirte hora.</strong>
+          </p>
+          {aviso && <p className="aviso">{aviso}</p>}
+          <Formulario accion={accionConectar} boton="Conectar Google Calendar" enviando="Abriendo Google…" />
         </>
       );
     case "fallo":
@@ -189,8 +242,8 @@ function Conexion({ estado: e, aviso, vuelta }: { estado: EstadoConexion; aviso?
         <>
           <p className="max-w-[65ch]">
             {esBeta() ? "Todavía nadie puede pedir sesiones." : "Ahora se usa un calendario de prueba."} Conecta el tuyo para
-            que tus eventos quiten huecos y las sesiones aparezcan en él. Se usa el calendario principal de la cuenta que
-            elijas.
+            que tus eventos quiten huecos. La web solo ve cuándo estás ocupado, no con qué, y apunta las reservas en un
+            calendario nuevo, «Sesiones», que aparece junto a los tuyos.
           </p>
           {e.reservasActivas > 0 && (
             <p className="aviso">

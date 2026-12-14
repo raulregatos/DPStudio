@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { tiposSesion } from "@/db/esquema";
-import { esBeta, type Ajustes, type Ctx } from "./contexto";
+import { delEstudio, esBeta, type Ajustes, type Ctx } from "./contexto";
 
 export interface Falta {
   texto: string;
@@ -10,7 +10,7 @@ export interface Falta {
 
 /** Lo que falta para poder recibir solicitudes. Con algo a medias, al cliente le llegarían emails sin dirección o sin forma de pagar. */
 export async function faltaPorHacer(ctx: Ctx, a: Ajustes): Promise<Falta[]> {
-  const sesiones = await ctx.db.select({ id: tiposSesion.id }).from(tiposSesion).where(eq(tiposSesion.activo, true)).limit(1);
+  const sesiones = await ctx.db.select({ id: tiposSesion.id }).from(tiposSesion).where(and(delEstudio(ctx, tiposSesion), eq(tiposSesion.activo, true))).limit(1);
   const falta: (Falta | false)[] = [
     esBeta() && !ctx.google && { texto: "Conecta tu Google Calendar", donde: "calendario" },
     sesiones.length === 0 && { texto: "Añade al menos un tipo de sesión", donde: "sesiones" },

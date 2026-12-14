@@ -17,14 +17,14 @@ export async function leerAccion(ctx: Ctx, nombre: string, d: FormData): Promise
     case "no_presentado":
       return { tipo: nombre };
     case "pedir_senal":
-      if (!(await leerAjustes(ctx.db)).usaSenal) throw new DatosNoValidos("Para pedir una señal, actívala antes en Ajustes.");
+      if (!(await leerAjustes(ctx)).usaSenal) throw new DatosNoValidos("Para pedir una señal, actívala antes en Ajustes.");
       return { tipo: nombre, importe: importe.parse(texto(d, "importe")) };
     case "rechazar":
       return { tipo: nombre, motivo: motivo(d) };
     case "cancelar":
       return { tipo: nombre, por: "productor", motivo: motivo(d) };
     case "proponer": {
-      const { reglas, usaSenal } = await leerAjustes(ctx.db);
+      const { reglas, usaSenal } = await leerAjustes(ctx);
       const inicio = DateTime.fromISO(`${texto(d, "fecha")}T${texto(d, "hora")}`, { zone: reglas.zona });
       const minutos = Number(texto(d, "minutos"));
       if (!inicio.isValid || !(minutos > 0 && minutos <= 24 * 60)) throw new DatosNoValidos("Elige un día y una hora.");

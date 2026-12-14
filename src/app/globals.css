@@ -829,6 +829,114 @@
     box-shadow: none;
   }
 
+  /* ---------- El servicio: portada y textos ---------- */
+  .servicio {
+    display: grid;
+    border-bottom: 1px solid var(--color-linea);
+  }
+  .servicio-texto {
+    display: grid;
+    align-content: center;
+    gap: 1.25rem;
+    max-width: 36rem;
+    padding: 2rem var(--margen);
+  }
+  .servicio-texto h1 {
+    font-size: clamp(2rem, 1.4rem + 3vw, 3.25rem);
+    font-stretch: 62%;
+    font-weight: 800;
+    letter-spacing: 0;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+  .servicio-texto > p:not([class]) {
+    font-size: 1.125rem;
+  }
+  .cal.muestra {
+    --visibles: 3;
+    min-width: 0;
+    overflow: hidden;
+    border-bottom: 0;
+  }
+  .muestra .cal-tira {
+    overflow: hidden;
+  }
+  .servicio-pasos {
+    display: grid;
+    border-bottom: 1px solid var(--color-linea);
+    counter-reset: paso;
+  }
+  .servicio-pasos li {
+    display: grid;
+    align-content: start;
+    gap: 0.5rem;
+    padding: 1.5rem var(--margen);
+    counter-increment: paso;
+  }
+  .servicio-pasos li + li {
+    border-top: 1px solid var(--color-linea);
+  }
+  .servicio-pasos h2::before {
+    color: var(--color-rojo-letra);
+    content: counter(paso) ". ";
+  }
+  .servicio-google {
+    display: grid;
+    gap: 1rem;
+    max-width: 65ch;
+    box-sizing: content-box;
+    padding: 2rem var(--margen) 3rem;
+  }
+  .servicio-google ul,
+  .texto ul {
+    display: grid;
+    gap: 0.75rem;
+    padding-left: 1.1rem;
+    list-style: square;
+  }
+  .servicio-google li::marker,
+  .texto li::marker {
+    color: var(--color-rojo-letra);
+  }
+  .texto {
+    display: grid;
+    align-content: start;
+    gap: 1rem;
+  }
+  .texto > :is(p, ul) {
+    max-width: 65ch;
+  }
+  .texto h2 {
+    margin-top: 1rem;
+  }
+  .boton-google {
+    gap: 0.75rem;
+    letter-spacing: 0.01em;
+    text-transform: none;
+  }
+  @media (min-width: 56rem) {
+    .servicio {
+      grid-template-columns: minmax(24rem, 1fr) minmax(0, 1.4fr);
+    }
+    .cal.muestra {
+      --visibles: 4;
+      border-top: 0;
+      border-left: 1px solid var(--color-linea);
+    }
+    .servicio-pasos {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .servicio-pasos li + li {
+      border-top: 0;
+      border-left: 1px solid var(--color-linea);
+    }
+  }
+  @media (min-width: 80rem) {
+    .cal.muestra {
+      --visibles: 5;
+    }
+  }
+
   /* ---------- Ajustes ---------- */
   .ajustes > .panel,
   .panel-seguido {
