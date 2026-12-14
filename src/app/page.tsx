@@ -24,6 +24,10 @@ export default async function Inicio() {
       <Solicitud
         cabecera={
           <Barra estudio={a.estudio} inicio izquierda={<a href="#reservar">Reservar</a>}>
+            {/* En el móvil no cabe arriba: va en el pie. */}
+            <span className="max-sm:hidden">
+              <CambiarTema corto />
+            </span>
             {a.instagram && (
               <a href={enlacePerfil(a.instagram)} target="_blank" rel="noreferrer">
                 Instagram
@@ -50,7 +54,9 @@ export default async function Inicio() {
             </a>
           )}
           <a href="/privacidad">Privacidad</a>
-          <CambiarTema />
+          <span className="sm:hidden">
+            <CambiarTema />
+          </span>
         </p>
       </footer>
     </>
