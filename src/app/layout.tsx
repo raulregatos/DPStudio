@@ -10,6 +10,8 @@ const letra = Archivo({ axes: ["wdth"], variable: "--font-archivo", subsets: ["l
 export const metadata: Metadata = {
   title: "Pide hora en el estudio",
   description: "Elige un hueco libre y envía tu solicitud.",
+  // Demuestra a Google que la web es nuestra. El código lo da Search Console; sin él, no se pone nada.
+  verification: { google: process.env.GOOGLE_VERIFICACION || undefined },
 };
 
 /** Claro, salvo que en este navegador se haya elegido oscuro. El modo del dispositivo no cuenta. */
