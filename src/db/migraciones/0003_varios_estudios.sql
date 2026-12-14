@@ -81,4 +81,18 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;--> statement-breakpoint
 ALTER TABLE "reservas" DROP CONSTRAINT "reservas_sin_solapes";--> statement-breakpoint
 ALTER TABLE "reservas" ADD CONSTRAINT "reservas_sin_solapes"
 	EXCLUDE USING gist ("estudio_id" WITH =, tstzrange("inicio", "fin_bloqueo", '[)') WITH &&)
-	WHERE ("estado" IN ('solicitada', 'esperando_senal', 'confirmada'));
+	WHERE ("estado" IN ('solicitada', 'esperando_senal', 'confirmada'));--> statement-breakpoint
+-- Segunda barrera, por si alguien activa la Data API de Supabase: sin reglas, por ahí no se lee nada. La web entra como
+-- dueña de las tablas y no le afecta. Toda tabla nueva tiene que llevarlo: lo comprueba tests/servicios/copias.test.ts.
+ALTER TABLE "ajustes" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "portada" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "tipos_sesion" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "clientes" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "reservas" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "historial_reserva" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "correos" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "codigos_acceso" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "sesiones_productor" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "invitaciones" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "calendario_simulado" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "entorno" ENABLE ROW LEVEL SECURITY;
