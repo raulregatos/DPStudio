@@ -1,4 +1,5 @@
-import { CambiarEmail, Foto, FormularioAjustes, HorarioSemanal, Senal, Sesiones } from "@/componentes/ajustes";
+import { CambiarEmail, FormularioAjustes, HorarioSemanal, Senal, Sesiones } from "@/componentes/ajustes";
+import { Foto } from "@/componentes/foto-portada";
 import { Desplegable, Formulario } from "@/componentes/formulario";
 import { OPCIONES, type Regla } from "@/dominio/tipos";
 import { leerPortada, leerTipos } from "@/servicios/ajustes";
