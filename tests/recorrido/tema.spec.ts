@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { entrar, pulsarEnDev } from "./ayudas";
+import { entrar, pulsarEnDev, PAGINA } from "./ayudas";
 
 const fondo = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 const CLARO = "rgb(255, 255, 255)";
@@ -8,7 +8,7 @@ const OSCURO = "rgb(18, 18, 18)";
 test("siempre empieza en claro; el oscuro se elige y se recuerda", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/");
+  await page.goto(PAGINA);
   expect(await fondo(page)).toBe(CLARO); // Aunque el dispositivo esté en oscuro.
   await page.getByRole("banner").getByRole("button", { name: "Oscuro", exact: true }).click();
   await page.reload();
@@ -25,7 +25,7 @@ test("siempre empieza en claro; el oscuro se elige y se recuerda", async ({ page
 test("en oscuro, los textos se leen", async ({ page, context, baseURL }) => {
   await pulsarEnDev(page, "Vaciar los datos de prueba", "Todo vacío");
   await context.addCookies([{ name: "tema", value: "oscuro", url: baseURL! }]);
-  await page.goto("/");
+  await page.goto(PAGINA);
   await expect(page.locator(".cal-zona")).toBeVisible();
   expect(await fondo(page)).toBe(OSCURO);
   const flojos = () =>

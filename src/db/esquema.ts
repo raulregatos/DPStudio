@@ -203,7 +203,8 @@ export const sesionesProductor = pgTable("sesiones_productor", {
   hash: text("hash").primaryKey(),
   /** De quién es el panel que abre. Nulo: solo administra la web. */
   estudioId: integer("estudio_id").references(() => ajustes.id, { onDelete: "cascade" }),
-  admin: boolean("admin").notNull().default(false),
+  /** Con qué email administra la web, si lo hace. Al cambiar EMAIL_ADMIN, las sesiones del anterior dejan de valer. */
+  admin: text("admin"),
   caducaEn: fecha("caduca_en").notNull(),
 });
 

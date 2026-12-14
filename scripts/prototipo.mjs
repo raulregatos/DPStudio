@@ -35,7 +35,8 @@ async function revisar() {
   if (!existsSync(DATOS)) return { faltan: ["No hay datos todavía. Ejecuta antes «pnpm dev» y rellena los Ajustes."], avisos };
   const db = new PGlite(DATOS);
   const uno = async (sql) => (await db.query(sql)).rows[0];
-  const a = await uno("select * from ajustes");
+  // Con varios estudios en este equipo, se enseña el primero.
+  const a = await uno("select * from ajustes order by id limit 1");
   const entorno = Object.fromEntries((await db.query("select clave, valor from entorno")).rows.map((e) => [e.clave, e.valor]));
   const { n } = await uno("select count(*)::int n from reservas where estado in ('solicitada', 'esperando_senal', 'confirmada')");
   const precios = (await db.query("select nombre, precio_hora from tipos_sesion where activo and precio_hora is not null order by orden")).rows;
@@ -43,7 +44,8 @@ async function revisar() {
 
   if (!process.env.GMAIL_USUARIO?.trim() || !process.env.GMAIL_CLAVE?.trim())
     faltan.push("Faltan GMAIL_USUARIO y GMAIL_CLAVE en el archivo .env.local: sin ellas no llega ningún email.");
-  if (!entorno.google_permiso) faltan.push("Google Calendar no está conectado. Conéctalo con «pnpm dev», en Panel > Ajustes.");
+  if (!a.slug) return { faltan: ["Los datos son de una versión anterior. Ejecuta antes «pnpm dev», que los pone al día."], avisos };
+  if (!a.google_permiso || !a.calendario_id) faltan.push("Google Calendar no está conectado. Conéctalo con «pnpm dev», en Panel > Ajustes.");
   if (a.email_productor.endsWith(".test")) faltan.push("El email del estudio es de ejemplo. Pon el del productor en Panel > Ajustes.");
   if (Number(entorno.reloj_desfase_ms ?? 0)) faltan.push("El reloj de pruebas está adelantado. Pulsa «Vaciar los datos» al final de /dev.");
 
@@ -52,7 +54,7 @@ async function revisar() {
   if (a.direccion.startsWith("Calle de ejemplo")) avisos.push("La dirección es de ejemplo, y sale en el email de confirmación.");
   if (a.instrucciones_senal.includes("600 000 000")) avisos.push("El Bizum es de ejemplo: si se pide una señal, alguien podría enviarla a ese número.");
   for (const p of precios) avisos.push(`Se enseña el precio de ${p.nombre}: ${p.precio_hora / 100} €/h.`);
-  return { faltan, avisos };
+  return { faltan, avisos, slug: a.slug };
 }
 
 /** Devuelve la dirección temporal cuando el túnel la anuncia. */
@@ -86,8 +88,10 @@ if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 if (await ocupado(PUERTO)) salir(`El puerto ${PUERTO} está en uso. Cierra antes «pnpm dev» con Ctrl+C.`);
 const cloudflared = CLOUDFLARED.find((c) => spawnSync(c, ["--version"], { stdio: "ignore" }).status === 0);
 if (!cloudflared) salir("Falta cloudflared. Instálalo con: winget install --id Cloudflare.cloudflared");
+let pagina = "mantotheplugg"; // El estudio de ejemplo.
 if (!ENSAYO) {
-  const { faltan, avisos } = await revisar();
+  const { faltan, avisos, slug } = await revisar();
+  pagina = slug;
   if (faltan.length) salir(`No se puede empezar todavía:\n\n- ${faltan.join("\n- ")}`);
   if (avisos.length) console.log(`\nRevisa antes de empezar:\n\n- ${avisos.join("\n- ")}\n`);
 }
@@ -110,8 +114,8 @@ if (!(await esperar(`http://localhost:${PUERTO}`, 30))) salir("La web no arranca
 if (!(await esperar(url, 60))) console.log("\nLa dirección todavía no responde desde aquí. Espera un minuto antes de compartirla.");
 
 console.log(`
-${await QRCode.toString(url, { type: "terminal", small: true })}
-  Clientes:   ${url}
+${await QRCode.toString(`${url}/${pagina}`, { type: "terminal", small: true })}
+  Clientes:   ${url}/${pagina}
   Productor:  ${url}/panel
 
   No cierres esta ventana ni dejes que el equipo se suspenda.

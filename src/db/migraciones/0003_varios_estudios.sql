@@ -53,7 +53,7 @@ ALTER TABLE "reservas" ADD COLUMN "estudio_id" integer DEFAULT 1 NOT NULL;--> st
 ALTER TABLE "reservas" ALTER COLUMN "estudio_id" DROP DEFAULT;--> statement-breakpoint
 ALTER TABLE "sesiones_productor" ADD COLUMN "estudio_id" integer DEFAULT 1;--> statement-breakpoint
 ALTER TABLE "sesiones_productor" ALTER COLUMN "estudio_id" DROP DEFAULT;--> statement-breakpoint
-ALTER TABLE "sesiones_productor" ADD COLUMN "admin" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "sesiones_productor" ADD COLUMN "admin" text;--> statement-breakpoint
 ALTER TABLE "tipos_sesion" ADD COLUMN "estudio_id" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
 ALTER TABLE "tipos_sesion" ALTER COLUMN "estudio_id" DROP DEFAULT;--> statement-breakpoint
 ALTER TABLE "invitaciones" ADD CONSTRAINT "invitaciones_estudio_id_ajustes_id_fk" FOREIGN KEY ("estudio_id") REFERENCES "public"."ajustes"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint

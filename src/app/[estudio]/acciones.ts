@@ -2,6 +2,7 @@
 
 import { pedirCodigo } from "@/servicios/acceso";
 import { enlaceCliente } from "@/servicios/avisos";
+import { frenarAbusos } from "@/servicios/frecuencia";
 import { datosPersonales, mensajeDeError, solicitudCompleta } from "@/servicios/formularios";
 import { estudioDeLaDireccion } from "@/servicios/pagina";
 import { DatosNoValidos, HuecoOcupado, solicitar } from "@/servicios/reservas";
@@ -18,6 +19,7 @@ async function estudio(slug: unknown) {
 export async function enviarCodigo(slug: string, datos: unknown): Promise<{ error?: string }> {
   try {
     const { email } = datosPersonales.parse(datos);
+    await frenarAbusos();
     await pedirCodigo(await estudio(slug), email);
     return {};
   } catch (e) {

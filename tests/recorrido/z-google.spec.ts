@@ -1,6 +1,6 @@
 // Va el último: deja y quita una conexión que afecta a todo lo demás.
 import { expect, test } from "@playwright/test";
-import { entrar, pedir, pulsarEnDev, titulo } from "./ayudas";
+import { entrar, pedir, pulsarEnDev, titulo, PAGINA } from "./ayudas";
 
 const CONTROL = "http://localhost:3101/control";
 
@@ -18,7 +18,7 @@ test("Google Calendar: conectar, usar, perder el permiso y desconectar", async (
   await conectar("Cancelar");
   await expect(page.getByText("No has dado el permiso")).toBeVisible();
   await conectar("Desmarcar el permiso");
-  await expect(page.getByText("Falta el permiso para ver y editar tus eventos")).toBeVisible();
+  await expect(page.getByText("Faltan permisos del calendario")).toBeVisible();
 
   // Una vuelta que no empezó en este navegador no conecta nada.
   await page.goto("/panel/calendario/vuelta?code=bueno&state=inventado");
@@ -36,7 +36,7 @@ test("Google Calendar: conectar, usar, perder el permiso y desconectar", async (
   await expect(page.getByText("Está conectado Google Calendar de verdad")).toBeVisible();
 
   await request.post(CONTROL, { data: { retirar: true } });
-  await page.goto("/");
+  await page.goto(PAGINA);
   await expect(page.getByText("Ahora mismo no se pueden pedir sesiones")).toBeVisible();
   await ajustes();
   await expect(page.getByText("Google ha dejado de aceptar el permiso")).toBeVisible();

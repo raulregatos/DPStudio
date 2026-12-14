@@ -81,6 +81,12 @@ export default function Privacidad() {
         .
       </p>
 
+      <h2>Para evitar abusos</h2>
+      <p>
+        Cuando alguien pide un código, recordamos durante una hora una huella de su dirección de internet, para que nadie
+        pueda pedirlos sin parar. No se guarda en la base de datos.
+      </p>
+
       <h2>Cookies</h2>
       <p>
         Solo las necesarias: una para mantenerte dentro de tu panel, otras que duran minutos mientras entras con Google y

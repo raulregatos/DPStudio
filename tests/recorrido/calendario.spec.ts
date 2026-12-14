@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { adelantar, elegirDia, elegirHora, fechas, pulsarEnDev } from "./ayudas";
+import { adelantar, elegirDia, elegirHora, fechas, pulsarEnDev, PAGINA } from "./ayudas";
 
 const bloque = (page: Page) => page.getByTestId("sesion");
 const dia = (page: Page) => page.getByLabel("Día", { exact: true });
@@ -36,7 +36,7 @@ async function quietoEn(page: Page, col: number, h: number) {
 }
 
 async function abrir(page: Page) {
-  await page.goto("/");
+  await page.goto(PAGINA);
   await expect(page.locator(".cal-zona")).toBeVisible();
   // Arriba del todo: abajo lo taparía el resumen, que está fijo.
   await page.locator(".cal").evaluate((e) => e.scrollIntoView({ block: "start", behavior: "instant" }));
@@ -106,7 +106,7 @@ for (const [nombre, width] of [["móvil", 375], ["escritorio", 1280]] as const)
 test("lo ocupado se ve, no se puede elegir y no dice qué es", async ({ page }) => {
   await ocupar(page, "14:00", 3);
   await expect(page.locator(".ocupado", { hasText: "Ocupado" })).toHaveCount(1);
-  const respuesta = await (await page.request.get("/api/huecos?minutos=120")).text();
+  const respuesta = await (await page.request.get(`${PAGINA}/huecos?minutos=120`)).text();
   expect(respuesta).toContain("ocupados");
   expect(respuesta).not.toContain("médico");
 

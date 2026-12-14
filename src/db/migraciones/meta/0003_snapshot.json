@@ -1222,10 +1222,9 @@
         },
         "admin": {
           "name": "admin",
-          "type": "boolean",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": false
+          "notNull": false
         },
         "caduca_en": {
           "name": "caduca_en",

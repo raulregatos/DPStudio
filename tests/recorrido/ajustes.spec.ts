@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { entrar, mensaje, pulsarEnDev, PRODUCTOR } from "./ayudas";
+import { entrar, mensaje, pulsarEnDev, PRODUCTOR, PAGINA } from "./ayudas";
 
 const guardar = async (page: Page) => {
   await page.getByRole("button", { name: "Guardar cambios" }).click();
@@ -29,7 +29,7 @@ test("un error no borra lo escrito, y los cambios llegan al cliente", async ({ p
   await page.getByLabel("Adónde lleva").fill("ejemplo.com/beats");
   await guardar(page);
 
-  await page.goto("/");
+  await page.goto(PAGINA);
   await expect(page.getByText("3 horas", { exact: true })).toBeVisible();
   await expect(page.getByText("Mezcla", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Mis beats" })).toHaveAttribute("href", "https://ejemplo.com/beats");
@@ -51,7 +51,7 @@ test("a medio configurar nadie puede pedir hora, y los ajustes dicen qué falta"
   for (const dia of ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]) await page.getByLabel(dia, { exact: true }).press("Space");
   await guardar(page);
   await expect(page.getByText("Faltan 2 cosas")).toBeVisible();
-  await page.goto("/");
+  await page.goto(PAGINA);
   await expect(page.getByText("Ahora mismo no se pueden pedir sesiones")).toBeVisible();
   await page.goto("/panel");
   await expect(page.getByText("falta terminar la puesta en marcha")).toBeVisible();
@@ -62,7 +62,7 @@ test("a medio configurar nadie puede pedir hora, y los ajustes dicen qué falta"
   await page.getByLabel(/^Dirección/).fill("Calle de ejemplo, 1");
   await guardar(page);
   await expect(page.getByText("Puesta en marcha")).toHaveCount(0);
-  await page.goto("/");
+  await page.goto(PAGINA);
   await expect(page.locator(".cal-zona")).toBeVisible();
 });
 
@@ -79,14 +79,14 @@ test("la foto se reduce al elegirla y aparece en la portada", async ({ page }) =
   await page.getByLabel("Elegir una foto").setInputFiles({ name: "estudio.png", mimeType: "image/png", buffer: Buffer.from(grande, "base64") });
   await expect(page.getByAltText("La foto que ven tus clientes")).toBeVisible();
   await guardar(page);
-  await page.goto("/");
+  await page.goto(PAGINA);
   const foto = page.locator(".portada-foto");
   await expect(foto).toHaveAttribute("width", "1600");
   expect(await foto.evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth))).toBe(1600);
   await page.goto("/panel/ajustes");
   await page.getByRole("button", { name: "Quitar la foto" }).click();
   await guardar(page);
-  await page.goto("/");
+  await page.goto(PAGINA);
   await expect(page.locator(".portada-foto")).toHaveCount(0);
 });
 

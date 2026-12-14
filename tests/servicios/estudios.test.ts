@@ -178,6 +178,16 @@ describe("tareas de toda la web", () => {
   });
 });
 
+it("nadie puede llenarle el buzón a otro desde varios estudios", async () => {
+  for (let i = 0; i < 5; i++) {
+    await pedirCodigo(uno, "ana@x.test");
+    await pedirCodigo(otro, "ana@x.test");
+  }
+  const tercero = { ...(await contextoDe(uno.db, await otroEstudio(uno.db, "tercero"))), ahora: HOY };
+  await expect(pedirCodigo(tercero, "ana@x.test")).rejects.toThrow("demasiados códigos");
+  await pedirCodigo(tercero, "bea@x.test");
+});
+
 describe("cerrar un estudio", () => {
   it("no deja a nadie plantado, y solo borra lo suyo", async () => {
     const r = await pedir(uno);
@@ -199,6 +209,7 @@ describe("cerrar un estudio", () => {
  */
 it("ninguna consulta se salta el estudio", () => {
   const PERMITIDAS: [archivo: string, trozo: string, motivo: string][] = [
+    ["acceso.ts", "// A propósito, de todos los estudios", "cuántos códigos ha recibido una persona en total"],
     ["acceso.ts", "eq(codigosAcceso.hash, hashToken(token))", "el enlace de entrada: su huella es única y dice de quién es"],
     ["acceso.ts", "eq(codigosAcceso.id, ultimo.id)", "el código que se acaba de leer del estudio"],
     ["acceso.ts", "deQuien(estudio)", "filtra por estudio, o por ninguno para quien administra"],

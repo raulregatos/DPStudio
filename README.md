@@ -1,8 +1,8 @@
-# Reservas para el estudio
+# DPStudio: reservas para productores musicales
 
-El cliente llega desde Instagram, pide un hueco libre y el productor decide. Qué hace y por qué está en [docs/definicion-producto.md](docs/definicion-producto.md).
+Cada productor tiene su página. El cliente llega desde Instagram, pide un hueco libre y el productor decide. Qué hace y por qué está en [docs/definicion-producto.md](docs/definicion-producto.md).
 
-> **Está en pruebas.** Con `pnpm dev` todo es local: los emails no se envían y el calendario es de prueba hasta que [conectes Google Calendar](docs/conectar-google-calendar.md). Para enseñarla un rato desde tu equipo, sigue [la guía de la sesión de prueba](docs/sesion-de-prueba.md). Para dejarla encendida con gente de confianza, [la de la beta](docs/beta.md).
+> **Está en pruebas.** Con `pnpm dev` todo es local: los emails no se envían y el calendario es de prueba hasta que [conectes Google Calendar](docs/conectar-google-calendar.md). Para enseñarla un rato desde tu equipo, sigue [la guía de la sesión de prueba](docs/sesion-de-prueba.md). Para dejarla encendida con gente de confianza, [la de la web publicada](docs/beta.md).
 
 ## Arrancar
 
@@ -16,8 +16,10 @@ pnpm dev
 
 | Dirección | Qué es |
 |---|---|
-| http://localhost:3000 | Página del cliente |
+| http://localhost:3000 | Portada del servicio |
+| http://localhost:3000/mantotheplugg | Página de un estudio para sus clientes. La del estudio de ejemplo |
 | http://localhost:3000/panel | Panel del productor |
+| http://localhost:3000/admin | Invitaciones y estudios. En tu equipo se entra con `admin@ejemplo.test` |
 | http://localhost:3000/dev | Banco de pruebas: buzón, calendario y reloj |
 
 ## Probar el recorrido
@@ -42,6 +44,14 @@ Los datos se guardan en `.datos/`. Para empezar de cero, usa el botón del final
 | `pnpm recorrido` | El recorrido completo en Edge. Cierra antes `pnpm dev` |
 | `pnpm tipos` y `pnpm lint` | Tipos y estilo del código |
 
+## Cada dato, de su estudio
+
+Es la regla más importante del código. Cada fila de `ajustes` es un estudio, y casi todas las tablas llevan `estudio_id`.
+
+- **De dónde sale el estudio:** de la dirección, de la sesión o de un enlace firmado. Nunca de algo que envíe el navegador.
+- **`Ctx`** es una petición dentro de un estudio, y **`Base`**, una que no está en ninguno. Las funciones que tocan datos piden un `Ctx`.
+- **Toda consulta lleva `delEstudio(ctx, tabla)`**. `tests/servicios/estudios.test.ts` lee el código y falla si alguna se lo salta, además de intentar colarse de un estudio a otro.
+
 ## Cómo está organizado
 
 | Carpeta | Contenido |
@@ -49,22 +59,19 @@ Los datos se guardan en `.datos/`. Para empezar de cero, usa el botón del final
 | `src/dominio` | Reglas puras. `transiciones.ts` es la única puerta para cambiar el estado de una reserva |
 | `src/db` | Esquema y migraciones. La restricción `reservas_sin_solapes` impide las dobles reservas |
 | `src/servicios` | Reservas, avisos, acceso y tarea periódica |
-| `src/integraciones` | Calendario (Google y de prueba) y email (Gmail y de prueba) |
+| `src/integraciones` | Google (entrada y calendario), calendario de prueba y email |
 | `src/app` | Páginas |
 
-## Qué falta para publicarla
+## Estado
 
-Con `BETA=1` ya funciona publicada, para gente de confianza. Para clientes de verdad falta:
+Publicada y por invitación. Para abrirla a más gente falta:
 
-- [x] **Google Calendar:** [conectado](docs/conectar-google-calendar.md) y probado con una cuenta real. Al publicar, hay que autorizar también la dirección real en Google y sacar el proyecto del modo de pruebas.
-- [ ] **Email:** en la beta sale de una cuenta de Gmail. Para clientes, una clase que cumpla `Correo` (`src/integraciones/correo.ts`) y un dominio verificado.
-- [x] **Base de datos:** Postgres alojado (`abrirPostgres` en `src/db/index.ts`). Faltan copias automáticas: ahora se hacen con `pnpm copia`.
-- [x] **Tarea periódica:** dentro del propio servidor (`src/instrumentation.ts`), que debe estar siempre encendido.
-- [ ] **Alojamiento de pago y dominio:** el plan gratuito de Render no es para producción.
-- [ ] **Revisión legal** de la señal, la cancelación y la privacidad.
-- [ ] **Prueba en Instagram:** respuesta automática en conversaciones nuevas y antiguas, y el enlace directo al chat en iPhone y Android.
+- [ ] **Cambio a la versión para varios** y verificación de Google: [docs/cambio.md](docs/cambio.md).
+- [ ] **Revisión legal** de las condiciones, el contrato de datos, la privacidad y la señal.
+- [ ] **Alojamiento de pago**, si se usa en serio: Render desaconseja su plan gratuito para producción. Números en [docs/lanzamiento.md](docs/lanzamiento.md).
 
 ## Limitaciones conocidas
 
 - Las sesiones no pueden pasar de medianoche.
-- Está hecha para un solo productor, una sala y el calendario principal de su cuenta. Cómo pasar a varios: [docs/lanzamiento.md](docs/lanzamiento.md).
+- Cada estudio tiene una persona, una sala y un calendario principal.
+- La hora es siempre la de España peninsular.

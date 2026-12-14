@@ -1,6 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 
 export const PRODUCTOR = "productor@ejemplo.test";
+/** La página del estudio de ejemplo. */
+export const PAGINA = "/mantotheplugg";
 
 export async function pulsarEnDev(page: Page, boton: string, resultado: string) {
   await page.goto("/dev");
@@ -46,7 +48,7 @@ export async function elegirHora(page: Page, hora: string) {
 /** Pide la sesión a partir del día `saltar` de los que tienen hueco. */
 export async function pedir(page: Page, nombre: string, saltar = 8) {
   const email = `${nombre.toLowerCase()}@cliente.test`;
-  await page.goto("/");
+  await page.goto(PAGINA);
   await elegirDia(page, saltar);
   await elegirHora(page, "16:00");
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -81,6 +83,7 @@ export async function desplegar(page: Page, quien: string) {
 
 export async function entrar(page: Page) {
   await page.goto("/panel");
+  await page.locator("summary", { hasText: "Entrar con un enlace por email" }).click();
   await page.getByLabel("Email del estudio").fill(PRODUCTOR);
   await page.getByRole("button", { name: "Recibir enlace" }).click();
   await expect(page.getByText("te llegará un enlace")).toBeVisible();

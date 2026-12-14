@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { desplegar, enLista, entrar, pedir, pulsarEnDev, titulo } from "./ayudas";
+import { desplegar, enLista, entrar, pedir, pulsarEnDev, titulo, PAGINA } from "./ayudas";
 
 test.beforeEach(async ({ page }) => {
   await pulsarEnDev(page, "Vaciar los datos de prueba", "Todo vacío");
@@ -32,7 +32,7 @@ test("el calendario y la lista del panel van juntos", async ({ page }) => {
   await expect(page.locator(".cal-columnas .ocupado")).toHaveCount(1);
   expect(await (await page.request.get("/panel")).text()).not.toContain("médico");
   expect(await (await page.request.get(`/panel/reservas/${id}`)).text()).not.toContain("médico");
-  expect(await (await page.request.get("/api/huecos?minutos=120")).text()).not.toContain("médico");
+  expect(await (await page.request.get(`${PAGINA}/huecos?minutos=120`)).text()).not.toContain("médico");
 
   // Al pulsar el bloque se abre su solicitud; no se cambia de página.
   await page.getByRole("button", { name: /^@olga, / }).press("Enter");

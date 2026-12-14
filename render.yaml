@@ -18,13 +18,27 @@ services:
         value: 24.14.1
       - key: DATABASE_URL
         sync: false
-      - key: EMAIL_PRODUCTOR
+      # Quien administra la web: invita a los productores y entra en /admin.
+      - key: EMAIL_ADMIN
         sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
+      # El proyecto de Google desde el que salen los emails, aparte del del calendario.
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
       - key: GMAIL_USUARIO
         sync: false
       - key: GMAIL_PERMISO
+        sync: false
+      # Quién lleva el servicio. Sale en las condiciones y en la privacidad.
+      - key: TITULAR
+        sync: false
+      - key: EMAIL_CONTACTO
+        sync: false
+      # El código de Search Console.
+      - key: GOOGLE_VERIFICACION
         sync: false

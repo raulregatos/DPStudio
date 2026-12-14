@@ -27,8 +27,10 @@ const leer = (clave) => process.env[clave]?.trim() || fallar(`Falta ${clave} en 
 // Solo para probar este script sin Google.
 const direccion = (real) => (process.env.GOOGLE_FALSO_URL ? process.env.GOOGLE_FALSO_URL + new URL(real).pathname : real);
 
-const id = leer("GOOGLE_CLIENT_ID");
-const secreto = leer("GOOGLE_CLIENT_SECRET");
+// Los emails pueden salir de un proyecto de Google aparte (docs/beta.md). Si no hay, del mismo que el calendario.
+const aparte = process.env.GMAIL_CLIENT_ID?.trim() && process.env.GMAIL_CLIENT_SECRET?.trim();
+const id = leer(aparte ? "GMAIL_CLIENT_ID" : "GOOGLE_CLIENT_ID");
+const secreto = leer(aparte ? "GMAIL_CLIENT_SECRET" : "GOOGLE_CLIENT_SECRET");
 const usuario = leer("GMAIL_USUARIO").toLowerCase();
 
 async function pedirClaves(datos) {

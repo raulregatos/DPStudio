@@ -17,20 +17,22 @@ Los nombres de los menús pueden variar un poco, porque Google los cambia a menu
 3. En público, elige **Externo**.
 4. Pon tu email de contacto, acepta la política y pulsa **Crear**.
 5. Abre [Público](https://console.developers.google.com/auth/audience). En **Usuarios de prueba**, añade tu email y el Gmail del productor. Quien no esté en la lista no podrá conectar.
-6. Abre [Acceso a los datos](https://console.developers.google.com/auth/scopes), pulsa **Añadir o quitar permisos**, añade este y guarda:
+6. Abre [Acceso a los datos](https://console.developers.google.com/auth/scopes), pulsa **Añadir o quitar permisos**, añade estos dos y guarda:
 
    ```
-   https://www.googleapis.com/auth/calendar.events.owned
+   https://www.googleapis.com/auth/calendar.freebusy
+   https://www.googleapis.com/auth/calendar.app.created
    ```
 
 ## 3. Crear las credenciales
 
 1. Abre [Clientes](https://console.developers.google.com/auth/clients) y pulsa **Crear cliente**.
 2. Tipo: **Aplicación web**.
-3. En **URI de redireccionamiento autorizados**, añade esta dirección, letra por letra:
+3. En **URI de redireccionamiento autorizados**, añade estas dos direcciones, letra por letra. La primera es para conectar el calendario y la segunda, para entrar con Google:
 
    ```
    http://localhost:3000/panel/calendario/vuelta
+   http://localhost:3000/entrar/vuelta
    ```
 
 4. Pulsa **Crear**. Copia en ese momento el **ID de cliente** y el **secreto**: Google no vuelve a enseñar el secreto.
@@ -62,7 +64,7 @@ La conexión está probada contra una imitación de Google, no contra el de verd
 
 - [ ] Un evento «Ocupado» de tu calendario quita ese hueco en la página del cliente.
 - [ ] Un evento «Disponible» no lo quita.
-- [ ] Al pedir una sesión, aparece en tu calendario como «PENDIENTE».
+- [ ] Aparece un calendario nuevo, «Sesiones», y al pedir una sesión se apunta ahí como «PENDIENTE».
 - [ ] Al confirmarla, desaparece la palabra «PENDIENTE».
 - [ ] Al cancelarla, el evento se borra.
 - [ ] Si borras el evento en Google, en menos de un minuto llega el aviso al buzón de `/dev`, y «Devolverlo a su sitio» lo recupera.
@@ -70,8 +72,8 @@ La conexión está probada contra una imitación de Google, no contra el de verd
 ## Qué debes saber
 
 - **Caduca a los 7 días.** Mientras el proyecto de Google esté en pruebas, el permiso dura una semana. Después hay que pulsar «Volver a conectar». Se resuelve al publicar la herramienta.
-- **Solo se usa el calendario principal** de la cuenta. Si el productor apunta cosas en otro calendario, no quitarán huecos.
-- **Qué puede hacer la herramienta:** ver y editar eventos de los calendarios propios. No puede leer el correo. El permiso se guarda cifrado en tu equipo.
+- **Solo cuentan el calendario principal** de la cuenta y el de «Sesiones». Lo que el productor apunte en otro calendario no quita huecos.
+- **Qué puede hacer la herramienta:** saber a qué horas está ocupado, sin ver con qué, y crear y cambiar el calendario «Sesiones». No puede leer sus eventos ni el correo. El permiso se guarda cifrado.
 - **Para quitarlo**, usa «Desconectar» en Ajustes, o la página de [conexiones de tu cuenta de Google](https://myaccount.google.com/connections).
 - **Si Google falla**, la página del cliente deja de ofrecer huecos hasta que se recupere. Es preferible a duplicar reservas.
 
@@ -82,4 +84,4 @@ La conexión está probada contra una imitación de Google, no contra el de verd
 | `redirect_uri_mismatch` | La dirección del paso 3 no coincide. Revisa que empiece por `http` y no termine en barra |
 | `access_denied` antes de poder aceptar | Esa cuenta no está en **Usuarios de prueba** |
 | «Faltan las credenciales de Google» | Revisa `.env.local` y reinicia `pnpm dev` |
-| «Falta el permiso para ver y editar tus eventos» | En la pantalla de Google, deja marcada la casilla del calendario |
+| «Faltan permisos del calendario» | En la pantalla de Google, deja marcadas las dos casillas |
