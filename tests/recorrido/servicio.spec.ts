@@ -140,6 +140,31 @@ test("una invitación vale una vez, y sin ella no se abre nada", async ({ browse
   expect((await nadia.goto("/nadia"))!.status()).toBe(404);
 });
 
+test("un estudio se traspasa a la cuenta de su dueño", async ({ browser }) => {
+  const admin = await comoAdmin(browser);
+  await admin.locator("summary", { hasText: "Traspasar" }).click();
+  await admin.getByRole("button", { name: "Crear enlace de traspaso" }).click();
+  const enlace = await admin.getByRole("status").locator("p").last().innerText();
+  const manto = await otra(browser);
+  await manto.goto(enlace);
+  await titulo(manto, "Quédate con MANTOTHEPLUGG");
+  await conGoogle(manto, "otro@gmail.test");
+  await manto.getByLabel(/Acepto las/).check();
+  await manto.getByRole("button", { name: "Quedarme con el estudio" }).click();
+  await expect(manto).toHaveURL(/\/panel\/ajustes$/);
+  await expect(manto.getByText("Recibes los avisos en otro@gmail.test")).toBeVisible();
+  // Se devuelve a su cuenta, como lo esperan las demás pruebas.
+  await admin.reload();
+  await admin.locator("summary", { hasText: "Traspasar" }).click();
+  await admin.getByRole("button", { name: "Crear enlace de traspaso" }).click();
+  const vuelta = await otra(browser);
+  await vuelta.goto(await admin.getByRole("status").locator("p").last().innerText());
+  await conGoogle(vuelta, "productor@ejemplo.test");
+  await vuelta.getByLabel(/Acepto las/).check();
+  await vuelta.getByRole("button", { name: "Quedarme con el estudio" }).click();
+  await expect(vuelta.getByText("Recibes los avisos en productor@ejemplo.test")).toBeVisible();
+});
+
 test("la portada, las condiciones y la privacidad caben en cualquier pantalla", async ({ page }) => {
   for (const ruta of ["/", "/condiciones", "/privacidad", `${PAGINA}/privacidad`, "/panel/entrar"])
     for (const width of [320, 768, 1280]) {

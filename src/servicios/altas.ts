@@ -1,12 +1,12 @@
 import { and, count, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { ESTUDIO_EN_BLANCO, repetido } from "@/db";
-import { ajustes, invitaciones, reservas } from "@/db/esquema";
+import { ajustes, codigosAcceso, invitaciones, reservas, sesionesProductor } from "@/db/esquema";
 import { aSlug, problemaDeSlug } from "@/dominio/servicio";
 import { identificar, urlEntrada, type Identidad } from "@/integraciones/google";
 import { abrirSesion, AccesoDenegado, rutaSegura } from "./acceso";
 import { hashToken, tokenNuevo } from "./claves";
-import { credencialesDeGoogle } from "./conexion";
-import { emailAdmin, type Base, type Ctx } from "./contexto";
+import { credencialesDeGoogle, soltarCalendario } from "./conexion";
+import { delEstudio, emailAdmin, estudioPorId, leerAjustes, type Base, type Ctx } from "./contexto";
 import { DatosNoValidos } from "./reservas";
 import type { Entrada } from "./sesion-web";
 
@@ -36,6 +36,8 @@ export async function entrarConGoogle(
   invitacion?: string,
 ): Promise<{ sesion: string; aDonde: "panel" | "admin" } | { alta: string }> {
   const [suyo] = await base.db.select({ id: ajustes.id }).from(ajustes).where(eq(ajustes.googleId, quien.id));
+  if (suyo && invitacion && (await invitacionVigente(base, invitacion))?.traspaso)
+    throw new AccesoDenegado("Esta cuenta de Google ya tiene un estudio, y solo puede tener uno. Entra con la de quien se lo queda.");
   if (suyo) return { sesion: await abrirSesion(base, suyo.id, quien.email), aDonde: "panel" };
 
   // Quien entraba por email queda unido a su cuenta la primera vez que usa Google con ese mismo email.
@@ -70,17 +72,23 @@ export async function unirGoogle(ctx: Ctx, quien: Identidad) {
   }
 }
 
-export async function invitacionVigente(base: Base, token: string): Promise<boolean> {
-  const [i] = await base.db.select({ id: invitaciones.id }).from(invitaciones).where(and(eq(invitaciones.hash, hashToken(token)), vigente(base)));
-  return i !== undefined;
+/** Sin usar, una invitación con estudio es un traspaso: quien la abra se queda con él. Nulo: no vale. */
+export async function invitacionVigente(base: Base, token: string): Promise<{ traspaso: string | null } | null> {
+  const [i] = await base.db
+    .select({ traspaso: ajustes.estudio })
+    .from(invitaciones)
+    .leftJoin(ajustes, eq(ajustes.id, invitaciones.estudioId))
+    .where(and(eq(invitaciones.hash, hashToken(token)), vigente(base)));
+  return i ?? null;
 }
 
 /** La invitación que está usando, ya con su cuenta. `clave` la tiene solo el navegador que volvió de Google. */
 export async function altaEnCurso(base: Base, clave: string | undefined) {
   if (!clave) return null;
   const [i] = await base.db
-    .select({ id: invitaciones.id, googleId: invitaciones.googleId, email: invitaciones.email })
+    .select({ id: invitaciones.id, googleId: invitaciones.googleId, email: invitaciones.email, estudioId: invitaciones.estudioId, traspaso: ajustes.estudio })
     .from(invitaciones)
+    .leftJoin(ajustes, eq(ajustes.id, invitaciones.estudioId))
     .where(and(eq(invitaciones.altaHash, hashToken(clave)), isNotNull(invitaciones.googleId), vigente(base)));
   return i ?? null;
 }
@@ -89,6 +97,7 @@ export async function altaEnCurso(base: Base, clave: string | undefined) {
 export async function completarAlta(base: Base, clave: string | undefined, d: FormData): Promise<string> {
   const alta = await altaEnCurso(base, clave);
   if (!alta) throw new AccesoDenegado("La invitación ha caducado o ya se ha usado. Vuelve a abrir el enlace.");
+  if (alta.estudioId !== null) return completarTraspaso(base, alta.id, alta.estudioId, { id: alta.googleId!, email: alta.email! }, d);
   const estudio = String(d.get("estudio") ?? "").trim();
   const slug = aSlug(String(d.get("slug") ?? ""));
   if (!estudio || estudio.length > 80) throw new DatosNoValidos("Escribe el nombre de tu estudio.");
@@ -127,14 +136,62 @@ export async function completarAlta(base: Base, clave: string | undefined, d: Fo
   }
 }
 
+/**
+ * El estudio pasa a otra persona, con su página, sus ajustes y sus reservas. Quien lo tenía deja de entrar, y su calendario
+ * se desconecta: la nueva tiene que conectar el suyo.
+ */
+async function completarTraspaso(base: Base, invitacion: string, estudio: number, quien: Identidad, d: FormData): Promise<string> {
+  if (!d.has("acepto")) throw new DatosNoValidos("Para quedarte con el estudio hay que aceptar las condiciones.");
+  const ctx = await estudioPorId(base, estudio);
+  if (!ctx) throw new AccesoDenegado("Ese estudio ya no existe.");
+  const antes = await leerAjustes(ctx);
+  try {
+    await base.db.transaction(async (tx) => {
+      const gastadas = await tx
+        .update(invitaciones)
+        .set({ usadaEn: base.ahora, altaHash: null })
+        .where(and(eq(invitaciones.id, invitacion), vigente(base)))
+        .returning({ id: invitaciones.id });
+      if (gastadas.length === 0) throw new AccesoDenegado("Este enlace ya se ha usado.");
+      await tx
+        .update(ajustes)
+        .set({
+          googleId: quien.id, emailProductor: quien.email, googlePermiso: null, calendarioId: null, calendarioCuenta: null,
+          condicionesServicio: VERSION_CONDICIONES, condicionesServicioEn: base.ahora,
+        })
+        .where(eq(ajustes.id, estudio));
+      await tx.delete(sesionesProductor).where(eq(sesionesProductor.estudioId, estudio));
+      await tx.delete(codigosAcceso).where(and(delEstudio(ctx, codigosAcceso), eq(codigosAcceso.uso, "productor")));
+    });
+  } catch (e) {
+    if (repetido(e) !== null) throw new DatosNoValidos("Esa cuenta de Google o ese email ya son de otro estudio.");
+    throw e;
+  }
+  // Con el traspaso hecho: si Google falla, lo único que queda son unos eventos en el calendario de quien lo tenía.
+  await soltarCalendario(ctx, antes).catch((e) => console.error("No se ha podido vaciar el calendario anterior", e));
+  return abrirSesion(base, estudio, quien.email);
+}
+
 // ---------- Administración ----------
+
+/** Enlace para que otra persona se quede con un estudio que ya existe. El anterior, si lo había, deja de valer. */
+export async function crearTraspaso(base: Base, estudio: number): Promise<string> {
+  const ctx = await estudioPorId(base, estudio);
+  if (!ctx) throw new DatosNoValidos("Ese estudio ya no existe.");
+  await base.db.delete(invitaciones).where(and(eq(invitaciones.estudioId, estudio), isNull(invitaciones.usadaEn)));
+  return nuevaInvitacion(base, `Traspaso de ${(await leerAjustes(ctx)).estudio}`, estudio);
+}
 
 export async function crearInvitacion(base: Base, nota: string): Promise<string> {
   const limpia = nota.trim();
   if (!limpia || limpia.length > 100) throw new DatosNoValidos("Escribe para quién es.");
+  return nuevaInvitacion(base, limpia, null);
+}
+
+async function nuevaInvitacion(base: Base, nota: string, estudioId: number | null): Promise<string> {
   const token = tokenNuevo();
   await base.db.insert(invitaciones).values({
-    hash: hashToken(token), nota: limpia, creadaEn: base.ahora, caducaEn: new Date(base.ahora.getTime() + DIAS_INVITACION * DIA),
+    hash: hashToken(token), nota, estudioId, creadaEn: base.ahora, caducaEn: new Date(base.ahora.getTime() + DIAS_INVITACION * DIA),
   });
   return `${base.urlBase}/alta/${token}`;
 }

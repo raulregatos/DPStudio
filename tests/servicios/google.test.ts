@@ -6,6 +6,7 @@ import { ajustes, calendarioSimulado, clientes, correos, reservas } from "@/db/e
 import { cifrar, descifrar } from "@/integraciones/google";
 import { ocupados, sincronizar } from "@/servicios/agenda";
 import { desconectar, empezarConexion, estadoConexion, terminarConexion } from "@/servicios/conexion";
+import { completarAlta, crearTraspaso, entrarConGoogle } from "@/servicios/altas";
 import { contextoDe, type Ctx } from "@/servicios/contexto";
 import { ejecutar, huecosLibres, restaurarEvento } from "@/servicios/reservas";
 import { ejecutarTareas } from "@/servicios/tareas";
@@ -244,6 +245,25 @@ describe("el calendario de sesiones", () => {
     await expect(huecosLibres(ctx, 120)).rejects.toThrow("Vuelve a conectar");
     await conectar();
     expect(google.enPrincipal()).toMatchObject([{ summary: "Dentista" }]);
+    expect(google.vivos()).toMatchObject([{ summary: "@ana · Grabación" }]);
+  });
+
+  it("al traspasar el estudio, las sesiones salen del calendario de quien lo tenía", async () => {
+    await conectar();
+    const r = await reserva();
+    await sincronizar(ctx, r.id);
+    expect(google.vivos()).toHaveLength(1);
+    const token = (await crearTraspaso(ctx, PRIMERO)).split("/alta/")[1];
+    const alta = await entrarConGoogle(ctx, { id: "g-2", email: "dos@gmail.test" }, token);
+    const d = new FormData();
+    d.set("acepto", "on");
+    await completarAlta(ctx, "alta" in alta ? alta.alta : "", d);
+    expect(google.vivos()).toEqual([]);
+    expect(google.permisos.size).toBe(0);
+    // Y al conectar el suyo, vuelven.
+    await renovar();
+    await conectar();
+    expect(google.calendarios.size).toBe(2);
     expect(google.vivos()).toMatchObject([{ summary: "@ana · Grabación" }]);
   });
 

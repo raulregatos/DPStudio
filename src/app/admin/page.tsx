@@ -3,15 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { accionSalir } from "@/app/panel/(dentro)/acciones";
 import { Barra } from "@/componentes/barra";
-import { Formulario } from "@/componentes/formulario";
-import { Invitar } from "@/componentes/invitar";
+import { Desplegable, Formulario } from "@/componentes/formulario";
+import { Invitar, Traspasar } from "@/componentes/invitar";
 import { CambiarTema } from "@/componentes/tema";
 import { fechaCorta, fechaHora } from "@/dominio/formato";
 import { SERVICIO } from "@/dominio/servicio";
 import { invitacionesPendientes, listarEstudios } from "@/servicios/altas";
 import { enviadosHoy, TOPE_CODIGOS } from "@/servicios/avisos";
 import { paginaDeAdmin, sesionActual } from "@/servicios/sesion-web";
-import { accionAnular, accionInvitar, accionSuspender } from "./acciones";
+import { accionAnular, accionInvitar, accionSuspender, accionTraspasar } from "./acciones";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Estudios", robots: { index: false } };
@@ -85,6 +85,11 @@ export default async function Admin() {
               boton={e.suspendidoEn ? "Volver a abrir" : "Suspender"}
               clase="boton boton-claro"
             />
+            <div>
+              <Desplegable titulo="Traspasar a otra persona">
+                <Traspasar accion={accionTraspasar.bind(null, e.id)} />
+              </Desplegable>
+            </div>
           </section>
         ))}
       </main>
