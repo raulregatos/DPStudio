@@ -6,11 +6,11 @@ const CLARO = "rgb(255, 255, 255)";
 const OSCURO = "rgb(18, 18, 18)";
 
 test("siempre empieza en claro; el oscuro se elige y se recuerda", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 }); // En el móvil, el botón de desarrollo de Next.js lo tapa.
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
   expect(await fondo(page)).toBe(CLARO); // Aunque el dispositivo esté en oscuro.
-  await page.getByRole("button", { name: "Modo oscuro" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Oscuro", exact: true }).click();
   await page.reload();
   expect(await fondo(page)).toBe(OSCURO);
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#121212");
