@@ -2,7 +2,8 @@ import Link from "next/link";
 import { AgendaProductor, FilaReserva, RespuestaRapida, type Bloque } from "@/componentes/agenda-productor";
 import { DetalleReserva, situacion } from "@/componentes/ficha-reserva";
 import { Desplegable } from "@/componentes/formulario";
-import { dinero, fechaCorta, hora, precioSesion } from "@/dominio/formato";
+import { dinero, fechaCorta, hora } from "@/dominio/formato";
+import { precioReserva, sesionConExtras } from "@/dominio/precios";
 import { ESTADOS_QUE_BLOQUEAN, type Estado } from "@/dominio/tipos";
 import { pideAsistencia } from "@/dominio/transiciones";
 import { faltaPorHacer } from "@/servicios/puesta";
@@ -45,7 +46,7 @@ export default async function Agenda() {
     const { reserva: r, cliente: c } = f;
     const otros = ESTADOS_QUE_BLOQUEAN.includes(r.estado) ? (propios ?? []).filter((e) => e.inicio < r.fin && e.fin > r.inicio) : [];
     const rapida = esperaRespuesta(f);
-    const precio = r.precioHora === null ? null : precioSesion(r.precioHora, r.inicio, r.fin);
+    const precio = precioReserva(r);
     const cuando = `${fechaCorta(r.inicio, z)}, ${hora(r.inicio, z)}-${hora(r.fin, z)}`;
     return (
       <FilaReserva
@@ -59,7 +60,7 @@ export default async function Agenda() {
             </span>
             <span className="tabular-nums">{cuando}</span>
             <span className="text-tenue">
-              {r.tipoNombre}
+              {sesionConExtras(r.tipoNombre, r.extras)}
               {precio !== null && `, ${dinero(precio)}`}
             </span>
             {nota && <span className={rapida ? "font-medium" : "text-tenue"}>{nota}</span>}

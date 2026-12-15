@@ -1,4 +1,5 @@
 import { and, asc, count, eq, gt, isNull, like, lt, not, or } from "drizzle-orm";
+import { sesionConExtras } from "@/dominio/precios";
 import type { Tx } from "@/db";
 import { ajustes, correos, type clientes, type reservas } from "@/db/esquema";
 import { dinero, diaSemana, fechaHora, fechaLarga, hora } from "@/dominio/formato";
@@ -77,7 +78,7 @@ function campos(
       : para === "cliente" ? `${a.productor} ha cancelado` : "Has cancelado";
   return {
     nombre: c.nombre, productor: a.productor, estudio: a.estudio, instagram: c.instagram,
-    tipo: r.tipoNombre, descripcion: r.descripcion, direccion: a.direccion,
+    tipo: sesionConExtras(r.tipoNombre, r.extras), descripcion: r.descripcion, direccion: a.direccion,
     fecha: fechaLarga(r.inicio, z), dia: diaSemana(r.inicio, z),
     inicio: hora(r.inicio, z), fin: hora(r.fin, z),
     limite: r.venceEn ? fechaHora(r.venceEn, z) : "",

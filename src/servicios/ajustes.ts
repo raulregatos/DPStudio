@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, asc, eq, notInArray } from "drizzle-orm";
 import { repetido } from "@/db";
-import { ajustes, codigosAcceso, portada, tiposSesion } from "@/db/esquema";
+import { ajustes, codigosAcceso, extras, portada, tiposSesion } from "@/db/esquema";
 import { completarReglas, OPCIONES, problemasDeReglas, type Horario, type Regla } from "@/dominio/tipos";
 import { comprobarCodigo } from "./acceso";
 import { esUuid } from "./claves";
@@ -36,16 +36,55 @@ function leerHorario(d: FormData): Horario {
   return horario;
 }
 
-function leerTiposDe(d: FormData) {
-  const [ids, nombres, precios] = ["sesion_id", "sesion_nombre", "sesion_precio"].map((c) => d.getAll(c).map((v) => String(v).trim()));
-  return ids.flatMap((id, i) => {
+const columnas = (d: FormData, campos: string[]) => campos.map((c) => d.getAll(c).map((v) => String(v).trim()));
+const MAX_EXTRAS = 10;
+
+/**
+ * Cada fila trae todos sus campos, también los de la forma de cobrar que no usa: así las listas van a la par.
+ * Por bloque hacen falta las horas, su precio y el de cada hora de más.
+ */
+interface TipoLeido {
+  id: string;
+  nombre: string;
+  activo: boolean;
+  orden: number;
+  precioHora: number | null;
+  horasIncluidas: number | null;
+  precioBloque: number | null;
+}
+
+function leerTiposDe(d: FormData, duracionMaxH: number): TipoLeido[] {
+  const [ids, nombres, formas, precios, horas, bloques] = columnas(d, ["sesion_id", "sesion_nombre", "sesion_forma", "sesion_precio", "sesion_horas", "sesion_bloque"]);
+  return ids.flatMap((id, i): TipoLeido[] => {
     const [nombre, precio] = [nombres[i] ?? "", precios[i] ?? ""];
-    if (!nombre && !precio) return []; // Una fila que se añadió y se dejó vacía.
+    const porBloque = formas[i] === "bloque";
+    if (!nombre && !precio && !(porBloque && bloques[i])) return []; // Una fila que se añadió y se dejó vacía.
     if (!esUuid(id)) throw new DatosNoValidos("Recarga la página y vuelve a intentarlo.");
     if (!nombre) throw new DatosNoValidos("Sesiones: falta el nombre de una.");
     if (nombre.length > 60) throw new DatosNoValidos("Sesiones: el nombre es demasiado largo.");
-    return [{ id, nombre, precioHora: precio ? importe.parse(precio) : null, activo: true, orden: i + 1 }];
+    const fila = { id, nombre, activo: true, orden: i + 1 };
+    if (!porBloque) return [{ ...fila, precioHora: precio ? importe.parse(precio) : null, horasIncluidas: null, precioBloque: null }];
+    const n = Number(horas[i]);
+    if (!Number.isInteger(n) || n < 1 || !bloques[i] || !precio)
+      throw new DatosNoValidos(`Sesiones: en «${nombre}», pon cuántas horas incluye, su precio y el de cada hora de más.`);
+    if (n > duracionMaxH) throw new DatosNoValidos(`Sesiones: el bloque de «${nombre}» dura más que la sesión máxima.`);
+    return [{ ...fila, precioHora: importe.parse(precio), horasIncluidas: n, precioBloque: importe.parse(bloques[i]) }];
   });
+}
+
+/** Lo que se puede añadir al reservar. Sin precio: a consultar. */
+function leerExtrasDe(d: FormData) {
+  const [ids, nombres, precios] = columnas(d, ["extra_id", "extra_nombre", "extra_precio"]);
+  const filas = ids.flatMap((id, i) => {
+    const [nombre, precio] = [nombres[i] ?? "", precios[i] ?? ""];
+    if (!nombre && !precio) return [];
+    if (!esUuid(id)) throw new DatosNoValidos("Recarga la página y vuelve a intentarlo.");
+    if (!nombre) throw new DatosNoValidos("Extras: falta el nombre de uno.");
+    if (nombre.length > 60) throw new DatosNoValidos("Extras: el nombre es demasiado largo.");
+    return [{ id, nombre, precio: precio ? importe.parse(precio) : null, activo: true, orden: i + 1 }];
+  });
+  if (filas.length > MAX_EXTRAS) throw new DatosNoValidos(`Extras: como mucho ${MAX_EXTRAS}.`);
+  return filas;
 }
 
 function leerEnlace(d: FormData) {
@@ -101,7 +140,9 @@ export async function guardarAjustes(ctx: Ctx, d: FormData) {
     condiciones: texto(d, "condiciones", "Condiciones", 2000),
     ...leerEnlace(d),
   };
-  const tipos = leerTiposDe(d);
+  const tipos = leerTiposDe(d, reglas.duracionMaxH);
+  // Quien no ve la lista de extras (una versión antigua de la página) no la borra.
+  const nuevosExtras = d.has("extras_enviados") ? leerExtrasDe(d) : null;
   const foto = await leerFoto(d);
 
   await ctx.db.transaction(async (tx) => {
@@ -117,6 +158,18 @@ export async function guardarAjustes(ctx: Ctx, d: FormData) {
         .returning({ id: tiposSesion.id });
       if (!guardado) throw new DatosNoValidos("Recarga la página y vuelve a intentarlo.");
     }
+    if (nuevosExtras) {
+      const idsExtras = nuevosExtras.map((e) => e.id);
+      await tx.delete(extras).where(and(delEstudio(ctx, extras), idsExtras.length ? notInArray(extras.id, idsExtras) : undefined));
+      for (const { id, ...e } of nuevosExtras) {
+        const [guardado] = await tx
+          .insert(extras)
+          .values({ id, estudioId: ctx.estudio, ...e })
+          .onConflictDoUpdate({ target: extras.id, set: e, setWhere: delEstudio(ctx, extras) })
+          .returning({ id: extras.id });
+        if (!guardado) throw new DatosNoValidos("Recarga la página y vuelve a intentarlo.");
+      }
+    }
     if (foto) await tx.insert(portada).values({ estudioId: ctx.estudio, ...foto }).onConflictDoUpdate({ target: portada.estudioId, set: foto });
     else if (d.has("sin_foto")) await tx.delete(portada).where(delEstudio(ctx, portada));
   });
@@ -124,6 +177,9 @@ export async function guardarAjustes(ctx: Ctx, d: FormData) {
 
 export const leerTipos = (ctx: Ctx) =>
   ctx.db.select().from(tiposSesion).where(and(delEstudio(ctx, tiposSesion), eq(tiposSesion.activo, true))).orderBy(asc(tiposSesion.orden));
+
+export const leerExtras = (ctx: Ctx) =>
+  ctx.db.select().from(extras).where(and(delEstudio(ctx, extras), eq(extras.activo, true))).orderBy(asc(extras.orden));
 
 /** Lo necesario para enseñarla, sin los datos. */
 export async function leerPortada(ctx: Ctx) {

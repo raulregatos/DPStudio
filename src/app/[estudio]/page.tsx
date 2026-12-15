@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { leerPortada, leerTipos } from "@/servicios/ajustes";
+import { leerExtras, leerPortada, leerTipos } from "@/servicios/ajustes";
 import { esPrototipo } from "@/servicios/contexto";
 import { paginaDelEstudio } from "@/servicios/pagina";
 import { condicionesVigentes } from "@/servicios/reservas";
@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** La página del estudio para sus clientes: la que va en su bio. */
 export default async function PaginaDelEstudio({ params }: Props) {
   const { ctx, a } = await paginaDelEstudio(params);
-  const [tipos, foto] = await Promise.all([leerTipos(ctx), leerPortada(ctx)]);
+  const [tipos, extras, foto] = await Promise.all([leerTipos(ctx), leerExtras(ctx), leerPortada(ctx)]);
   return (
     <>
       <Solicitud
@@ -49,7 +49,9 @@ export default async function PaginaDelEstudio({ params }: Props) {
             )}
           </Barra>
         }
-        tipos={tipos.map(({ id, nombre, precioHora }) => ({ id, nombre, precioHora }))}
+        tipos={tipos.map(({ id, nombre, precioHora, horasIncluidas, precioBloque }) => ({ id, nombre, precioHora, horasIncluidas, precioBloque }))}
+        extras={extras.map(({ id, nombre, precio }) => ({ id, nombre, precio }))}
+        contacto={a.instagram ? enlaceChat(a.instagram) : null}
         productor={a.productor || a.estudio}
         foto={foto}
         enlace={a.enlaceUrl ? { texto: a.enlaceTexto, url: a.enlaceUrl } : null}

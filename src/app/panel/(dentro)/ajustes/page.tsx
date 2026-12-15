@@ -1,8 +1,8 @@
-import { CambiarEmail, FormularioAjustes, HorarioSemanal, Senal, Sesiones } from "@/componentes/ajustes";
+import { CambiarEmail, Extras, FormularioAjustes, HorarioSemanal, Senal, Sesiones } from "@/componentes/ajustes";
 import { Foto } from "@/componentes/foto-portada";
 import { Desplegable, Formulario } from "@/componentes/formulario";
 import { OPCIONES, type Regla } from "@/dominio/tipos";
-import { leerPortada, leerTipos } from "@/servicios/ajustes";
+import { leerExtras, leerPortada, leerTipos } from "@/servicios/ajustes";
 import { enlacePagina } from "@/servicios/avisos";
 import { direccionDeVuelta, estadoConexion, type EstadoConexion } from "@/servicios/conexion";
 import { esBeta, esPrototipo, leerAjustes } from "@/servicios/contexto";
@@ -24,8 +24,8 @@ const euros = (c: number | null) => (c === null ? "" : (c / 100).toFixed(c % 100
 export default async function Ajustes() {
   const ctx = await paginaDelProductor("/panel/ajustes");
   const a = await leerAjustes(ctx);
-  const [tipos, foto, falta, conexion, avisoGoogle, avisoEntrada] = await Promise.all([
-    leerTipos(ctx), leerPortada(ctx), faltaPorHacer(ctx, a), estadoConexion(ctx), leerAvisoGoogle(), leerAvisoEntrada(),
+  const [tipos, extras, foto, falta, conexion, avisoGoogle, avisoEntrada] = await Promise.all([
+    leerTipos(ctx), leerExtras(ctx), leerPortada(ctx), faltaPorHacer(ctx, a), estadoConexion(ctx), leerAvisoGoogle(), leerAvisoEntrada(),
   ]);
   const regla = (campo: Regla, etiqueta: string, ayuda?: string) => (
     <Opcion campo={campo} etiqueta={etiqueta} valor={a.reglas[campo]} ayuda={ayuda} />
@@ -63,8 +63,28 @@ export default async function Ajustes() {
       <FormularioAjustes accion={accionAjustes}>
         <section id="sesiones" className="panel grid grid-cols-1 gap-4">
           <h2>Sesiones y precios</h2>
-          <Sesiones iniciales={tipos.map((s) => ({ id: s.id, nombre: s.nombre, precio: euros(s.precioHora) }))} />
-          <p className="text-tenue">Si dejas el precio vacío, el cliente no lo ve.</p>
+          <Sesiones
+            iniciales={tipos.map((s) => ({
+              id: s.id,
+              nombre: s.nombre,
+              forma: s.horasIncluidas === null ? "hora" : "bloque",
+              precio: euros(s.precioHora),
+              horas: String(s.horasIncluidas ?? 2),
+              bloque: euros(s.precioBloque),
+            }))}
+          />
+          <p className="max-w-[65ch] text-tenue">
+            Por bloque: las primeras horas por un precio, y cada hora más se suma. El cliente pide al menos esas horas. Si dejas el precio vacío, el cliente no lo ve.
+          </p>
+        </section>
+
+        <section id="extras" className="panel grid grid-cols-1 gap-4">
+          <h2>Extras al reservar</h2>
+          <p className="max-w-[65ch] text-tenue">
+            Lo que tus artistas pueden añadir a su sesión al pedirla, como mezcla y máster. Si dejas el precio vacío, sale como
+            «a consultar».
+          </p>
+          <Extras iniciales={extras.map((e) => ({ id: e.id, nombre: e.nombre, precio: euros(e.precio) }))} />
         </section>
 
         <section id="horario" className="panel grid grid-cols-1 gap-4">
