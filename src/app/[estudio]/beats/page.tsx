@@ -37,6 +37,10 @@ export default async function Beats({ params }: Props) {
       <main className="beats">
         <div className="beats-cabeza">
           <h1>Beats de {quien}</h1>
+          <p>
+            {beats && beats.length > 0 && <strong>{beats.length === 1 ? "1 beat" : `${beats.length} beats`}</strong>} para escuchar aquí
+            mismo. Si quieres grabar sobre uno, reserva una sesión.
+          </p>
           <a className="boton w-full sm:w-fit" href={`/${a.slug}#reservar`}>
             Reservar una sesión
           </a>

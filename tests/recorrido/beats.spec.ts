@@ -40,14 +40,22 @@ test("el productor pone su carpeta de Drive y sus clientes escuchan los beats si
   await page.goto(PAGINA);
   await page.getByRole("link", { name: "Escuchar beats" }).click();
   await titulo(page, /^Beats de /);
-  await expect(page.getByRole("listitem")).toHaveText(["Noche - 140 BPM - Am", "Mañana 90 BPM", "Tarde"]);
+  // Del nombre del archivo salen el tempo y el tono; primero lo más nuevo, o por tempo.
+  const titulos = page.locator(".beat-titulo");
+  await expect(titulos).toHaveText(["Noche", "Mañana", "Tarde"]);
+  await expect(page.getByRole("listitem").first()).toContainText("140");
+  await expect(page.getByRole("listitem").first()).toContainText("Am");
+  await page.getByRole("button", { name: "Por tempo" }).click();
+  await expect(titulos).toHaveText(["Mañana", "Noche", "Tarde"]);
+  await page.getByRole("button", { name: "Más nuevos" }).click();
+  await expect(titulos).toHaveText(["Noche", "Mañana", "Tarde"]);
   await expect(page.getByRole("region", { name: "Reproductor" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Escuchar Noche - 140 BPM - Am" }).click();
+  await page.getByRole("button", { name: "Escuchar Noche" }).click();
   await suena(page);
   const reproductor = page.getByRole("region", { name: "Reproductor" });
-  await expect(reproductor).toContainText("Noche - 140 BPM - Am");
-  await expect(page.getByRole("button", { name: "Pausar Noche - 140 BPM - Am" })).toBeVisible();
+  await expect(reproductor).toContainText("Noche");
+  await expect(page.getByRole("button", { name: "Pausar Noche" })).toBeVisible();
   // Va directo a Google: la web no gasta nada.
   expect(await page.locator("audio").getAttribute("src")).toContain("/drive/v3/files/beatNocheDePrueba1?alt=media&key=");
 
@@ -57,8 +65,15 @@ test("el productor pone su carpeta de Drive y sus clientes escuchan los beats si
   await reproductor.getByRole("button", { name: "Escuchar" }).click();
   await suena(page);
 
+  // La línea bajo el beat es su barra: al tocarla cerca del final, salta hasta ahí.
+  const avance = page.getByRole("slider", { name: "Avanzar en Noche" });
+  await expect(avance).toBeVisible();
+  const caja = (await avance.boundingBox())!;
+  await page.mouse.click(caja.x + caja.width * 0.9, caja.y + caja.height / 2);
+  await expect.poll(() => avance.getAttribute("aria-valuenow").then(Number)).toBeGreaterThanOrEqual(85);
+
   // Al acabar, el siguiente.
-  await expect(reproductor).toContainText("Mañana 90 BPM", { timeout: 10_000 });
+  await expect(reproductor).toContainText("Mañana", { timeout: 10_000 });
   await suena(page);
   await reproductor.getByRole("button", { name: "Siguiente" }).click();
   await expect(reproductor).toContainText("Tarde");
@@ -83,7 +98,7 @@ test("si Google no deja escuchar desde otra web, la web hace de puente, y solo c
   expect([200, 206]).toContain((await puente).status());
   await suena(page);
   // Los siguientes ya van por el puente desde el principio.
-  await page.getByRole("button", { name: "Escuchar Noche - 140 BPM - Am" }).click();
+  await page.getByRole("button", { name: "Escuchar Noche" }).click();
   await suena(page);
   expect(await page.locator("audio").getAttribute("src")).toBe(`${PAGINA}/beats/audio/beatNocheDePrueba1`);
 

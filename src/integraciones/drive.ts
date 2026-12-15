@@ -6,9 +6,12 @@ import { direccion } from "./google";
  * porque también la usa el navegador para escuchar.
  */
 
+/** Un audio de la carpeta, tal cual lo da Drive. */
 export interface Beat {
   id: string;
-  nombre: string;
+  archivo: string;
+  /** Cuándo se subió o cambió por última vez. */
+  subido: string;
 }
 
 /** La carpeta no existe o no es pública. */
@@ -33,10 +36,6 @@ export function idDeCarpeta(enlace: string): string | null {
   return id && ID.test(id) ? id : null;
 }
 
-/** Sin la extensión y con espacios: «Noche_140 Am.mp3» se lee «Noche 140 Am», y en el móvil parte por las palabras. */
-export const nombreDeBeat = (archivo: string) =>
-  archivo.replace(/\.[a-z0-9]{2,4}$/i, "").replaceAll("_", " ").replace(/\s+/g, " ").trim() || archivo;
-
 /** Dónde escucha el navegador cada beat, directamente en Google. */
 export const audioEnDrive = (id: string, clave: string) => `${ARCHIVOS()}/${id}?alt=media&key=${encodeURIComponent(clave)}`;
 
@@ -49,13 +48,13 @@ export function pedirADrive(url: string, origen: string, cabeceras: Record<strin
 }
 
 async function leerCarpeta(carpeta: string, clave: string, origen: string): Promise<Beat[]> {
-  const beats: { id: string; name: string; mimeType: string }[] = [];
+  const beats: { id: string; name: string; mimeType: string; modifiedTime?: string }[] = [];
   let pagina: string | undefined;
   do {
     const url = new URL(ARCHIVOS());
     url.search = new URLSearchParams({
       q: `'${carpeta}' in parents and trashed = false`,
-      fields: "nextPageToken, files(id, name, mimeType)",
+      fields: "nextPageToken, files(id, name, mimeType, modifiedTime)",
       orderBy: "modifiedTime desc",
       pageSize: "1000",
       key: clave,
@@ -70,7 +69,7 @@ async function leerCarpeta(carpeta: string, clave: string, origen: string): Prom
     beats.push(...(d.files ?? []));
     pagina = d.nextPageToken;
   } while (pagina && beats.length < 5000);
-  return beats.filter((b) => b.mimeType.startsWith("audio/") && ID.test(b.id)).map((b) => ({ id: b.id, nombre: nombreDeBeat(b.name) }));
+  return beats.filter((b) => b.mimeType.startsWith("audio/") && ID.test(b.id)).map((b) => ({ id: b.id, archivo: b.name, subido: b.modifiedTime ?? "" }));
 }
 
 /** Lo leído de cada carpeta, en memoria. Si Google falla, se sigue enseñando lo último que se leyó. */

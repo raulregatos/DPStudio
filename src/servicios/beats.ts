@@ -1,15 +1,39 @@
-import { audioEnDrive, beatsDeCarpeta, CarpetaNoAccesible, claveDrive, idDeCarpeta, olvidarCarpeta, type Beat } from "@/integraciones/drive";
+import { leerBeat, type DatosDeBeat } from "@/dominio/beats";
+import { audioEnDrive, beatsDeCarpeta, CarpetaNoAccesible, claveDrive, idDeCarpeta, olvidarCarpeta } from "@/integraciones/drive";
 import type { Ajustes, Ctx } from "./contexto";
 import { DatosNoValidos } from "./reservas";
 
 /** Tiene pestaña de beats: ha puesto su carpeta y la web tiene con qué leerla. */
 export const tieneBeats = (a: Pick<Ajustes, "beatsCarpeta">) => Boolean(a.beatsCarpeta && claveDrive());
 
-/** Sus beats, o nulo si ahora no se pueden leer. Nunca rompe la página. */
-export async function beatsDelEstudio(ctx: Pick<Ctx, "urlBase">, a: Pick<Ajustes, "beatsCarpeta">): Promise<Beat[] | null> {
+export interface BeatVisible extends DatosDeBeat {
+  id: string;
+  /** Subido o cambiado en las últimas tres semanas. */
+  nuevo: boolean;
+  /** Cuándo, como «may 2026». Vacío si Drive no lo dice. */
+  subido: string;
+  /** Para ordenar: el más reciente, el más alto. */
+  orden: number;
+}
+
+const DIAS_NUEVO = 21;
+const mesYAno = new Intl.DateTimeFormat("es-ES", { month: "short", year: "numeric", timeZone: "Europe/Madrid" });
+
+/** Sus beats, listos para enseñar, o nulo si ahora no se pueden leer. Nunca rompe la página. */
+export async function beatsDelEstudio(ctx: Pick<Ctx, "urlBase" | "ahora">, a: Pick<Ajustes, "beatsCarpeta">): Promise<BeatVisible[] | null> {
   if (!tieneBeats(a)) return [];
   try {
-    return await beatsDeCarpeta(a.beatsCarpeta, ctx.urlBase);
+    const beats = await beatsDeCarpeta(a.beatsCarpeta, ctx.urlBase);
+    return beats.map((b, i) => {
+      const cuando = Date.parse(b.subido);
+      return {
+        id: b.id,
+        ...leerBeat(b.archivo),
+        nuevo: ctx.ahora.getTime() - cuando <= DIAS_NUEVO * 86_400_000,
+        subido: Number.isFinite(cuando) ? mesYAno.format(cuando).replace(".", "") : "",
+        orden: beats.length - i,
+      };
+    });
   } catch (e) {
     console.error("No se han podido leer los beats", e instanceof Error ? e.name : e);
     return null;

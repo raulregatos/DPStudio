@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/db";
+import { leerBeat } from "@/dominio/beats";
 import { OPCIONES, REGLAS_INICIALES } from "@/dominio/tipos";
-import { beatsDeCarpeta, CarpetaNoAccesible, DriveNoDisponible, idDeCarpeta, nombreDeBeat, olvidarCarpeta } from "@/integraciones/drive";
+import { beatsDeCarpeta, CarpetaNoAccesible, DriveNoDisponible, idDeCarpeta, olvidarCarpeta } from "@/integraciones/drive";
 import { guardarAjustes } from "@/servicios/ajustes";
 import { beatsDelEstudio, tieneBeats } from "@/servicios/beats";
 import { contextoDe, leerAjustes, type Ctx } from "@/servicios/contexto";
@@ -58,10 +59,25 @@ describe("el enlace de la carpeta", () => {
       expect(idDeCarpeta(enlace), enlace).toBeNull();
   });
 
-  it("el nombre del beat es el del archivo, sin la extensión", () => {
-    expect(nombreDeBeat("Noche - 140 BPM - Am.mp3")).toBe("Noche - 140 BPM - Am");
-    expect(nombreDeBeat("Dancehall_107 Fm_Demo @mantotheplug.wav")).toBe("Dancehall 107 Fm Demo @mantotheplug");
-    expect(nombreDeBeat("Sin extensión")).toBe("Sin extensión");
+  it("del nombre del archivo salen el tempo, el tono, los estilos y un título limpio", () => {
+    expect(leerBeat("Dancehall_107 Fm_Demo @mantotheplug.mp3")).toEqual({ titulo: "Dancehall", bpm: 107, tono: "Fm", estilos: ["Dancehall"] });
+    expect(leerBeat("Experimental Afro @d.sixteennn @mantotheplug 105 F#m.mp3")).toEqual({
+      titulo: "Experimental Afro",
+      bpm: 105,
+      tono: "F#m",
+      estilos: ["Experimental", "Afro"],
+    });
+    expect(leerBeat("Trap Melodic 140 C#major_Demo @mantotheplug.mp3")).toMatchObject({ titulo: "Trap Melodic", bpm: 140, tono: "C#", estilos: ["Trap"] });
+    expect(leerBeat("una extraña sensación Dm/Am 95_Demo @mantotheplug.mp3")).toMatchObject({ titulo: "una extraña sensación", bpm: 95, tono: "Dm/Am" });
+    expect(leerBeat("rioleyva 133 G#m 432Hz_Demo @mantotheplug.mp3")).toMatchObject({ titulo: "rioleyva", bpm: 133, tono: "G#m" });
+    // «Demo» no es emo, «Trap» no es rap, y una nota suelta en el título no es el tono.
+    expect(leerBeat("USTRAP 128 Am_Demo @mantotheplug.mp3").estilos).toEqual(["Trap"]);
+    expect(leerBeat("emo2000s 98 Gmaj @mantotheplug.mp3")).toMatchObject({ bpm: 98, tono: "G", estilos: ["Emo"] });
+    expect(leerBeat("A day in B 140.mp3")).toMatchObject({ titulo: "A day in B", bpm: 140, tono: null });
+    expect(leerBeat("Noche - 140bpm - Am.mp3")).toMatchObject({ titulo: "Noche", bpm: 140, tono: "Am" });
+    // Sin tempo ni tono, el nombre tal cual.
+    expect(leerBeat("Noche oscura.wav")).toEqual({ titulo: "Noche oscura", bpm: null, tono: null, estilos: [] });
+    expect(leerBeat("@mantotheplug.mp3").titulo).toBe("@mantotheplug");
   });
 });
 
@@ -69,9 +85,9 @@ describe("leer la carpeta", () => {
   it("solo los audios, en el orden de Drive, y no vuelve a preguntar en 10 minutos", async () => {
     const beats = await beatsDeCarpeta(CARPETA_BEATS, ORIGEN, 0);
     expect(beats).toEqual([
-      { id: "beatNocheDePrueba1", nombre: "Noche - 140 BPM - Am" },
-      { id: "beatMananaDePrueba", nombre: "Mañana 90 BPM" },
-      { id: "beatTardeDePrueba1", nombre: "Tarde" },
+      { id: "beatNocheDePrueba1", archivo: "Noche - 140 BPM - Am.mp3", subido: "2026-12-10T18:00:00.000Z" },
+      { id: "beatMananaDePrueba", archivo: "Mañana 90 BPM.wav", subido: "2026-06-02T10:00:00.000Z" },
+      { id: "beatTardeDePrueba1", archivo: "Tarde.mp3", subido: "" },
     ]);
     await beatsDeCarpeta(CARPETA_BEATS, ORIGEN, 9 * 60_000);
     expect(listados()).toBe(1);
@@ -93,10 +109,19 @@ describe("leer la carpeta", () => {
     expect(listados()).toBe(2);
   });
 
+  it("cada beat sale con sus datos, y es nuevo durante tres semanas", async () => {
+    const beats = await beatsDelEstudio({ urlBase: ORIGEN, ahora: new Date("2026-12-20T12:00:00Z") }, { beatsCarpeta: CARPETA_BEATS });
+    expect(beats).toEqual([
+      { id: "beatNocheDePrueba1", titulo: "Noche", bpm: 140, tono: "Am", estilos: [], nuevo: true, subido: "dic 2026", orden: 3 },
+      { id: "beatMananaDePrueba", titulo: "Mañana", bpm: 90, tono: null, estilos: [], nuevo: false, subido: "jun 2026", orden: 2 },
+      { id: "beatTardeDePrueba1", titulo: "Tarde", bpm: null, tono: null, estilos: [], nuevo: false, subido: "", orden: 1 },
+    ]);
+  });
+
   it("sin clave no hay pestaña, y la página nunca se rompe", async () => {
     expect(tieneBeats({ beatsCarpeta: CARPETA_BEATS })).toBe(true);
     expect(tieneBeats({ beatsCarpeta: "" })).toBe(false);
-    expect(await beatsDelEstudio({ urlBase: ORIGEN }, { beatsCarpeta: "carpetaPrivadaDePrueba" })).toBeNull();
+    expect(await beatsDelEstudio({ urlBase: ORIGEN, ahora: new Date() }, { beatsCarpeta: "carpetaPrivadaDePrueba" })).toBeNull();
     vi.stubEnv("GOOGLE_API_KEY", "");
     expect(tieneBeats({ beatsCarpeta: CARPETA_BEATS })).toBe(false);
   });
