@@ -13,6 +13,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: `${SERVICIO}: reservas para productores musicales`,
   description: "Una página donde tus artistas ven tus huecos y te piden hora de estudio. Tú decides a quién aceptas.",
+  openGraph: { siteName: SERVICIO, locale: "es_ES", type: "website", url: "/" },
+  twitter: { card: "summary_large_image" },
 };
 
 /** Cinco días de trabajo seguidos, desde el próximo lunes. */

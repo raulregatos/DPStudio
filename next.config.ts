@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
           // Que no salga en los buscadores. Quitar al abrirla a clientes de verdad.
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
           { key: "X-Content-Type-Options", value: "nosniff" },
+          // Que el navegador entre siempre por https, aunque alguien escriba http. En el equipo no: allí es http.
+          ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=63072000" }] : []),
         ],
       },
     ];
