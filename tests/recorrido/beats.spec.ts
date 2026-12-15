@@ -65,8 +65,9 @@ test("el productor pone su carpeta de Drive y sus clientes escuchan los beats si
   await reproductor.getByRole("button", { name: "Escuchar" }).click();
   await suena(page);
 
-  // La línea bajo el beat es su barra: al tocarla cerca del final, salta hasta ahí.
-  const avance = page.getByRole("slider", { name: "Avanzar en Noche" });
+  // La barra del reproductor: al tocarla cerca del final, salta hasta ahí. La línea del beat solo enseña.
+  await expect(page.getByRole("slider")).toHaveCount(1);
+  const avance = reproductor.getByRole("slider", { name: "Avanzar en Noche" });
   await expect(avance).toBeVisible();
   const caja = (await avance.boundingBox())!;
   await page.mouse.click(caja.x + caja.width * 0.9, caja.y + caja.height / 2);

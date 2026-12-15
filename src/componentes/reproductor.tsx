@@ -22,7 +22,8 @@ function anunciar(titulo: string, artista: string, siguiente: (() => void) | nul
 }
 
 /**
- * La lista de beats con un solo reproductor. El tempo va en grande, y la línea bajo el que suena es su barra de progreso.
+ * La lista de beats con un solo reproductor. El tempo va en grande, y la línea bajo el que suena enseña cuánto va; para
+ * avanzar está la barra del reproductor.
  * Primero se escucha directamente de Google, que no gasta nada. Si el navegador no puede, pasa por la web, y ya sigue así.
  */
 export function Reproductor({ beats, estudio, directo, puente }: Props) {
@@ -132,7 +133,11 @@ export function Reproductor({ beats, estudio, directo, puente }: Props) {
                   {este && sonando ? <Pausa /> : <Play />}
                 </span>
               </button>
-              {este && <Avance progreso={progreso} titulo={b.titulo} avanzar={avanzar} />}
+              {este && (
+                <div className="beat-avance" aria-hidden="true">
+                  <i style={{ width: `${progreso}%` }} />
+                </div>
+              )}
             </li>
           );
         })}
@@ -156,7 +161,7 @@ export function Reproductor({ beats, estudio, directo, puente }: Props) {
       />
       {beat && (
         <section className="reproductor" aria-label="Reproductor">
-          <i className="reproductor-avance" style={{ width: `${progreso}%` }} />
+          <Avance progreso={progreso} titulo={beat.titulo} avanzar={avanzar} />
           <button type="button" className="reproductor-play" aria-label={sonando ? "Pausar" : "Escuchar"} onClick={() => tocar(posicion)}>
             {sonando ? <Pausa /> : <Play />}
           </button>
@@ -179,7 +184,7 @@ export function Reproductor({ beats, estudio, directo, puente }: Props) {
   );
 }
 
-/** La línea bajo el beat que suena: enseña cuánto va y, al tocarla o arrastrarla, salta. */
+/** La barra de arriba del reproductor: enseña cuánto va y, al tocarla o arrastrarla, salta. */
 function Avance({ progreso, titulo, avanzar }: { progreso: number; titulo: string; avanzar: (f: number) => void }) {
   const donde = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -187,7 +192,7 @@ function Avance({ progreso, titulo, avanzar }: { progreso: number; titulo: strin
   };
   return (
     <div
-      className="beat-avance"
+      className="reproductor-avance"
       role="slider"
       tabIndex={0}
       aria-label={`Avanzar en ${titulo}`}
