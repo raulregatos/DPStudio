@@ -12,11 +12,22 @@ import { Solicitud } from "./solicitud";
 
 export const dynamic = "force-dynamic";
 
+import { SERVICIO } from "@/dominio/servicio";
+
 type Props = { params: Promise<{ estudio: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { a } = await paginaDelEstudio(params);
-  return { title: `Reservar en ${a.estudio}` };
+  const title = `Reservar en ${a.estudio}`;
+  const description = `Elige un hueco libre y pide hora en ${a.estudio}.`;
+  // La imagen sale de opengraph-image.tsx, a su lado.
+  return {
+    title,
+    description,
+    alternates: { canonical: `/${a.slug}` },
+    openGraph: { title, description, url: `/${a.slug}`, siteName: SERVICIO, locale: "es_ES", type: "website" },
+    twitter: { card: "summary_large_image", title, description },
+  };
 }
 
 /** La página del estudio para sus clientes: la que va en su bio. */

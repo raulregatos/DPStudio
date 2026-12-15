@@ -61,4 +61,9 @@ El 31 de enero se da por buena si:
 - Caducan sin respuesta menos de 1 de cada 10 solicitudes.
 - Los dos quieren seguir, y la usan sin ayuda.
 
+Si sigue, se abre la web a Google:
+
+1. Quitar la línea de `X-Robots-Tag` en `next.config.ts`. Hoy pide a los buscadores que no la enseñen.
+2. En Google Search Console, con la cuenta de la web, añadir `https://dpstudio.onrender.com/sitemap.xml`. La verificación va en la variable `GOOGLE_VERIFICACION` de Render.
+
 Con eso se decide qué construir primero: cambiar la hora de una sesión confirmada, avisos en el móvil o apuntar sesiones a mano. También si se invita a más gente, que antes necesita la revisión legal y la verificación de Google: [lanzamiento.md](lanzamiento.md).

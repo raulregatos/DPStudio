@@ -133,6 +133,12 @@ export async function leerPortada(ctx: Ctx) {
   return p ?? null;
 }
 
+/** La foto entera, para la imagen que sale al compartir su enlace. El generador de esa imagen no lee WebP. */
+export async function fotoParaCompartir(ctx: Ctx) {
+  const [p] = await ctx.db.select({ tipo: portada.tipo, datos: portada.datos }).from(portada).where(delEstudio(ctx, portada));
+  return p && p.tipo === "image/jpeg" ? `data:image/jpeg;base64,${Buffer.from(p.datos).toString("base64")}` : null;
+}
+
 /** Cambia el email con el que entra. Solo con el código que ha llegado al nuevo: uno mal escrito le dejaría fuera. */
 export async function cambiarEmail(ctx: Ctx, d: FormData) {
   const email = emailValido.parse(t(d, "email"));
