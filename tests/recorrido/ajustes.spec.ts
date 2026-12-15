@@ -82,6 +82,12 @@ test("la foto se reduce al elegirla y aparece en la portada", async ({ page }) =
   await expect(page.getByAltText("La foto que ven tus clientes")).toBeVisible();
   await page.goto(PAGINA);
   const foto = page.locator(".portada-foto");
+  await expect(foto).toHaveAttribute("alt", /^Estudio de \S/);
+  // Y con ella se hace la imagen que sale al compartir el enlace.
+  const compartir = await page.request.get(`${PAGINA}/opengraph-image`);
+  expect(compartir.status()).toBe(200);
+  expect(compartir.headers()["content-type"]).toBe("image/png");
+  const conFoto = await compartir.body();
   await expect(foto).toHaveAttribute("width", "1600");
   expect(await foto.evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth))).toBe(1600);
   await page.goto("/panel/ajustes");
@@ -89,6 +95,9 @@ test("la foto se reduce al elegirla y aparece en la portada", async ({ page }) =
   await guardar(page);
   await page.goto(PAGINA);
   await expect(page.locator(".portada-foto")).toHaveCount(0);
+  // Sin foto, la imagen al compartir cambia: fondo negro con el nombre.
+  const sinFoto = await (await page.request.get(`${PAGINA}/opengraph-image`)).body();
+  expect(sinFoto.equals(conFoto)).toBe(false);
 });
 
 test("una foto vertical se encuadra con el dedo y sale lo que se ha elegido", async ({ page }) => {
