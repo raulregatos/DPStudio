@@ -28,6 +28,7 @@ export default defineConfig({
         GOOGLE_FALSO_URL: `http://localhost:${PUERTO_GOOGLE}`,
         GOOGLE_CLIENT_ID: "cliente",
         GOOGLE_CLIENT_SECRET: "secreto",
+        GOOGLE_API_KEY: "clave-de-prueba",
       },
       timeout: 120_000,
     },

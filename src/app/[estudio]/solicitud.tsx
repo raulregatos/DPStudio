@@ -27,7 +27,7 @@ interface Props {
   cabecera: React.ReactNode;
   foto: { version: string; ancho: number; alto: number } | null;
   /** Un enlace suyo, como el catálogo de beats. */
-  enlace: { texto: string; url: string } | null;
+  enlace: { texto: string; url: string; propio: boolean } | null;
 }
 const PASOS = ["hueco", "datos", "codigo"] as const;
 type Paso = (typeof PASOS)[number];
@@ -235,7 +235,7 @@ export function Solicitud({ slug, tipos, productor, condiciones, cancelacionH, z
               </a>
             </div>
             {enlace && (
-              <a className="portada-beats" href={enlace.url} target="_blank" rel="noreferrer">
+              <a className="portada-beats" href={enlace.url} {...(!enlace.propio && { target: "_blank", rel: "noreferrer" })}>
                 {enlace.texto} &gt;
               </a>
             )}

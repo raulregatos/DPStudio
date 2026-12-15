@@ -100,6 +100,20 @@ Hace falta antes de pedir la verificación a Google. Mientras, salen del mismo p
 
 6. Copia a Render `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` y el `GMAIL_PERMISO` nuevo, los tres a la vez.
 
+## Beats desde Google Drive
+
+Cada productor puede poner en **Ajustes** su carpeta de beats de Drive, compartida con «Cualquier persona con el enlace». Sus clientes los escuchan en `/<su-estudio>/beats`. La web lee la carpeta cada 10 minutos, así que lo que suba o borre aparece solo.
+
+Para leer las carpetas hace falta una clave de API. Sin ella, el campo no sale en Ajustes y no hay pestaña.
+
+1. En [Google Cloud](https://console.cloud.google.com), con la cuenta secundaria y en el proyecto de la web, habilita **Google Drive API**.
+2. En **Credenciales**, crea una **Clave de API** y restríngela:
+   - **Restricciones de API:** solo **Google Drive API**.
+   - **Restricciones de aplicaciones:** **Sitios web**, con `https://dpstudio.onrender.com/*` y `http://localhost:3000/*`.
+3. Ponla en `GOOGLE_API_KEY`: en `.env.local` y en Render.
+
+**El navegador del cliente ve la clave**, porque con ella escucha los beats directamente desde Google, sin gastar el tráfico de la web. Con las restricciones de arriba, solo sirve para leer archivos públicos de Drive desde esta web. Si Google no deja escuchar desde un navegador, la web hace de puente y el audio pasa por ella, solo con archivos de la carpeta de ese estudio.
+
 ## Montarla desde cero
 
 **Supabase**
@@ -135,6 +149,7 @@ Render da 750 horas al mes entre todas tus webs gratuitas, y esta gasta unas 744
 | GitHub te escribe que «Vigilar la web» ha fallado | Abre la ejecución: dice qué pasa y qué hacer. Mira la web cada 2 horas |
 | He subido un cambio y no se publica | En GitHub, **Actions > Pruebas**. Si está en rojo, el cambio tiene un fallo y la web sigue con la versión anterior |
 | Tarda un minuto en abrir | Se había dormido. Revisa el aviso de «Que no se duerma» |
+| La pestaña de beats dice que no se pueden cargar | En Render, **Logs**. Comprueba que `GOOGLE_API_KEY` está y que la carpeta sigue compartida con «Cualquier persona con el enlace» |
 | No llegan los emails | En Render, **Logs**. Si pone que Google ha dejado de aceptar el permiso, repite `pnpm permiso-correo` y copia el `GMAIL_PERMISO` nuevo en Render |
 | «Ahora mismo no se pueden pedir sesiones» | En los Ajustes de ese estudio, **Puesta en marcha** dice qué falta |
 | «Falta el calendario "Sesiones"» | Lo ha borrado. Se crea otro solo en unos minutos |

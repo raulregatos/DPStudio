@@ -4,6 +4,7 @@ import { Barra, IrAReservar } from "@/componentes/barra";
 import { SERVICIO } from "@/dominio/servicio";
 import { esBeta, esPrototipo } from "@/servicios/contexto";
 import { paginaDelEstudio } from "@/servicios/pagina";
+import { tieneBeats } from "@/servicios/beats";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Privacidad" };
@@ -28,7 +29,8 @@ export default async function PrivacidadDelEstudio({ params }: { params: Promise
         <p>
           {a.estudio} usa {SERVICIO} para recibir las solicitudes.
           {esBeta() &&
-            " La web está en Render y los datos en Supabase, en servidores de Alemania. Los emails y el calendario pasan por Google."}{" "}
+            " La web está en Render y los datos en Supabase, en servidores de Alemania. Los emails y el calendario pasan por Google."}
+          {tieneBeats(a) && " Los beats se escuchan desde Google Drive."}{" "}
           <Link className="enlace" href="/privacidad">
             Más sobre {SERVICIO}
           </Link>

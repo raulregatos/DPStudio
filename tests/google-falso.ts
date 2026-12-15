@@ -18,6 +18,30 @@ export interface EventoFalso {
 
 const PERMISOS = "https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/calendar.app.created";
 
+/** La clave de API de las pruebas, para leer carpetas públicas de Drive. */
+export const CLAVE_DRIVE = "clave-de-prueba";
+export const CARPETA_BEATS = "carpetaDeBeatsDePrueba";
+
+/** Un audio de verdad, corto: un pitido de unos segundos en WAV. */
+export function audioDePrueba(segundos = 2, hz = 440) {
+  const muestras = 8000 * segundos;
+  const b = Buffer.alloc(44 + muestras * 2);
+  b.write("RIFF", 0);
+  b.writeUInt32LE(36 + muestras * 2, 4);
+  b.write("WAVEfmt ", 8);
+  b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20);
+  b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(8000, 24);
+  b.writeUInt32LE(16000, 28);
+  b.writeUInt16LE(2, 32);
+  b.writeUInt16LE(16, 34);
+  b.write("data", 36);
+  b.writeUInt32LE(muestras * 2, 40);
+  for (let i = 0; i < muestras; i++) b.writeInt16LE(Math.round(Math.sin((2 * Math.PI * hz * i) / 8000) * 3000), 44 + i * 2);
+  return b;
+}
+
 export class GoogleFalso {
   eventos = new Map<string, EventoFalso>();
   calendarios = new Set<string>();
@@ -33,6 +57,20 @@ export class GoogleFalso {
   porPagina = 2500;
   zona = "Europe/Madrid";
   peticiones: string[] = [];
+  /** Carpetas públicas de Drive y lo que hay en ellas, lo más reciente primero. Las demás no existen o son privadas. */
+  carpetas = new Map<string, { id: string; name: string; mimeType: string }[]>([
+    [
+      CARPETA_BEATS,
+      [
+        { id: "beatNocheDePrueba1", name: "Noche - 140 BPM - Am.mp3", mimeType: "audio/mpeg" },
+        { id: "notasDeLaCarpeta01", name: "Notas", mimeType: "application/vnd.google-apps.document" },
+        { id: "beatMananaDePrueba", name: "Mañana 90 BPM.wav", mimeType: "audio/wav" },
+        { id: "beatTardeDePrueba1", name: "Tarde.mp3", mimeType: "audio/mpeg" },
+      ],
+    ],
+  ]);
+  /** Como hace Google: niega el audio a otra web que lo incrusta. Para probar el puente. */
+  bloquearIncrustado = false;
   private n = 0;
   private cliente = { id: "cliente", secreto: "secreto" };
   servidor: Server;
@@ -41,10 +79,42 @@ export class GoogleFalso {
     this.servidor = createServer(async (req, res) => {
       const trozos: Buffer[] = [];
       for await (const t of req) trozos.push(t as Buffer);
+      if (this.audio(req, res)) return;
+      this.origen = req.headers.referer;
       const r = this.responder(req.method!, new URL(req.url!, "http://x"), req.headers.authorization, Buffer.concat(trozos).toString());
       res.writeHead(r.codigo, { "Content-Type": r.html ? "text/html; charset=utf-8" : "application/json" });
       res.end(r.html ?? (r.datos === undefined ? "" : JSON.stringify(r.datos)));
     });
+  }
+
+  private origen: string | undefined;
+  /** Lo que se escucha. Como Google: por partes, y solo de las carpetas públicas. */
+  private audio(req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) {
+    const url = new URL(req.url!, "http://x");
+    const id = url.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/)?.[1];
+    if (!id || url.searchParams.get("alt") !== "media") return false;
+    // Google lo niega a otras webs. Aquí todo es localhost, así que basta con que lo pida un navegador.
+    const navegador = req.headers["sec-fetch-site"] !== undefined;
+    this.peticiones.push(`AUDIO ${id} ${navegador ? "navegador" : "servidor"}`);
+    const publico = [...this.carpetas.values()].some((a) => a.some((x) => x.id === id && x.mimeType.startsWith("audio/")));
+    const bloqueado = this.bloquearIncrustado && navegador;
+    if (url.searchParams.get("key") !== CLAVE_DRIVE || !req.headers.referer || bloqueado || !publico) {
+      res.writeHead(publico ? 403 : 404, { "Content-Type": "text/html" });
+      res.end("<h1>Error</h1>");
+      return true;
+    }
+    const datos = audioDePrueba(id.includes("Manana") ? 3 : 2);
+    const rango = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
+    const [desde, hasta] = rango ? [Number(rango[1]), Math.min(Number(rango[2] || datos.length - 1), datos.length - 1)] : [0, datos.length - 1];
+    res.writeHead(rango ? 206 : 200, {
+      "Content-Type": "audio/wav",
+      "Accept-Ranges": "bytes",
+      "Content-Length": hasta - desde + 1,
+      "Access-Control-Allow-Origin": "*",
+      ...(rango && { "Content-Range": `bytes ${desde}-${hasta}/${datos.length}` }),
+    });
+    res.end(datos.subarray(desde, hasta + 1));
+    return true;
   }
 
   abrir = (puerto = 0) =>
@@ -84,6 +154,8 @@ export class GoogleFalso {
     if (ruta === "/control") {
       const orden = JSON.parse(cuerpo);
       if (orden.anotar) this.anotar(orden.anotar);
+      if (orden.bloquearIncrustado !== undefined) this.bloquearIncrustado = orden.bloquearIncrustado;
+      if (orden.carpeta) this.carpetas.set(orden.carpeta.id, orden.carpeta.archivos);
       if (orden.borrarCalendarios) this.calendarios.clear();
       if (orden.retirar) {
         this.permisos.clear();
@@ -137,6 +209,15 @@ export class GoogleFalso {
     if (ruta === "/revoke") {
       this.permisos.delete(new URLSearchParams(cuerpo).get("token") ?? "");
       return { codigo: 200, datos: {} };
+    }
+
+    if (ruta === "/drive/v3/files" && metodo === "GET") {
+      // La clave solo vale desde las direcciones de la web: sin origen, Google la rechaza.
+      if (q.get("key") !== CLAVE_DRIVE || !this.origen) return error(403, "forbidden");
+      const carpeta = q.get("q")?.match(/^'([^']+)' in parents and trashed = false$/)?.[1];
+      const archivos = carpeta && this.carpetas.get(carpeta);
+      if (!archivos) return error(404, "notFound");
+      return { codigo: 200, datos: { files: archivos } };
     }
 
     const fallo = ruta.startsWith("/calendar/") ? this.fallos.shift() : undefined;

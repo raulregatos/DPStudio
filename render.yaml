@@ -34,6 +34,9 @@ services:
         sync: false
       - key: GMAIL_PERMISO
         sync: false
+      # Lee las carpetas públicas de beats de Drive. Restringida a la API de Drive y a esta web.
+      - key: GOOGLE_API_KEY
+        sync: false
       # Quién lleva el servicio. Sale en las condiciones y en la privacidad.
       - key: TITULAR
         sync: false
