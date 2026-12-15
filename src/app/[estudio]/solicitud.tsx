@@ -8,6 +8,7 @@ import { Calendario } from "@/componentes/calendario";
 import { ElegirDia } from "@/componentes/elegir-dia";
 import { Flecha } from "@/componentes/rejilla";
 import { dinero, duracionMin, fechaLarga } from "@/dominio/formato";
+import { enFrase, minimoDeSesion, precioSesion, precioTotal, sesionConExtras, tarifaCorta, type Tarifa } from "@/dominio/precios";
 import { prepararDias, reloj, type DiaCal } from "@/dominio/semana";
 import type { Horario } from "@/dominio/tipos";
 import { enviarCodigo, enviarSolicitud } from "./acciones";
@@ -15,7 +16,11 @@ import { enviarCodigo, enviarSolicitud } from "./acciones";
 interface Props {
   /** Su dirección en la web. */
   slug: string;
-  tipos: { id: string; nombre: string; precioHora: number | null }[];
+  tipos: ({ id: string; nombre: string } & Tarifa)[];
+  /** Lo que se puede añadir a la sesión, como mezcla y máster. */
+  extras: { id: string; nombre: string; precio: number | null }[];
+  /** Para escribirle por Instagram, si lo tiene. */
+  contacto: string | null;
   productor: string;
   condiciones: string;
   /** Con menos horas que estas, una sesión confirmada ya no se puede cancelar. */
@@ -34,11 +39,13 @@ type Paso = (typeof PASOS)[number];
 const pasoDe = (hash: string): Paso => PASOS.find((p) => hash === `#${p}`) ?? "hueco";
 const VACIO = { nombre: "", instagram: "", email: "", descripcion: "" };
 
-export function Solicitud({ slug, tipos, productor, condiciones, cancelacionH, zona, horario, minimo, maximo, cabecera, foto, enlace }: Props) {
+export function Solicitud({ slug, tipos, extras, contacto, productor, condiciones, cancelacionH, zona, horario, minimo, maximo, cabecera, foto, enlace }: Props) {
   const router = useRouter();
   const [paso, setPaso] = useState<Paso>("hueco");
   const [tipo, setTipo] = useState(tipos[0]?.id ?? "");
-  const [minutos, setMinutos] = useState(minimo);
+  // Una sesión por bloque dura al menos el bloque.
+  const [minutos, setMinutos] = useState(tipos[0] ? minimoDeSesion(tipos[0], minimo) : minimo);
+  const [anadidos, setAnadidos] = useState<string[]>([]);
   /** Los huecos y la duración para la que se calcularon van juntos: el bloque cambia de tamaño cuando se sabe si cabe. */
   const [agenda, setAgenda] = useState<{ dias: DiaCal[]; minutos: number; ahora: number } | null>(null);
   const [fecha, setFecha] = useState<string | null>(null);
@@ -123,7 +130,16 @@ export function Solicitud({ slug, tipos, productor, condiciones, cancelacionH, z
   const horas = dia?.inicios ?? [];
   const puesto = horas.findIndex((i) => i.iso === inicio);
   const largo = (f: string) => fechaLarga(new Date(`${f}T12:00:00Z`), "UTC");
-  const precio = elegido?.precioHora == null ? null : dinero((elegido.precioHora * minutos) / 60);
+  const minimoTipo = elegido ? minimoDeSesion(elegido, minimo) : minimo;
+  const sesion = elegido ? precioSesion(elegido, minutos) : null;
+  const precio = sesion === null ? null : dinero(sesion);
+  const conExtras = extras.filter((e) => anadidos.includes(e.id));
+  const total = elegido ? precioTotal(elegido, minutos, conExtras) : null;
+  const aConsultar = conExtras.some((e) => e.precio === null);
+  const elegirTipo = (t: Props["tipos"][number]) => {
+    setTipo(t.id);
+    setMinutos((m) => Math.max(m, minimoDeSesion(t, minimo)));
+  };
   const elegir = (f: string, iso: string | null) => {
     setFecha(f);
     setInicio(iso);
@@ -149,7 +165,7 @@ export function Solicitud({ slug, tipos, productor, condiciones, cancelacionH, z
   const enviar = () =>
     empezar(async () => {
       setError(null);
-      const r = await enviarSolicitud(slug, { ...datos, tipoSesionId: tipo, inicio, minutos, codigo });
+      const r = await enviarSolicitud(slug, { ...datos, tipoSesionId: tipo, inicio, minutos, codigo, extras: anadidos });
       if ("url" in r) {
         router.push(r.url);
         return;
@@ -169,14 +185,14 @@ export function Solicitud({ slug, tipos, productor, condiciones, cancelacionH, z
         <legend className="sr-only">Qué quieres hacer</legend>
         {tipos.map((t) => (
           <label key={t.id}>
-            <input type="radio" name="tipo" className="sr-only" checked={tipo === t.id} onChange={() => setTipo(t.id)} />
+            <input type="radio" name="tipo" className="sr-only" checked={tipo === t.id} onChange={() => elegirTipo(t)} />
             <span>{t.nombre}</span>
-            {t.precioHora !== null && <small>{dinero(t.precioHora)}/h</small>}
+            {tarifaCorta(t) && <small>{tarifaCorta(t)}</small>}
           </label>
         ))}
       </fieldset>
       <div role="group" aria-label="Cuánto tiempo" className="duracion">
-        <button type="button" className="boton-icono" aria-label="Una hora menos" disabled={minutos - 60 < minimo} onClick={() => setMinutos(minutos - 60)}>
+        <button type="button" className="boton-icono" aria-label="Una hora menos" disabled={minutos - 60 < minimoTipo} onClick={() => setMinutos(minutos - 60)}>
           −
         </button>
         <output>
@@ -267,6 +283,15 @@ export function Solicitud({ slug, tipos, productor, condiciones, cancelacionH, z
                     {!error && <p className="fila">No queda ningún hueco de {duracionMin(minutos)}. Prueba con menos tiempo.</p>}
                   </>
                 )}
+                {extras.length > 0 && contacto && (
+                  <p className="fila text-tenue">
+                    {extras.length === 1 ? `¿Solo quieres ${enFrase(extras[0].nombre)}?` : "¿Solo quieres un extra, sin sesión?"}{" "}
+                    <a className="enlace" href={contacto} target="_blank" rel="noreferrer">
+                      Escribe a {productor} por Instagram
+                    </a>
+                    .
+                  </p>
+                )}
                 {dias.length > 0 && (
                   <ul className="fila leyenda" aria-hidden="true">
                     <li><i />Libre</li>
@@ -331,8 +356,8 @@ export function Solicitud({ slug, tipos, productor, condiciones, cancelacionH, z
         <div className="sesion-elegida">
           {ini && fin && <Cuando inicio={ini} fin={fin} zona={zona} />}
           <p>
-            {elegido?.nombre}
-            {precio && <>, unos {precio}</>}
+            {sesionConExtras(elegido?.nombre ?? "", conExtras)}
+            {total !== null && <>, unos {dinero(total)}{aConsultar && " más lo que esté a consultar"}</>}
           </p>
           <button type="button" className="enlace" onClick={() => ir("hueco")}>
             Cambiar<span className="max-[51.99rem]:sr-only"> el hueco</span>
@@ -351,6 +376,24 @@ export function Solicitud({ slug, tipos, productor, condiciones, cancelacionH, z
             Tus datos
           </h2>
           <p>{productor} tiene que confirmarte la hora. Te avisará por email.</p>
+          {extras.length > 0 && (
+            <fieldset className="grid gap-2">
+              <legend className="mb-1.5 font-semibold">Añadir a tu sesión</legend>
+              {extras.map((e) => (
+                <label key={e.id} className="flex min-h-11 items-center gap-3">
+                  <input
+                    type="checkbox"
+                    className="size-5 accent-[var(--color-rojo)]"
+                    checked={anadidos.includes(e.id)}
+                    onChange={(ev) => setAnadidos(ev.target.checked ? [...anadidos, e.id] : anadidos.filter((x) => x !== e.id))}
+                  />
+                  <span>
+                    {e.nombre} <span className="text-tenue">· {e.precio === null ? "a consultar" : dinero(e.precio)}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           <Campo etiqueta="Nombre" valor={datos.nombre} poner={(nombre) => setDatos({ ...datos, nombre })} autoComplete="name" maxLength={80} />
           <Campo
             etiqueta="Usuario de Instagram"

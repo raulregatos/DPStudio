@@ -1,5 +1,5 @@
 {
-  "id": "007f935a-d4ec-47ec-91cf-3071d3b80b4e",
+  "id": "7c5ce426-6040-4052-b5a8-edbd63154f81",
   "prevId": "86885fa1-7ec1-4afc-8ac4-0c148b8ab972",
   "version": "7",
   "dialect": "postgresql",
@@ -151,13 +151,6 @@
         },
         "enlace_url": {
           "name": "enlace_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "beats_carpeta": {
-          "name": "beats_carpeta",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -641,6 +634,88 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.extras": {
+      "name": "extras",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "estudio_id": {
+          "name": "estudio_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "precio": {
+          "name": "precio",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "activo": {
+          "name": "activo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "orden": {
+          "name": "orden",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "extras_estudio": {
+          "name": "extras_estudio",
+          "columns": [
+            {
+              "expression": "estudio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "extras_estudio_id_ajustes_id_fk": {
+          "name": "extras_estudio_id_ajustes_id_fk",
+          "tableFrom": "extras",
+          "tableTo": "ajustes",
+          "columnsFrom": [
+            "estudio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.historial_reserva": {
       "name": "historial_reserva",
       "schema": "",
@@ -927,6 +1002,25 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "horas_incluidas": {
+          "name": "horas_incluidas",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "precio_bloque": {
+          "name": "precio_bloque",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extras": {
+          "name": "extras",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "descripcion": {
           "name": "descripcion",
@@ -1287,6 +1381,18 @@
         },
         "precio_hora": {
           "name": "precio_hora",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "horas_incluidas": {
+          "name": "horas_incluidas",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "precio_bloque": {
+          "name": "precio_bloque",
           "type": "integer",
           "primaryKey": false,
           "notNull": false

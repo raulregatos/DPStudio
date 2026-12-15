@@ -25,7 +25,3 @@ export function duracionMin(min: number): string {
   return min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
 }
 
-/** Precio de la sesión en céntimos. */
-export function precioSesion(precioHora: number, inicio: Date, fin: Date): number {
-  return Math.round((precioHora * (fin.getTime() - inicio.getTime())) / 3_600_000);
-}

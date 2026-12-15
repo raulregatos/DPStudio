@@ -31,6 +31,7 @@ export const solicitudCompleta = datosPersonales.extend({
   inicio: z.iso.datetime("Elige una hora.").transform((s) => new Date(s)),
   minutos: z.number().int(),
   codigo: z.string().trim().regex(/^\d{6}$/, "El código tiene 6 cifras."),
+  extras: z.array(z.uuid("Recarga la página y vuelve a intentarlo.")).max(10).default([]),
 });
 
 /** «12,50» a céntimos. */

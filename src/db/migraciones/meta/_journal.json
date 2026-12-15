@@ -33,8 +33,15 @@
     {
       "idx": 4,
       "version": "7",
-      "when": 1797296720472,
-      "tag": "0004_beats",
+      "when": 1797356137790,
+      "tag": "0004_precios_y_extras",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797360222410,
+      "tag": "0005_beats",
       "breakpoints": true
     }
   ]

@@ -79,12 +79,30 @@ export const tiposSesion = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     estudioId: estudioId(),
     nombre: text("nombre").notNull(),
-    /** Céntimos por hora. Nulo: no se muestra precio. */
+    /** Céntimos por hora; si cobra por bloque, cada hora de más. Nulo: no se muestra precio. */
     precioHora: integer("precio_hora"),
+    /** Si cobra por bloque: las primeras horas, y lo que cuestan. Nulos: por hora. */
+    horasIncluidas: integer("horas_incluidas"),
+    precioBloque: integer("precio_bloque"),
     activo: boolean("activo").notNull().default(true),
     orden: integer("orden").notNull().default(0),
   },
   (t) => [index("tipos_sesion_estudio").on(t.estudioId)],
+);
+
+/** Lo que el cliente puede añadir a su sesión al pedirla, como mezcla y máster. */
+export const extras = pgTable(
+  "extras",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    estudioId: estudioId(),
+    nombre: text("nombre").notNull(),
+    /** Céntimos. Nulo: a consultar. */
+    precio: integer("precio"),
+    activo: boolean("activo").notNull().default(true),
+    orden: integer("orden").notNull().default(0),
+  },
+  (t) => [index("extras_estudio").on(t.estudioId)],
 );
 
 /** Cada estudio tiene los suyos: la misma persona en dos estudios son dos clientes que no se conocen. */
@@ -109,7 +127,11 @@ export const reservas = pgTable(
     clienteId: uuid("cliente_id").notNull(),
     tipoSesionId: uuid("tipo_sesion_id").references(() => tiposSesion.id, { onDelete: "set null" }),
     tipoNombre: text("tipo_nombre").notNull(),
+    /** Los precios del momento en que se pidió: si el productor los cambia, esta reserva no. */
     precioHora: integer("precio_hora"),
+    horasIncluidas: integer("horas_incluidas"),
+    precioBloque: integer("precio_bloque"),
+    extras: jsonb("extras").$type<{ nombre: string; precio: number | null }[]>().notNull().default([]),
     descripcion: text("descripcion").notNull(),
     /** Ya no se pide. Se conserva para las reservas que lo tienen. */
     referenciaUrl: text("referencia_url"),
