@@ -1385,7 +1385,7 @@
     }
   }
 
-  /* Beats: una lista de línea a línea, como la agenda, y el reproductor fijo abajo mientras suena algo. */
+  /* Beats: el tempo en grande, con la letra del nombre del estudio, y la línea bajo el que suena es su barra de progreso. */
   .beats {
     min-height: calc(100dvh - 3.5rem - 1px);
   }
@@ -1393,62 +1393,216 @@
     display: grid;
     gap: 1rem;
     border-bottom: 1px solid var(--color-linea);
-    padding: 1.5rem var(--margen);
+    padding: 1.75rem var(--margen) 1.5rem;
+  }
+  .beats-cabeza h1,
+  .beat-tempo b {
+    font-stretch: 62%;
+    font-weight: 800;
+    letter-spacing: 0;
+    line-height: 0.9;
+    text-transform: uppercase;
   }
   .beats-cabeza h1 {
-    font-size: 1.5625rem;
-    font-weight: 400;
-    line-height: 1.25;
+    font-size: clamp(3rem, 15vw, 6.5rem);
+    overflow-wrap: anywhere;
   }
-  @media (min-width: 40rem) {
+  .beats-cabeza p {
+    max-width: 34rem;
+    color: var(--color-tenue);
+  }
+  .beats-cabeza strong {
+    color: var(--color-tinta);
+    font-weight: 600;
+  }
+  @media (min-width: 48rem) {
     .beats-cabeza {
       grid-template-columns: 1fr auto;
-      align-items: center;
-      padding-block: 2.5rem;
+      align-items: end;
+      padding-block: 3rem 2rem;
+    }
+    .beats-cabeza .boton {
+      grid-area: 1 / 2 / 3 / 3;
     }
   }
-  .beats-lista li {
+  .beats-orden {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border-bottom: 1px solid var(--color-linea);
+    padding-inline: var(--margen);
+    color: var(--color-tenue);
+    font-size: 0.875rem;
+  }
+  .beats-orden div {
+    display: flex;
+    gap: 1rem;
+  }
+  .beats-orden button {
+    min-height: 2.75rem;
+  }
+  .beats-orden button[aria-pressed="true"] {
+    color: var(--color-tinta);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .beats-columnas {
+    display: none;
+  }
+  .beat {
+    position: relative;
     border-bottom: 1px solid var(--color-linea);
   }
-  .beats-fila {
-    display: flex;
+  .beat-fila {
+    display: grid;
     width: 100%;
-    min-height: 3.5rem;
+    min-height: 4.5rem;
+    grid-template-columns: 4.25rem minmax(0, 1fr) 2.75rem;
     align-items: center;
-    gap: 1rem;
-    padding: 0.5rem var(--margen);
+    gap: 0.75rem;
+    padding: 0.625rem var(--margen);
     text-align: left;
   }
-  .beats-fila[data-actual] {
+  .beat-tempo {
+    display: grid;
+    justify-items: start;
+  }
+  .beat-tempo b {
+    font-size: 2.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .beat-tempo span {
+    color: var(--color-tenue);
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
+  }
+  .beat-titulo {
+    display: block;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .beat-datos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.875rem;
+    color: var(--color-tenue);
+    font-size: 0.875rem;
+  }
+  .beat-nuevo {
     color: var(--color-rojo-letra);
     font-weight: 600;
   }
-  .beats-icono {
+  .beat-columna {
+    display: none;
+  }
+  .beat-icono {
     display: grid;
-    width: 2.25rem;
-    height: 2.25rem;
-    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
     place-items: center;
     border: 1px solid currentColor;
     border-radius: 50%;
     transition: transform 160ms var(--ease-sale);
   }
-  .beats-fila:active .beats-icono {
+  .beat-fila:active .beat-icono {
     transform: scale(0.92);
   }
+  .beat[data-actual] :is(.beat-tempo b, .beat-titulo) {
+    color: var(--color-rojo-letra);
+  }
+  .beat[data-actual] .beat-icono {
+    border-color: var(--color-rojo);
+    background: var(--color-rojo);
+    color: var(--color-sobre-rojo);
+  }
+  /* Su línea de abajo, más gruesa y con lo escuchado en rojo. La zona que se puede tocar es más alta que lo que se ve. */
+  .beat-avance {
+    position: absolute;
+    right: 0;
+    bottom: -0.75rem;
+    left: 0;
+    z-index: 1;
+    height: 1.5rem;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .beat-avance::before,
+  .beat-avance i {
+    position: absolute;
+    top: calc(50% - 2.5px);
+    left: 0;
+    height: 5px;
+  }
+  .beat-avance::before {
+    right: 0;
+    background: color-mix(in srgb, var(--color-rojo) 18%, var(--color-papel));
+    content: "";
+  }
+  .beat-avance i {
+    background: var(--color-rojo);
+  }
   @media (hover: hover) and (pointer: fine) {
-    .beats-fila:hover {
+    .beat-fila:hover {
       background: var(--color-gris);
+    }
+  }
+  @media (min-width: 48rem) {
+    .beats-columnas,
+    .beat-fila {
+      grid-template-columns: 5.5rem minmax(0, 1fr) 5rem 9rem 7rem 2.75rem;
+    }
+    .beats-columnas {
+      display: grid;
+      gap: 0.75rem;
+      border-bottom: 1px solid var(--color-linea);
+      padding: 0.5rem var(--margen);
+      color: var(--color-tenue);
+      font-size: 0.8125rem;
+    }
+    .beat-fila {
+      min-height: 4rem;
+    }
+    .beat-datos {
+      display: none;
+    }
+    .beat-columna {
+      display: block;
+      font-size: 0.9375rem;
     }
   }
   .reproductor {
     position: sticky;
     bottom: 0;
+    z-index: 2;
     display: grid;
-    gap: 0.25rem;
+    grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem 2.75rem;
+    align-items: center;
+    gap: 0.5rem;
     border-top: 1px solid var(--color-linea);
     background: var(--color-papel);
-    padding: 0.5rem var(--margen) calc(0.75rem + env(safe-area-inset-bottom));
+    padding: 0.5rem var(--margen) calc(0.5rem + env(safe-area-inset-bottom));
+  }
+  .reproductor-avance {
+    position: absolute;
+    top: -1px;
+    left: 0;
+    height: 3px;
+    background: var(--color-rojo);
+  }
+  .reproductor-play {
+    display: grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--color-rojo);
+    color: var(--color-sobre-rojo);
+    transition: transform 160ms var(--ease-sale);
+  }
+  .reproductor-play:active {
+    transform: scale(0.92);
   }
 }
 
