@@ -1517,30 +1517,19 @@
     background: var(--color-rojo);
     color: var(--color-sobre-rojo);
   }
-  /* Su línea de abajo, más gruesa y con lo escuchado en rojo. La zona que se puede tocar es más alta que lo que se ve. */
+  /* Su línea de abajo, más gruesa y con lo escuchado en rojo. Solo enseña: se avanza en el reproductor. */
   .beat-avance {
     position: absolute;
     right: 0;
-    bottom: -0.75rem;
-    left: 0;
-    z-index: 1;
-    height: 1.5rem;
-    cursor: pointer;
-    touch-action: none;
-  }
-  .beat-avance::before,
-  .beat-avance i {
-    position: absolute;
-    top: calc(50% - 2.5px);
+    bottom: -3px;
     left: 0;
     height: 5px;
-  }
-  .beat-avance::before {
-    right: 0;
     background: color-mix(in srgb, var(--color-rojo) 18%, var(--color-papel));
-    content: "";
+    pointer-events: none;
   }
   .beat-avance i {
+    display: block;
+    height: 100%;
     background: var(--color-rojo);
   }
   @media (hover: hover) and (pointer: fine) {
@@ -1584,12 +1573,34 @@
     background: var(--color-papel);
     padding: 0.5rem var(--margen) calc(0.5rem + env(safe-area-inset-bottom));
   }
+  /* La barra para avanzar, sobre la línea de arriba. Se ve fina, pero la zona que se toca es alta, para el dedo. */
   .reproductor-avance {
     position: absolute;
-    top: -1px;
+    top: -0.75rem;
+    right: 0;
     left: 0;
-    height: 3px;
+    height: 1.75rem;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .reproductor-avance::before,
+  .reproductor-avance i {
+    position: absolute;
+    top: calc(0.75rem - 3px);
+    left: 0;
+    height: 5px;
+  }
+  .reproductor-avance::before {
+    right: 0;
+    background: color-mix(in srgb, var(--color-rojo) 18%, var(--color-papel));
+    content: "";
+  }
+  .reproductor-avance i {
     background: var(--color-rojo);
+  }
+  .reproductor-avance:active i,
+  .reproductor-avance:focus-visible i {
+    box-shadow: 0 0 0 2px var(--color-rojo);
   }
   .reproductor-play {
     display: grid;
