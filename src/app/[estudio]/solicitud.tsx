@@ -226,7 +226,7 @@ export function Solicitud({ slug, tipos, productor, condiciones, cancelacionH, z
           <div className="portada">
             {foto && (
               // eslint-disable-next-line @next/next/no-img-element -- se sube ya reducida
-              <img src={`/foto/${foto.version}`} alt="" width={foto.ancho} height={foto.alto} fetchPriority="high" className="portada-foto" />
+              <img src={`/foto/${foto.version}`} alt={`Estudio de ${productor}`} width={foto.ancho} height={foto.alto} fetchPriority="high" className="portada-foto" />
             )}
             <div className="portada-texto">
               <p className="portada-con">Sesiones con {productor}</p>

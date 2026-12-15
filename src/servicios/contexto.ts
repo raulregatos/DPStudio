@@ -6,6 +6,7 @@ import { ajustes, entorno, reservas } from "@/db/esquema";
 import { CalendarioSimulado, type Calendario } from "@/integraciones/calendario";
 import { CalendarioGoogle, credencialesCorreo, descifrar, leerCredenciales } from "@/integraciones/google";
 import { correoGmail, CorreoGmailApi, CorreoSimulado, type Correo } from "@/integraciones/correo";
+import { direccionWeb } from "./direccion-web";
 
 /** Lo común a toda la web. Con esto no se llega a los datos de ningún estudio. */
 export interface Base {
@@ -83,7 +84,7 @@ export async function baseDe(db: Db): Promise<Base> {
     ahora: new Date(Date.now() + (esBeta() ? 0 : Number(valores.reloj_desfase_ms ?? 0))),
     secreto: valores.secreto,
     // Render dice su propia dirección en la segunda.
-    urlBase: process.env.URL_BASE || process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT ?? 3000}`,
+    urlBase: direccionWeb(),
   };
 }
 
