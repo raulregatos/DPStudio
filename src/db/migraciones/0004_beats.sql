@@ -1,0 +1,1 @@
+ALTER TABLE "ajustes" ADD COLUMN "beats_carpeta" text DEFAULT '' NOT NULL;

@@ -18,6 +18,11 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
         ],
       },
+      {
+        // Al escuchar un beat, Google tiene que saber que es esta web: la clave solo vale aquí. La dirección no lleva nada privado.
+        source: "/:estudio/beats",
+        headers: [{ key: "Referrer-Policy", value: "strict-origin" }],
+      },
     ];
   },
   turbopack: {

@@ -48,6 +48,8 @@ export const ajustes = pgTable(
     /** Un enlace en su página, como un catálogo de beats. */
     enlaceTexto: text("enlace_texto").notNull().default(""),
     enlaceUrl: text("enlace_url").notNull().default(""),
+    /** Id de su carpeta pública de Google Drive con beats. Vacío: no hay pestaña de beats. */
+    beatsCarpeta: text("beats_carpeta").notNull().default(""),
     reglas: jsonb("reglas").$type<Reglas>().notNull(),
     /** Ya no se usa: los emails no se editan. Se conserva lo que hubiera. */
     textos: jsonb("textos").$type<Record<string, { asunto: string; cuerpo: string }>>().notNull().default({}),

@@ -6,6 +6,8 @@ import { condicionesVigentes } from "@/servicios/reservas";
 import { Barra } from "@/componentes/barra";
 import { CambiarTema } from "@/componentes/tema";
 import { enlaceChat, enlacePerfil } from "@/servicios/avisos";
+import { tieneBeats } from "@/servicios/beats";
+import { idDeCarpeta } from "@/integraciones/drive";
 import { Solicitud } from "./solicitud";
 
 export const dynamic = "force-dynamic";
@@ -21,12 +23,30 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PaginaDelEstudio({ params }: Props) {
   const { ctx, a } = await paginaDelEstudio(params);
   const [tipos, foto] = await Promise.all([leerTipos(ctx), leerPortada(ctx)]);
+  const beats = tieneBeats(a) ? `/${a.slug}/beats` : null;
+  // Si su enlace lleva a la misma carpeta de Drive, mejor a su pestaña: se escucha sin salir de aquí.
+  const enlace = a.enlaceUrl
+    ? beats && idDeCarpeta(a.enlaceUrl) === a.beatsCarpeta
+      ? { texto: a.enlaceTexto, url: beats, propio: true }
+      : { texto: a.enlaceTexto, url: a.enlaceUrl, propio: false }
+    : beats && { texto: "Escuchar beats", url: beats, propio: true };
+  const izquierda = (
+    <>
+      <a href="#reservar">Reservar</a>
+      {/* En el móvil no cabe: la portada ya lleva a la pestaña. */}
+      {beats && (
+        <a href={beats} className="max-sm:hidden">
+          Beats
+        </a>
+      )}
+    </>
+  );
   return (
     <>
       <Solicitud
         slug={a.slug}
         cabecera={
-          <Barra estudio={a.estudio} href={`/${a.slug}`} inicio izquierda={<a href="#reservar">Reservar</a>}>
+          <Barra estudio={a.estudio} href={`/${a.slug}`} inicio izquierda={izquierda}>
             {/* En el móvil no cabe arriba: va en el pie. */}
             <span className="max-sm:hidden">
               <CambiarTema corto />
@@ -41,7 +61,7 @@ export default async function PaginaDelEstudio({ params }: Props) {
         tipos={tipos.map(({ id, nombre, precioHora }) => ({ id, nombre, precioHora }))}
         productor={a.productor || a.estudio}
         foto={foto}
-        enlace={a.enlaceUrl ? { texto: a.enlaceTexto, url: a.enlaceUrl } : null}
+        enlace={enlace || null}
         condiciones={condicionesVigentes(a)}
         cancelacionH={a.reglas.cancelacionGratisH}
         zona={a.reglas.zona}

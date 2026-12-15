@@ -4,6 +4,7 @@ import { repetido } from "@/db";
 import { ajustes, codigosAcceso, portada, tiposSesion } from "@/db/esquema";
 import { completarReglas, OPCIONES, problemasDeReglas, type Horario, type Regla } from "@/dominio/tipos";
 import { comprobarCodigo } from "./acceso";
+import { leerCarpetaDeBeats } from "./beats";
 import { esUuid } from "./claves";
 import { delEstudio, leerAjustes, type Ctx } from "./contexto";
 import { emailValido, importe, instagramValido } from "./formularios";
@@ -100,6 +101,7 @@ export async function guardarAjustes(ctx: Ctx, d: FormData) {
     notaConfirmacion: texto(d, "nota", "Email de confirmación", 1000),
     condiciones: texto(d, "condiciones", "Condiciones", 2000),
     ...leerEnlace(d),
+    beatsCarpeta: await leerCarpetaDeBeats(ctx, d, a.beatsCarpeta),
   };
   const tipos = leerTiposDe(d);
   const foto = await leerFoto(d);

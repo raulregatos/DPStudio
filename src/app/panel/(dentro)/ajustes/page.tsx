@@ -15,6 +15,8 @@ import { SoloNavegador } from "@/componentes/solo-navegador";
 import { Titular } from "@/componentes/texto-servicio";
 import { SERVICIO } from "@/dominio/servicio";
 import { leerCredenciales } from "@/integraciones/google";
+import { claveDrive } from "@/integraciones/drive";
+import { beatsDelEstudio, enlaceDeCarpeta } from "@/servicios/beats";
 import { accionAjustes, accionCerrar, accionCodigoEmail, accionConectar, accionDesconectar, accionEmail } from "./acciones";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +29,7 @@ export default async function Ajustes() {
   const [tipos, foto, falta, conexion, avisoGoogle, avisoEntrada] = await Promise.all([
     leerTipos(ctx), leerPortada(ctx), faltaPorHacer(ctx, a), estadoConexion(ctx), leerAvisoGoogle(), leerAvisoEntrada(),
   ]);
+  const beats = a.beatsCarpeta ? await beatsDelEstudio(ctx, a) : [];
   const regla = (campo: Regla, etiqueta: string, ayuda?: string) => (
     <Opcion campo={campo} etiqueta={etiqueta} valor={a.reglas[campo]} ayuda={ayuda} />
   );
@@ -115,6 +118,28 @@ export default async function Ajustes() {
             <Campo nombre="enlace_texto" etiqueta="Enlace en la portada (opcional)" valor={a.enlaceTexto} ayuda="Lo que se lee, como «Catálogo de beats»." />
             <Campo nombre="enlace_url" etiqueta="Adónde lleva" valor={a.enlaceUrl} ayuda="Copia la dirección completa." />
           </div>
+          {claveDrive() && (
+            <Campo
+              nombre="beats_carpeta"
+              etiqueta="Carpeta de beats en Google Drive (opcional)"
+              valor={enlaceDeCarpeta(a.beatsCarpeta)}
+              ayuda={
+                !a.beatsCarpeta ? (
+                  "Compártela en Drive con «Cualquier persona con el enlace» y pega aquí ese enlace. Tus clientes escucharán los audios en tu página."
+                ) : beats === null ? (
+                  "Ahora mismo Google no responde. Tus clientes verán los beats en cuanto vuelva."
+                ) : (
+                  <>
+                    {beats.length === 1 ? "Se ve 1 audio" : `Se ven ${beats.length} audios`} en{" "}
+                    <a className="enlace" href={`/${a.slug}/beats`} target="_blank" rel="noreferrer">
+                      tu pestaña de beats
+                    </a>
+                    . Lo que subas o borres en la carpeta aparece en unos 10 minutos.
+                  </>
+                )
+              }
+            />
+          )}
         </section>
 
         <div className="mas-opciones">
@@ -317,7 +342,7 @@ function Opcion({ campo, etiqueta, valor, ayuda }: { campo: Regla; etiqueta: str
   );
 }
 
-function Campo({ nombre, etiqueta, valor, ayuda }: { nombre: string; etiqueta: string; valor: string; ayuda?: string }) {
+function Campo({ nombre, etiqueta, valor, ayuda }: { nombre: string; etiqueta: string; valor: string; ayuda?: React.ReactNode }) {
   return (
     <label className="grid content-start gap-1.5">
       <span className="font-semibold">{etiqueta}</span>

@@ -44,6 +44,15 @@ Si falta algo, se retrasa.
 | GitHub te escribe | Abre la ejecución que ha fallado: dice qué pasa |
 | Lo demás | La tabla de [beta.md](beta.md#si-algo-no-va) |
 
+## Al terminar la beta: la pestaña de beats
+
+Está construida y probada en la rama `beats`, sin publicar. Para publicarla:
+
+1. Crea la clave de API con los pasos de [beta.md](beta.md#beats-desde-google-drive), ponla en Render y guarda.
+2. Une la rama a `main`. Añade un campo a la base de datos, que se crea solo al arrancar. La versión anterior sigue funcionando con él, así que se puede volver atrás.
+3. Abre la pestaña de un estudio **en un iPhone, dentro de Instagram**, y escucha dos beats seguidos. Es lo único que no se ha podido probar sin publicar.
+4. Cada productor pega su carpeta en **Ajustes**. Si su enlace de la portada ya apuntaba a esa carpeta, lleva solo a la pestaña.
+
 ## Cómo termina
 
 El 31 de enero se da por buena si:

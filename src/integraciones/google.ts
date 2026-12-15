@@ -31,7 +31,7 @@ export function credencialesCorreo(): Credenciales | null {
 export const correoAparte = () => credencialesCorreo()?.id !== leerCredenciales()?.id;
 
 /** Las pruebas apuntan a un Google falso. En producción se ignora. */
-function direccion(real: string): string {
+export function direccion(real: string): string {
   const falso = process.env.NODE_ENV === "production" ? undefined : process.env.GOOGLE_FALSO_URL;
   return falso ? falso + new URL(real).pathname : real;
 }

@@ -1384,6 +1384,72 @@
       grid-template-columns: 2fr 1.4fr 1fr 1fr;
     }
   }
+
+  /* Beats: una lista de línea a línea, como la agenda, y el reproductor fijo abajo mientras suena algo. */
+  .beats {
+    min-height: calc(100dvh - 3.5rem - 1px);
+  }
+  .beats-cabeza {
+    display: grid;
+    gap: 1rem;
+    border-bottom: 1px solid var(--color-linea);
+    padding: 1.5rem var(--margen);
+  }
+  .beats-cabeza h1 {
+    font-size: 1.5625rem;
+    font-weight: 400;
+    line-height: 1.25;
+  }
+  @media (min-width: 40rem) {
+    .beats-cabeza {
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      padding-block: 2.5rem;
+    }
+  }
+  .beats-lista li {
+    border-bottom: 1px solid var(--color-linea);
+  }
+  .beats-fila {
+    display: flex;
+    width: 100%;
+    min-height: 3.5rem;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.5rem var(--margen);
+    text-align: left;
+  }
+  .beats-fila[data-actual] {
+    color: var(--color-rojo-letra);
+    font-weight: 600;
+  }
+  .beats-icono {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: none;
+    place-items: center;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    transition: transform 160ms var(--ease-sale);
+  }
+  .beats-fila:active .beats-icono {
+    transform: scale(0.92);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .beats-fila:hover {
+      background: var(--color-gris);
+    }
+  }
+  .reproductor {
+    position: sticky;
+    bottom: 0;
+    display: grid;
+    gap: 0.25rem;
+    border-top: 1px solid var(--color-linea);
+    background: var(--color-papel);
+    padding: 0.5rem var(--margen) calc(0.75rem + env(safe-area-inset-bottom));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
