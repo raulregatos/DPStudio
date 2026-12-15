@@ -2,7 +2,8 @@ import { DateTime } from "luxon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { diasAbiertos, type Intervalo } from "@/dominio/disponibilidad";
-import { dinero, duracionMin, fechaHora, precioSesion } from "@/dominio/formato";
+import { dinero, duracionMin, fechaHora } from "@/dominio/formato";
+import { precioReserva, sesionConExtras } from "@/dominio/precios";
 import { DIAS_PARA_MARCAR_AUSENCIA, ESTADOS_PENDIENTES, ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import { cancelacionEnPlazo, pideAsistencia } from "@/dominio/transiciones";
 import { conflictosManuales } from "@/servicios/agenda";
@@ -103,7 +104,7 @@ export async function FichaReserva({
         </Link>
       )}
       <h1 className="mt-2">
-        {c.nombre}, {r.tipoNombre.toLowerCase()}
+        {c.nombre}, {sesionConExtras(r.tipoNombre.toLowerCase(), r.extras)}
       </h1>
       <p className="mt-2 max-w-[60ch] text-tenue">{situacion(r, a)}</p>
     </div>
@@ -186,7 +187,7 @@ export function DetalleReserva({
 }) {
   const z = a.reglas.zona;
   const activa = ESTADOS_QUE_BLOQUEAN.includes(r.estado);
-  const precio = r.precioHora === null ? null : precioSesion(r.precioHora, r.inicio, r.fin);
+  const precio = precioReserva(r);
   const sugerida = precio === null ? "" : String(Math.round((precio * a.reglas.porcentajeSenal) / 10_000));
   const porResponder = r.estado === "solicitada" && !r.propuestaPendiente;
   const empezada = ahora >= r.inicio;

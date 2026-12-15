@@ -1,11 +1,12 @@
 import { and, count, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { esSolape, type Tx } from "@/db";
-import { clientes, codigosAcceso, historialReserva, reservas, tiposSesion } from "@/db/esquema";
+import { clientes, codigosAcceso, extras, historialReserva, reservas, tiposSesion } from "@/db/esquema";
 import { prepararAgenda } from "@/dominio/agenda";
 import { chocan, diasAbiertos, duracionValida, huecoValido, iniciosLibres, ocupadosDelDia } from "@/dominio/disponibilidad";
 import { enHoras, HORA, MINUTO, plazoRespuesta, sumarHoras } from "@/dominio/plazos";
 import { CONDICIONES_ANTERIORES, CONDICIONES_INICIALES, CONDICIONES_SIN_SENAL } from "@/dominio/iniciales";
+import { minimoDeSesion } from "@/dominio/precios";
 import type { Dia } from "@/dominio/semana";
 import { ESTADOS_PENDIENTES, ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import { AccionNoPermitida, aplicar, estaVencida, type Accion } from "@/dominio/transiciones";
@@ -80,6 +81,8 @@ export interface DatosSolicitud {
   email: string;
   descripcion: string;
   codigo: string;
+  /** Los ids de los extras que añade, como mezcla y máster. */
+  extras?: string[];
 }
 
 export async function solicitar(ctx: Ctx, d: DatosSolicitud): Promise<Reserva> {
@@ -90,6 +93,17 @@ export async function solicitar(ctx: Ctx, d: DatosSolicitud): Promise<Reserva> {
     .from(tiposSesion)
     .where(and(delEstudio(ctx, tiposSesion), eq(tiposSesion.id, d.tipoSesionId), eq(tiposSesion.activo, true)));
   if (!tipo) throw new DatosNoValidos("Ese tipo de sesión ya no está disponible. Elige otro.");
+  if (d.minutos < minimoDeSesion(tipo, a.reglas.duracionMinH * 60))
+    throw new DatosNoValidos(`«${tipo.nombre}» dura al menos ${tipo.horasIncluidas} horas. Elige más tiempo.`);
+  const pedidos = [...new Set(d.extras ?? [])];
+  const elegidos = pedidos.length
+    ? await ctx.db
+        .select({ nombre: extras.nombre, precio: extras.precio })
+        .from(extras)
+        .where(and(delEstudio(ctx, extras), eq(extras.activo, true), inArray(extras.id, pedidos)))
+        .orderBy(extras.orden)
+    : [];
+  if (elegidos.length !== pedidos.length) throw new DatosNoValidos("Alguno de los extras ya no está disponible. Recarga la página.");
 
   const codigoId = await comprobarCodigo(ctx, d.email, d.codigo);
 
@@ -131,6 +145,9 @@ export async function solicitar(ctx: Ctx, d: DatosSolicitud): Promise<Reserva> {
           tipoSesionId: tipo.id,
           tipoNombre: tipo.nombre,
           precioHora: tipo.precioHora,
+          horasIncluidas: tipo.horasIncluidas,
+          precioBloque: tipo.precioBloque,
+          extras: elegidos,
           descripcion: d.descripcion,
           condicionesAceptadas: condicionesVigentes(a),
           cancelacionGratisH: a.reglas.cancelacionGratisH,
@@ -227,6 +244,9 @@ export async function recrear(ctx: Ctx, id: string): Promise<Reserva> {
           tipoSesionId: r.tipoSesionId,
           tipoNombre: r.tipoNombre,
           precioHora: r.precioHora,
+          horasIncluidas: r.horasIncluidas,
+          precioBloque: r.precioBloque,
+          extras: r.extras,
           descripcion: r.descripcion,
           referenciaUrl: r.referenciaUrl,
           condicionesAceptadas: r.condicionesAceptadas,

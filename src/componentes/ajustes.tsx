@@ -42,33 +42,118 @@ export function FormularioAjustes({ accion, children }: { accion: AccionFormular
   );
 }
 
-interface Sesion {
+export interface Sesion {
+  id: string;
+  nombre: string;
+  forma: "hora" | "bloque";
+  /** Por hora, el precio de la hora; por bloque, el de cada hora de más. */
+  precio: string;
+  horas: string;
+  bloque: string;
+}
+const SESION_VACIA = { nombre: "", forma: "hora", precio: "", horas: "2", bloque: "" } as const;
+
+/**
+ * Cada sesión cobra por hora o por bloque («las primeras 2 h por 50 €, y cada hora más 15 €»). Todas las filas mandan
+ * todos sus campos, también los que no se ven: así el servidor los lee a la par.
+ */
+export function Sesiones({ iniciales }: { iniciales: Sesion[] }) {
+  const [filas, setFilas] = useState(iniciales);
+  const cambiar = (id: string, forma: Sesion["forma"]) => setFilas(filas.map((f) => (f.id === id ? { ...f, forma } : f)));
+  return (
+    <div className="grid gap-4">
+      {filas.map((s) => {
+        const bloque = s.forma === "bloque";
+        return (
+          <div key={s.id} className="sesion" role="group" aria-label={s.nombre || "Sesión nueva"}>
+            <input type="hidden" name="sesion_id" value={s.id} />
+            <div className="sesion-nombre">
+              <input className="campo" name="sesion_nombre" aria-label="Nombre de la sesión" placeholder="Grabación" maxLength={60} defaultValue={s.nombre} />
+              <button
+                type="button"
+                data-cambia
+                className="boton-icono"
+                aria-label={`Quitar ${s.nombre || "esta sesión"}`}
+                onClick={() => setFilas(filas.filter((x) => x.id !== s.id))}
+              >
+                ×
+              </button>
+            </div>
+            <div className="sesion-tarifa">
+              <select
+                className="campo w-auto"
+                name="sesion_forma"
+                aria-label="Cómo cobras"
+                value={s.forma}
+                onChange={(e) => cambiar(s.id, e.target.value as Sesion["forma"])}
+              >
+                <option value="hora">Por hora</option>
+                <option value="bloque">Por bloque</option>
+              </select>
+              <div className="sesion-precios">
+                <label className="grid gap-1" hidden={!bloque}>
+                  <span className="text-sm text-tenue">Horas</span>
+                  <input className="campo tabular-nums" name="sesion_horas" aria-label="Horas del bloque" inputMode="numeric" defaultValue={s.horas} />
+                </label>
+                <label className="grid gap-1" hidden={!bloque}>
+                  <span className="text-sm text-tenue">Precio, €</span>
+                  <input className="campo tabular-nums" name="sesion_bloque" aria-label="Precio del bloque en euros" inputMode="decimal" defaultValue={s.bloque} />
+                </label>
+                <label className="grid gap-1">
+                  <span className="text-sm text-tenue">{bloque ? "Hora más, €" : "€ la hora"}</span>
+                  <input
+                    className="campo tabular-nums"
+                    name="sesion_precio"
+                    aria-label={bloque ? "Euros por cada hora de más" : "Euros por hora"}
+                    inputMode="decimal"
+                    defaultValue={s.precio}
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+      <button
+        type="button"
+        className="enlace min-h-11 w-fit"
+        onClick={() => setFilas([...filas, { id: crypto.randomUUID(), ...SESION_VACIA }])}
+      >
+        {filas.length > 0 ? "Añadir otra sesión" : "Añadir una sesión"}
+      </button>
+    </div>
+  );
+}
+
+export interface ExtraFila {
   id: string;
   nombre: string;
   precio: string;
 }
-/** Cada fila nueva nace ya con su id: guardar dos veces no la duplica. */
-export function Sesiones({ iniciales }: { iniciales: Sesion[] }) {
+/** Lo que se puede añadir al pedir una sesión, como mezcla y máster. */
+export function Extras({ iniciales }: { iniciales: ExtraFila[] }) {
   const [filas, setFilas] = useState(iniciales);
   return (
     <div className="grid gap-3">
+      {/* Dice que esta página trae la lista: sin él, guardar no toca los extras. */}
+      <input type="hidden" name="extras_enviados" value="1" />
       {filas.length > 0 && (
         <div className="sesiones-fila text-tenue" aria-hidden="true">
           <span>Nombre</span>
-          <span>€ por hora</span>
+          <span>€</span>
         </div>
       )}
-      {filas.map((s) => (
-        <div key={s.id} className="sesiones-fila" role="group" aria-label={s.nombre || "Sesión nueva"}>
-          <input type="hidden" name="sesion_id" value={s.id} />
-          <input className="campo" name="sesion_nombre" aria-label="Nombre de la sesión" maxLength={60} defaultValue={s.nombre} />
-          <input className="campo tabular-nums" name="sesion_precio" aria-label="Euros por hora" inputMode="decimal" defaultValue={s.precio} />
+      {filas.map((e) => (
+        <div key={e.id} className="sesiones-fila" role="group" aria-label={e.nombre || "Extra nuevo"}>
+          <input type="hidden" name="extra_id" value={e.id} />
+          <input className="campo" name="extra_nombre" aria-label="Nombre del extra" placeholder="Mezcla y máster" maxLength={60} defaultValue={e.nombre} />
+          <input className="campo tabular-nums" name="extra_precio" aria-label="Precio del extra en euros" inputMode="decimal" defaultValue={e.precio} />
           <button
             type="button"
             data-cambia
             className="boton-icono"
-            aria-label={`Quitar ${s.nombre || "esta sesión"}`}
-            onClick={() => setFilas(filas.filter((x) => x.id !== s.id))}
+            aria-label={`Quitar ${e.nombre || "este extra"}`}
+            onClick={() => setFilas(filas.filter((x) => x.id !== e.id))}
           >
             ×
           </button>
@@ -79,7 +164,7 @@ export function Sesiones({ iniciales }: { iniciales: Sesion[] }) {
         className="enlace min-h-11 w-fit"
         onClick={() => setFilas([...filas, { id: crypto.randomUUID(), nombre: "", precio: "" }])}
       >
-        {filas.length > 0 ? "Añadir otra sesión" : "Añadir una sesión"}
+        {filas.length > 0 ? "Añadir otro extra" : "Añadir un extra"}
       </button>
     </div>
   );

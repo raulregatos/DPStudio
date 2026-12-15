@@ -221,7 +221,7 @@ it("ninguna consulta se salta el estudio", () => {
     ["altas.ts", "count(reservas.id)", "solo cuenta cuántas hay, para quien administra"],
     ["route.ts", "eq(portada.version", "la foto es pública y su nombre sale de su contenido"],
   ];
-  const TABLAS = "reservas|clientes|tiposSesion|portada|calendarioSimulado|codigosAcceso|historialReserva";
+  const TABLAS = "reservas|clientes|tiposSesion|extras|portada|calendarioSimulado|codigosAcceso|historialReserva";
   const archivos = (carpeta: string): string[] =>
     readdirSync(carpeta, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? (f.name === "dev" ? [] : archivos(path.join(carpeta, f.name))) : [path.join(carpeta, f.name)]));
   const sueltas = archivos("src")

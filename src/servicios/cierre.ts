@@ -1,5 +1,5 @@
 import { and, count, eq, gt, inArray } from "drizzle-orm";
-import { ajustes, clientes, historialReserva, reservas, tiposSesion } from "@/db/esquema";
+import { ajustes, clientes, extras, historialReserva, reservas, tiposSesion } from "@/db/esquema";
 import { ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import { desconectar } from "./conexion";
 import { delEstudio, leerAjustes, type Ctx } from "./contexto";
@@ -9,8 +9,9 @@ import { DatosNoValidos } from "./reservas";
 export async function datosDelEstudio(ctx: Ctx) {
   const { googlePermiso, googleId, calendarioId, textos, ...estudio } = await leerAjustes(ctx);
   void [googlePermiso, googleId, calendarioId, textos];
-  const [sesiones, gente, pedidas, historial] = await Promise.all([
+  const [sesiones, extrasDelEstudio, gente, pedidas, historial] = await Promise.all([
     ctx.db.select().from(tiposSesion).where(delEstudio(ctx, tiposSesion)),
+    ctx.db.select().from(extras).where(delEstudio(ctx, extras)),
     ctx.db.select().from(clientes).where(delEstudio(ctx, clientes)),
     ctx.db.select().from(reservas).where(delEstudio(ctx, reservas)),
     ctx.db
@@ -19,7 +20,7 @@ export async function datosDelEstudio(ctx: Ctx) {
       .innerJoin(reservas, eq(reservas.id, historialReserva.reservaId))
       .where(delEstudio(ctx, reservas)),
   ]);
-  return { descargadoEn: ctx.ahora, estudio, sesiones, clientes: gente, reservas: pedidas, historial };
+  return { descargadoEn: ctx.ahora, estudio, sesiones, extras: extrasDelEstudio, clientes: gente, reservas: pedidas, historial };
 }
 
 /** Borra el estudio con todo lo suyo. No se puede deshacer. */

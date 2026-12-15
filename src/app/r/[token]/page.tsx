@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { sesionConExtras } from "@/dominio/precios";
 import { notFound } from "next/navigation";
 import { Barra, IrAReservar } from "@/componentes/barra";
 import { Cuando } from "@/componentes/cuando";
@@ -87,7 +88,7 @@ export default async function PaginaReserva({ params }: { params: Promise<{ toke
           <Cuando inicio={r.inicio} fin={r.fin} zona={z} tachado={cerrada} />
           <PistaReserva reserva={r} reglas={a.reglas} />
           <p className="text-tenue">
-            {r.tipoNombre}.{r.descripcion && ` ${r.descripcion}`}
+            {sesionConExtras(r.tipoNombre, r.extras)}.{r.descripcion && ` ${r.descripcion}`}
           </p>
         </section>
 
