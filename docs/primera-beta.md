@@ -29,6 +29,12 @@ Si falta algo, se retrasa.
 > 3. Si la web no abre, tranquilo: tus sesiones confirmadas siguen en tu Google Calendar.
 > 4. Si algo falla, mándame una captura.
 
+## Cambios durante la beta
+
+**Precios por bloque y extras.** En Ajustes, cada sesión cobra por hora o por bloque, y hay una lista de extras que el cliente puede añadir al pedirla. Mensaje para cada productor:
+
+> Ya puedes poner tus precios como los cobras. En Ajustes > Sesiones y precios, elige «Por bloque» para cobrar, por ejemplo, las primeras 2 horas por 50 € y cada hora más a 15 €. En «Extras al reservar» puedes añadir mezcla y máster: el artista lo marca al pedir la sesión y te llega en el email. Las reservas que ya tienes no cambian.
+
 ## Cada día y cada semana
 
 - **Cada día:** mira `/admin`. Lo importante son las **caducadas sin respuesta**: cada una es un cliente que se ha quedado esperando.

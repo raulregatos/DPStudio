@@ -962,6 +962,33 @@
     margin-top: 0 !important;
     border: 0 !important;
   }
+  /* Una sesión: su nombre arriba y, debajo, cómo cobra, en una frase que se parte donde haga falta. */
+  .sesion {
+    display: grid;
+    gap: 0.5rem;
+    border-bottom: 1px solid var(--color-linea);
+    padding-bottom: 1rem;
+  }
+  .sesion-nombre {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 2.75rem;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .sesion-tarifa {
+    display: grid;
+    gap: 0.75rem;
+  }
+  /* Por bloque: horas, precio y cada hora más, en una fila que cabe en el móvil. */
+  .sesion-precios {
+    display: grid;
+    max-width: 22rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .sesion-precios label[hidden] {
+    display: none;
+  }
   .sesiones-fila {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 6.5rem 2.75rem;

@@ -1,4 +1,5 @@
 import { and, eq, gt, inArray } from "drizzle-orm";
+import { sesionConExtras } from "@/dominio/precios";
 import { clientes, reservas } from "@/db/esquema";
 import type { Intervalo } from "@/dominio/disponibilidad";
 import { MINUTO } from "@/dominio/plazos";
@@ -70,7 +71,7 @@ export async function sincronizar(ctx: Ctx, id: string): Promise<void> {
       const pendiente = r.estado === "solicitada" || r.estado === "esperando_senal";
       await ctx.calendario.guardar({
         reservaId: r.id,
-        titulo: `${pendiente ? "PENDIENTE · " : ""}@${c.instagram} · ${r.tipoNombre}`,
+        titulo: `${pendiente ? "PENDIENTE · " : ""}@${c.instagram} · ${sesionConExtras(r.tipoNombre, r.extras)}`,
         cliente: c.nombre,
         inicio: r.inicio,
         fin: r.fin,
