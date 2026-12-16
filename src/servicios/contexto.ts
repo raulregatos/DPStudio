@@ -1,5 +1,6 @@
 import path from "node:path";
 import { eq, type SQL } from "drizzle-orm";
+import { after } from "next/server";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { abrirDb, abrirPostgres, type Db } from "@/db";
 import { ajustes, entorno, reservas } from "@/db/esquema";
@@ -7,6 +8,7 @@ import { CalendarioSimulado, type Calendario } from "@/integraciones/calendario"
 import { CalendarioGoogle, credencialesCorreo, descifrar, leerCredenciales } from "@/integraciones/google";
 import { correoGmail, CorreoGmailApi, CorreoSimulado, type Correo } from "@/integraciones/correo";
 import { direccionWeb } from "./direccion-web";
+import { anotarFallo } from "./fallos";
 
 /** Lo común a toda la web. Con esto no se llega a los datos de ningún estudio. */
 export interface Base {
@@ -15,6 +17,8 @@ export interface Base {
   ahora: Date;
   secreto: string;
   urlBase: string;
+  /** Hace algo que no debe hacer esperar a nadie, como llevar una reserva al calendario. */
+  segundoPlano: (tarea: () => Promise<void>) => Promise<void>;
 }
 
 /**
@@ -85,7 +89,26 @@ export async function baseDe(db: Db): Promise<Base> {
     secreto: valores.secreto,
     // Render dice su propia dirección en la segunda.
     urlBase: direccionWeb(),
+    segundoPlano: enSegundoPlano,
   };
+}
+
+/**
+ * En una petición, después de responder: así quien pide hora no espera a Google ni a Gmail. Fuera de una petición (la tarea
+ * periódica, las pruebas) no hay a quién responder, y se hace en el momento: `after` lo dice lanzando un error. Lo que hace
+ * ya está guardado en la base de datos, así que si se pierde, la tarea periódica lo repite.
+ */
+async function enSegundoPlano(tarea: () => Promise<void>) {
+  const segura = () =>
+    tarea().catch((e) => {
+      console.error("Fallo al terminar después de guardar", e);
+      anotarFallo(e);
+    });
+  try {
+    after(segura);
+  } catch {
+    await segura();
+  }
 }
 
 /** Entra en un estudio. Solo aquí se decide con qué calendario trabaja cada uno. */

@@ -22,6 +22,10 @@ export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0] | Db;
 
 const migraciones = () => path.join(/* turbopackIgnore: true */ process.cwd(), "src/db/migraciones");
 
+/** Lo más que puede tardar una consulta en Postgres, y una transacción abierta sin hacer nada. */
+export const LIMITE_CONSULTA_MS = 15_000;
+export const LIMITE_TRANSACCION_MS = 30_000;
+
 /** Abre la base de datos, aplica migraciones y carga los datos de ejemplo. Sin carpeta, en memoria. */
 export async function abrirDb(carpeta?: string): Promise<Db> {
   if (carpeta) mkdirSync(path.dirname(carpeta), { recursive: true });
@@ -33,9 +37,16 @@ export async function abrirDb(carpeta?: string): Promise<Db> {
 
 /** Lo mismo, en un Postgres alojado. Empieza sin ningún estudio: se abren con una invitación. */
 export async function abrirPostgres(direccion: string, ejemplo = false): Promise<Db> {
-  const grupo = new Pool(opcionesPostgres(direccion));
+  // Ninguna consulta puede quedarse colgada: pararía la tarea periódica, que no empieza otra pasada hasta acabar la anterior.
+  const grupo = new Pool({ ...opcionesPostgres(direccion), query_timeout: LIMITE_CONSULTA_MS + 5_000 });
   // Una conexión en reposo puede cortarse. Sin esto, se caería el servidor entero.
   grupo.on("error", (e) => console.error("Conexión perdida con la base de datos", e.message));
+  // Con SET y no al conectar: el pooler de Supabase puede rechazar estos parámetros en el arranque de la conexión.
+  grupo.on("connect", (conexion) => {
+    conexion
+      .query(`set statement_timeout = ${LIMITE_CONSULTA_MS}; set idle_in_transaction_session_timeout = ${LIMITE_TRANSACCION_MS}`)
+      .catch((e) => console.error("No se han podido poner los tiempos límite", e.message));
+  });
   try {
     const db = drizzlePostgres(grupo, { schema: esquema });
     await migrarPostgres(db, { migrationsFolder: migraciones() });
