@@ -1,9 +1,38 @@
 import { PGlite } from "@electric-sql/pglite";
 import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { REGLAS_INICIALES } from "@/dominio/tipos";
 import { cifrar, descifrar, estaCifrada, nuevasClaves } from "../../scripts/cifrado.mjs";
+import { ORDEN } from "../../scripts/tablas.mjs";
+
+const MIGRACIONES = "src/db/migraciones";
+const diario = JSON.parse(readFileSync(`${MIGRACIONES}/meta/_journal.json`, "utf8")) as { entries: { idx: number; tag: string; when: number }[] };
+const migracion = (tag: string) => readFileSync(`${MIGRACIONES}/${tag}.sql`, "utf8").replaceAll("--> statement-breakpoint", "");
+
+it("«pnpm restaurar» conoce todas las tablas, y cada una va después de las que necesita", async () => {
+  const pg = new PGlite({ extensions: { btree_gist } });
+  for (const { tag } of diario.entries) await pg.exec(migracion(tag));
+  const tablas = (await pg.query<{ t: string }>("select tablename as t from pg_tables where schemaname = 'public'")).rows.map((r) => r.t);
+  // Si falta una, la restauración rechaza cualquier copia que la traiga.
+  expect([...ORDEN].sort()).toEqual(tablas.sort());
+  const claves = await pg.query<{ de: string; a: string }>(
+    "select conrelid::regclass::text as de, confrelid::regclass::text as a from pg_constraint where contype = 'f' and connamespace = 'public'::regnamespace",
+  );
+  for (const { de, a } of claves.rows) if (de !== a) expect(ORDEN.indexOf(a), `${de} necesita ${a}`).toBeLessThan(ORDEN.indexOf(de));
+});
+
+it("las migraciones van en orden: Drizzle se salta en producción la que tenga una fecha anterior a la última aplicada", () => {
+  const { entries } = diario;
+  entries.forEach((e, i) => {
+    expect(e.idx, e.tag).toBe(i);
+    expect(e.tag.startsWith(`${String(i).padStart(4, "0")}_`), e.tag).toBe(true);
+    if (i > 0) expect(e.when, `${e.tag} tiene que ser posterior a ${entries[i - 1].tag}`).toBeGreaterThan(entries[i - 1].when);
+  });
+  // Un archivo que no está en el diario no se aplica nunca.
+  const archivos = readdirSync(MIGRACIONES).filter((f) => f.endsWith(".sql")).map((f) => f.slice(0, -4));
+  expect(archivos.sort()).toEqual(entries.map((e) => e.tag).sort());
+});
 
 it("una copia cifrada solo se abre con su clave, y no admite cambios", () => {
   const { publica, privada } = nuevasClaves();
@@ -18,7 +47,7 @@ it("una copia cifrada solo se abre con su clave, y no admite cambios", () => {
 
 it("al pasar a varios estudios, lo que había es del primero y no se pierde nada", async () => {
   const pg = new PGlite({ extensions: { btree_gist } });
-  const migrar = (n: string) => pg.exec(readFileSync(`src/db/migraciones/${n}.sql`, "utf8").replaceAll("--> statement-breakpoint", ""));
+  const migrar = (n: string) => pg.exec(migracion(n));
   for (const n of ["0000_inicial", "0001_sin_solapes", "0002_ajustes_sencillos"]) await migrar(n);
   await pg.query(
     `insert into ajustes (estudio, productor, email_productor, instagram, direccion, instrucciones_senal, condiciones, reglas)
