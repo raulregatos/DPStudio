@@ -187,6 +187,13 @@ export async function ejecutar(
     );
     if (choca) throw new HuecoOcupado("Ya tienes algo a esa hora o demasiado cerca. Elige otra.");
   }
+  if (accion.tipo === "aceptar_propuesta") {
+    // Desde que la propuso, el productor ha podido apuntar algo a esa hora en su calendario.
+    const [r] = await ctx.db.select().from(reservas).where(esta(ctx, id));
+    const sigue = r && r.estado === "solicitada" && r.propuestaPendiente && !estaVencida(r, ctx.ahora);
+    if (sigue && (await ocupados(ctx, r.inicio, r.fin, id)).some((o) => chocan(r, o, a.reglas.margenMin)))
+      throw new HuecoOcupado(`Esa hora ya no está libre. Escribe a ${a.productor || a.estudio} por Instagram para buscar otra.`);
+  }
   if ((accion.tipo === "confirmar" || accion.tipo === "pedir_senal") && !opciones.conflictoVisto) {
     const [r] = await ctx.db.select().from(reservas).where(esta(ctx, id));
     const [otro] = r ? await conflictosManuales(ctx, r) : [];
@@ -400,10 +407,15 @@ async function anotar(tx: Tx, r: Reserva, accion: string, en: Date) {
   await tx.insert(historialReserva).values({ reservaId: r.id, accion, estado: r.estado, en });
 }
 
-/** Lo que sale fuera va después de guardar: un fallo del calendario o del email no deshace la reserva. */
+/**
+ * Lo que sale fuera va después de guardar: un fallo del calendario o del email no deshace la reserva. En una petición, va
+ * después de responder (`segundoPlano`): nadie espera a Google. Si se pierde, la tarea periódica lo repite.
+ */
 async function despues(ctx: Ctx, id: string) {
-  await sincronizar(ctx, id);
-  await enviarPendientes(ctx);
+  await ctx.segundoPlano(async () => {
+    await sincronizar(ctx, id);
+    await enviarPendientes(ctx);
+  });
 }
 
 async function traducirSolape<T>(f: () => Promise<T>): Promise<T> {

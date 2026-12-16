@@ -17,9 +17,10 @@ export async function register() {
     ocupada = true;
     try {
       const { crearBase } = await import("./servicios/contexto");
-      const { ejecutarTodas } = await import("./servicios/tareas");
-      await ejecutarTodas(await crearBase());
-      g.__ultimaPasada = Date.now(); // La mira /api/salud.
+      const { ejecutarTodas, enTurno } = await import("./servicios/tareas");
+      const base = await crearBase();
+      // Si le toca a otro servidor (mientras Render publica), esta vez no pasa.
+      if (await enTurno(base, () => ejecutarTodas(base))) g.__ultimaPasada = Date.now(); // La mira /api/salud.
     } catch (e) {
       console.error("Fallo en la tarea periódica", e);
     } finally {

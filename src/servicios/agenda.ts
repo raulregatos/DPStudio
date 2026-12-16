@@ -55,13 +55,16 @@ async function reservasConocidas(ctx: Ctx, eventos: EventoCalendario[]): Promise
   return new Set(filas.map((f) => f.id));
 }
 
-/** Lleva al calendario el estado actual de una reserva. Si falla, queda pendiente para la próxima pasada. */
-export async function sincronizar(ctx: Ctx, id: string): Promise<void> {
+/**
+ * Lleva al calendario el estado actual de una reserva. Si falla, queda pendiente para la próxima pasada.
+ * `otraVez`: la reserva cambió mientras se hablaba con Google, y lo que se llevó puede ser viejo.
+ */
+export async function sincronizar(ctx: Ctx, id: string, otraVez = 0): Promise<void> {
   const [fila] = await ctx.db
     .select()
     .from(reservas)
     .innerJoin(clientes, eq(clientes.id, reservas.clienteId))
-    .where(and(delEstudio(ctx, reservas), eq(reservas.id, id), eq(reservas.calendarioPendiente, true)));
+    .where(and(delEstudio(ctx, reservas), eq(reservas.id, id), otraVez ? undefined : eq(reservas.calendarioPendiente, true)));
   if (!fila) return;
   const { reservas: r, clientes: c } = fila;
   try {
@@ -79,11 +82,14 @@ export async function sincronizar(ctx: Ctx, id: string): Promise<void> {
         enlace: `${ctx.urlBase}/panel/reservas/${r.id}`,
       });
     }
-    // Si la reserva ha cambiado mientras tanto, sigue pendiente.
-    await ctx.db
+    const hecho = await ctx.db
       .update(reservas)
       .set({ calendarioPendiente: false, desajuste: null })
-      .where(and(delEstudio(ctx, reservas), eq(reservas.id, id), eq(reservas.version, r.version)));
+      .where(and(delEstudio(ctx, reservas), eq(reservas.id, id), eq(reservas.version, r.version)))
+      .returning({ id: reservas.id });
+    // Ha cambiado mientras tanto, por ejemplo confirmar y cancelar a la vez. Otra llamada lleva el cambio, pero puede haber
+    // terminado antes que esta, que ha llevado lo viejo: se lleva otra vez lo actual.
+    if (hecho.length === 0 && otraVez < 3) await sincronizar(ctx, id, otraVez + 1);
   } catch (e) {
     console.error(`No se pudo llevar al calendario la reserva ${id}`, e);
   }

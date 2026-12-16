@@ -41,6 +41,7 @@ Los datos se guardan en `.datos/`. Para empezar de cero, usa el botón del final
 | Orden | Qué comprueba |
 |---|---|
 | `pnpm test` | Reglas, plazos, dobles reservas, accesos y conexión con Google |
+| `pnpm test` con `PRUEBAS_PG` | Lo mismo contra Postgres, como la web publicada. Es lo que hace GitHub. Con Docker: `docker run --rm -d -p 127.0.0.1:55433:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine` y `PRUEBAS_PG=postgres://postgres@127.0.0.1:55433/postgres` |
 | `pnpm recorrido` | El recorrido completo en Edge. Cierra antes `pnpm dev` |
 | `pnpm tipos` y `pnpm lint` | Tipos y estilo del código |
 

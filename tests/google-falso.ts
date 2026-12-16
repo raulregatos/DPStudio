@@ -29,6 +29,8 @@ export class GoogleFalso {
   antiguas = new Set<string>();
   /** Códigos de error que se devolverán en las próximas llamadas a eventos. */
   fallos: number[] = [];
+  /** Mientras sea cierto, el calendario no funciona: ni reintentando. */
+  caido = false;
   recupera = true;
   porPagina = 2500;
   zona = "Europe/Madrid";
@@ -139,7 +141,7 @@ export class GoogleFalso {
       return { codigo: 200, datos: {} };
     }
 
-    const fallo = ruta.startsWith("/calendar/") ? this.fallos.shift() : undefined;
+    const fallo = ruta.startsWith("/calendar/") ? (this.caido ? 503 : this.fallos.shift()) : undefined;
     if (fallo) return error(fallo, "backendError");
     if (!this.claves.has(autorizacion?.replace("Bearer ", "") ?? "")) return error(401, "authError");
 
