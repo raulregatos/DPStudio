@@ -45,3 +45,6 @@ next-env.d.ts
 /.datos/
 /test-results/
 /playwright-report/
+
+# skills de terceros: solo en local
+/.claude/skills/

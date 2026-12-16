@@ -80,11 +80,11 @@ El plan del 16 de diciembre (`docs/plan-primera-release.md`) daba por hecho que 
 3. **Bandeja de emails mínima (2.1).**
 4. **Borrar a un artista (2.2).**
 5. **Beats (2.8):** tope de tráfico, clave de Drive en un proyecto aparte y una prueba en un iPhone real dentro de Instagram.
-6. **Repositorio público:**
-   - Revisar todo el historial en busca de claves, datos personales y correos reales (son 57 commits).
-   - Mover las copias a un repositorio privado.
-   - Elegir licencia.
-   - Un README pensado para quien llega de fuera.
+6. **Repositorio público** (hecho el 16 de diciembre):
+   - Historial revisado: no hay claves ni datos reales. Los commits antiguos conservan el email personal del autor; los nuevos usan el `noreply`.
+   - Las copias se hacen en el repositorio privado `dpstudio-copias`.
+   - Sin licencia: se puede ver, pero no reutilizar.
+   - Queda pendiente un README pensado para quien llega de fuera.
 
 **Portfolio (va con lo imprescindible porque es un objetivo):**
 7. **Ordenar las capas (2.0)**, con `docs/arquitectura.md` y las reglas de ESLint que las hacen cumplir.
