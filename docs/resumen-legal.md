@@ -54,9 +54,9 @@ El reparto es correcto: el productor es **responsable** de los datos de sus arti
 
 ## La opción A, paso a paso (elegida el 16 dic)
 
-1. **Hecho, en la rama `legal`:** los puntos 1, 2, 3, 4, 7 y 10. Se nombra a Cloudflare, se explica la base legal, se añaden los derechos de oposición y limitación, la frase de los menores y que el encargado solo sigue las instrucciones del productor.
+1. **Hecho:** los puntos 1, 2, 3, 4, 7 y 10. Se nombra a Cloudflare, se explica la base legal, se añaden los derechos de oposición y limitación, la frase de los menores y que el encargado solo sigue las instrucciones del productor.
 2. **Te toca:** rellenar Facilita RGPD en aepd.es y guardar lo que te dé (registro y cláusulas) **fuera del repositorio**. Después lo comparamos con los textos.
 3. **Te toca:** comprobar `TITULAR` y `EMAIL_CONTACTO` en Render (punto 6).
 4. **Espera a Guille** (punto 9). Si entra, se cambia «productores musicales» en los 6 sitios del código donde aparece.
-5. **Al publicar:** subir `VERSION_CONDICIONES` (`src/servicios/altas.ts`) a la fecha del día, para que los productores acepten otra vez. Se hace una sola vez, con lo de Facilita y lo de Guille, y antes de que los artistas entren en enero.
+5. **Publicado el 17 dic:** `VERSION_CONDICIONES` es `2026-12-17`. Solo la ven quienes se dan de alta: a los productores que ya están no se les vuelve a pedir que acepten. Por eso, como prometen las condiciones, se les avisa antes por mensaje. Si Guille obliga a cambiar los textos, se repite el aviso.
 6. El punto 5 se queda en 2.2, en enero.
