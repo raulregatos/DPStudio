@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: `Condiciones de ${SERVICIO}` };
 
 /**
- * Borrador: tiene que revisarlo un profesional antes de abrir la web a más gente (docs/lanzamiento.md).
+ * Sin abogado: se contrasta con Facilita RGPD de la AEPD (docs/resumen-legal.md).
  * Al cambiar el texto, cambia VERSION_CONDICIONES.
  */
 export default function Condiciones() {
@@ -55,7 +55,7 @@ export default function Condiciones() {
       <ul>
         <li>
           <strong>Para qué:</strong> solo para recibir, responder y recordar solicitudes de sesión, siguiendo lo que haces
-          en tu panel. Mientras tengas el estudio abierto.
+          en tu panel, que son tus instrucciones. Para nada más. Mientras tengas el estudio abierto.
         </li>
         <li>
           <strong>Qué datos:</strong> nombre, usuario de Instagram, email, lo que cuenten de su proyecto y el historial de
@@ -70,11 +70,12 @@ export default function Condiciones() {
           separado por estudio.
         </li>
         <li>
-          <strong>Quién más interviene:</strong> Render, Supabase, Google y GitHub, para lo que explica la{" "}
+          <strong>Quién más interviene:</strong> Cloudflare, Render, Supabase, Google y GitHub, para lo que explica la{" "}
           <Link className="enlace" href="/privacidad">
             página de privacidad
           </Link>
-          . Si cambia alguno, te avisaremos por email antes y podrás cerrar el estudio si no te parece bien.
+          . Algunos pueden tratar datos fuera de Europa, con las garantías que exige la ley. Si cambia alguno, te avisaremos
+          por email antes y podrás cerrar el estudio si no te parece bien.
         </li>
         <li>
           <strong>Si hay un problema de seguridad</strong> que afecte a tus clientes, te lo diremos en cuanto lo sepamos, con
