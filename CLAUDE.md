@@ -30,6 +30,8 @@ CI (`.github/workflows/pruebas.yml`) pasa `tipos`, `lint`, `test` con Postgres y
 
 **Subir a `main` es publicar para clientes reales**: Render (`render.yaml`) despliega solo cuando las pruebas de GitHub salen bien. No subas a `main` sin el OK explícito del usuario. Las acciones de GitHub van fijadas por SHA con la versión en un comentario: al actualizarlas, cambia los dos. Operación diaria, límites del plan gratuito y vuelta atrás: `docs/beta.md`.
 
+**El repositorio es público.** Nunca subas claves, `.env*`, copias ni datos reales (emails, teléfonos o Instagram de clientes): en pruebas y ejemplos, dominios `.test`. Las copias cifradas las hace el repositorio privado `dpstudio-copias`, que descarga `main` de este. Las skills de `.claude/skills/` son de terceros y solo viven en local.
+
 ## Tres modos de ejecución (`src/servicios/contexto.ts`)
 
 - **Local** (`NODE_ENV !== "production"`): PGlite en `CARPETA_DATOS` (por defecto `.datos/bd`) con el estudio de ejemplo `mantotheplugg`, `CorreoSimulado`, `CalendarioSimulado` hasta conectar Google, `/dev` disponible y reloj que se adelanta desde `/dev` (`reloj_desfase_ms` en la tabla `entorno`). Admin: `admin@ejemplo.test`; productor: `productor@ejemplo.test`.
