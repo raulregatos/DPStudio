@@ -20,12 +20,20 @@ export function contar(direccion: string, ahora = Date.now()): boolean {
 }
 
 /**
- * Evita que alguien gaste los emails del día de toda la web pidiendo códigos sin parar. La dirección la pone el alojamiento,
- * que está delante; en local no hay, y no se limita.
+ * La dirección de quien pide, solo si la pone Cloudflare, que está delante de Render: un cliente no puede mandarla (Cloudflare
+ * corta la petición). Nunca de X-Forwarded-For: Render añade la suya al final y deja la que mande el cliente al principio.
+ * Comprobado en la web publicada el 16 de diciembre de 2026.
+ */
+export function ipDelCliente(h: Pick<Headers, "get">): string | null {
+  return h.get("cf-connecting-ip")?.trim() || h.get("true-client-ip")?.trim() || null;
+}
+
+/**
+ * Evita que alguien gaste los emails del día de toda la web pidiendo códigos sin parar. En local no hay dirección, y no se
+ * limita. Si un día falta, quedan los topes por email, por estudio y del día.
  */
 export async function frenarAbusos() {
-  const h = await headers();
-  const direccion = h.get("cf-connecting-ip") ?? h.get("x-forwarded-for")?.split(",")[0].trim();
+  const direccion = ipDelCliente(await headers());
   if (direccion && process.env.NODE_ENV === "production" && !contar(direccion))
     throw new AccesoDenegado("Se han pedido demasiados códigos desde tu conexión. Espera un rato y vuelve a intentarlo.");
 }
