@@ -13,10 +13,11 @@ import { accionUnirGoogle } from "@/app/entrar/acciones";
 import { BotonGoogle } from "@/componentes/boton-google";
 import { SoloNavegador } from "@/componentes/solo-navegador";
 import { Titular } from "@/componentes/texto-servicio";
+import { OTROS, ORDEN_DE_TAGS } from "@/dominio/beats";
 import { SERVICIO } from "@/dominio/servicio";
 import { leerCredenciales } from "@/integraciones/google";
 import { claveDrive } from "@/integraciones/drive";
-import { beatsDelEstudio, enlaceDeCarpeta } from "@/servicios/beats";
+import { beatsDelEstudio, enlaceDeCarpeta, type BeatVisible } from "@/servicios/beats";
 import { accionAjustes, accionCerrar, accionCodigoEmail, accionConectar, accionDesconectar, accionEmail } from "./acciones";
 
 export const dynamic = "force-dynamic";
@@ -160,6 +161,7 @@ export default async function Ajustes() {
               }
             />
           )}
+          {beats && beats.length > 0 && <LecturaDeBeats beats={beats} />}
         </section>
 
         <div className="mas-opciones">
@@ -379,5 +381,34 @@ function Area({ nombre, etiqueta, valor, filas, ayuda }: { nombre: string; etiqu
       <textarea key={valor} className="campo" name={nombre} rows={filas} defaultValue={valor} />
       {ayuda && <span className="text-base text-tenue">{ayuda}</span>}
     </label>
+  );
+}
+
+/** Lo que la web lee del nombre de cada archivo, para que el productor vea qué renombrar. */
+function LecturaDeBeats({ beats }: { beats: BeatVisible[] }) {
+  const sinTag = beats.filter((b) => b.tag === OTROS).length;
+  const sinTempo = beats.filter((b) => b.bpm === null).length;
+  return (
+    <Desplegable titulo="Cómo se leen tus beats">
+      <p className="max-w-[65ch]">
+        La web saca el título, el tempo, el tono y el tag del nombre del archivo.{" "}
+        {sinTag + sinTempo === 0
+          ? "Ahora mismo los lee todos bien."
+          : `${sinTag === 1 ? "1 beat no tiene tag" : `${sinTag} beats no tienen tag`} y ${sinTempo === 1 ? "1 no tiene tempo" : `${sinTempo} no tienen tempo`} (en rojo).`}{" "}
+        Para que lo lea, pon en el nombre una de estas palabras: {ORDEN_DE_TAGS.filter((t) => t !== OTROS).join(", ")}. Y el tempo
+        como número, por ejemplo «Trap 140 Am».
+      </p>
+      <ul className="grid">
+        {beats.map((b) => (
+          <li key={b.id} className="grid gap-0.5 border-b border-linea py-2 text-sm">
+            <span className="break-all text-tenue">{b.archivo}</span>
+            <span>
+              <strong>{b.titulo}</strong> · <span className={b.bpm === null ? "text-rojo-letra" : undefined}>{b.bpm === null ? "sin tempo" : `${b.bpm} BPM`}</span>
+              {b.tono && ` · ${b.tono}`} · <span className={b.tag === OTROS ? "text-rojo-letra" : undefined}>{b.tag}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Desplegable>
   );
 }

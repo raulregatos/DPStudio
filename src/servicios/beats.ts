@@ -8,6 +8,8 @@ export const tieneBeats = (a: Pick<Ajustes, "beatsCarpeta">) => Boolean(a.beatsC
 
 export interface BeatVisible extends DatosDeBeat {
   id: string;
+  /** El nombre del archivo en Drive, para que el productor vea de dónde sale lo leído. */
+  archivo: string;
   /** Subido o cambiado en las últimas tres semanas. */
   nuevo: boolean;
   /** Cuándo, como «may 2026». Vacío si Drive no lo dice. */
@@ -28,6 +30,7 @@ export async function beatsDelEstudio(ctx: Pick<Ctx, "urlBase" | "ahora">, a: Pi
       const cuando = Date.parse(b.subido);
       return {
         id: b.id,
+        archivo: b.archivo,
         ...leerBeat(b.archivo),
         nuevo: ctx.ahora.getTime() - cuando <= DIAS_NUEVO * 86_400_000,
         subido: Number.isFinite(cuando) ? mesYAno.format(cuando).replace(".", "") : "",

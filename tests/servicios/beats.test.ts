@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/db";
-import { leerBeat } from "@/dominio/beats";
+import { enlaceDeTag, leerBeat, tagDeEnlace } from "@/dominio/beats";
 import { OPCIONES, REGLAS_INICIALES } from "@/dominio/tipos";
 import { beatsDeCarpeta, CarpetaNoAccesible, DriveNoDisponible, idDeCarpeta, olvidarCarpeta } from "@/integraciones/drive";
 import { guardarAjustes } from "@/servicios/ajustes";
@@ -59,25 +59,52 @@ describe("el enlace de la carpeta", () => {
       expect(idDeCarpeta(enlace), enlace).toBeNull();
   });
 
-  it("del nombre del archivo salen el tempo, el tono, los estilos y un título limpio", () => {
-    expect(leerBeat("Dancehall_107 Fm_Demo @mantotheplug.mp3")).toEqual({ titulo: "Dancehall", bpm: 107, tono: "Fm", estilos: ["Dancehall"] });
+  it("del nombre del archivo salen el tempo, el tono, el tag y un título limpio", () => {
+    expect(leerBeat("Dancehall_107 Fm_Demo @mantotheplug.mp3")).toEqual({ titulo: "Dancehall", bpm: 107, tono: "Fm", tag: "Dancehall" });
     expect(leerBeat("Experimental Afro @d.sixteennn @mantotheplug 105 F#m.mp3")).toEqual({
       titulo: "Experimental Afro",
       bpm: 105,
       tono: "F#m",
-      estilos: ["Experimental", "Afro"],
+      tag: "Afro",
     });
-    expect(leerBeat("Trap Melodic 140 C#major_Demo @mantotheplug.mp3")).toMatchObject({ titulo: "Trap Melodic", bpm: 140, tono: "C#", estilos: ["Trap"] });
+    expect(leerBeat("Trap Melodic 140 C#major_Demo @mantotheplug.mp3")).toMatchObject({ titulo: "Trap Melodic", bpm: 140, tono: "C#", tag: "Trap" });
     expect(leerBeat("una extraña sensación Dm/Am 95_Demo @mantotheplug.mp3")).toMatchObject({ titulo: "una extraña sensación", bpm: 95, tono: "Dm/Am" });
     expect(leerBeat("rioleyva 133 G#m 432Hz_Demo @mantotheplug.mp3")).toMatchObject({ titulo: "rioleyva", bpm: 133, tono: "G#m" });
     // «Demo» no es emo, «Trap» no es rap, y una nota suelta en el título no es el tono.
-    expect(leerBeat("USTRAP 128 Am_Demo @mantotheplug.mp3").estilos).toEqual(["Trap"]);
-    expect(leerBeat("emo2000s 98 Gmaj @mantotheplug.mp3")).toMatchObject({ bpm: 98, tono: "G", estilos: ["Emo"] });
+    expect(leerBeat("USTRAP 128 Am_Demo @mantotheplug.mp3").tag).toBe("Trap");
+    expect(leerBeat("emo2000s 98 Gmaj @mantotheplug.mp3")).toMatchObject({ bpm: 98, tono: "G", tag: "Emo" });
     expect(leerBeat("A day in B 140.mp3")).toMatchObject({ titulo: "A day in B", bpm: 140, tono: null });
     expect(leerBeat("Noche - 140bpm - Am.mp3")).toMatchObject({ titulo: "Noche", bpm: 140, tono: "Am" });
     // Sin tempo ni tono, el nombre tal cual.
-    expect(leerBeat("Noche oscura.wav")).toEqual({ titulo: "Noche oscura", bpm: null, tono: null, estilos: [] });
+    expect(leerBeat("Noche oscura.wav")).toEqual({ titulo: "Noche oscura", bpm: null, tono: null, tag: "Otros" });
     expect(leerBeat("@mantotheplug.mp3").titulo).toBe("@mantotheplug");
+  });
+
+  it("cada beat tiene un solo tag: el más concreto de los que nombra, o «Otros»", () => {
+    const tag = (n: string) => leerBeat(n).tag;
+    // Experimental es un adjetivo: gana el género que lo acompaña.
+    expect(tag("Experimental Dancehall 115 Am_Demo @mantotheplug.mp3")).toBe("Dancehall");
+    expect(tag("DANCEHALL_EXPERIMENTAL_94_A_Demo @mantotheplug.mp3")).toBe("Dancehall");
+    expect(tag("Ambient experimental Trap 150 C#m_Demo @mantotheplug.mp3")).toBe("Trap");
+    expect(tag("synthwave trap type shit 150 Cm @1mantooo.mp3")).toBe("Trap");
+    expect(tag("Trapshi xan 147 A# @1mantooo.mp3")).toBe("Trap");
+    expect(tag("Alternative Rap Hitm3uP 85 F#m_Demo @mantotheplug.mp3")).toBe("Rap");
+    expect(tag("SadEmoJerk shippin en tus lagrimas 124 Bm @1mantooo.mp3")).toBe("Emo");
+    expect(tag("fakemink jerk 100 Bb_Demo @mantotheplug.mp3")).toBe("Jerk");
+    expect(tag("GOTTI Sample 165 Gm @mantotheplug.mp3")).toBe("Sample");
+    expect(tag("Experimental trAUma 148 Dbmaj @mantotheplug.mp3")).toBe("Experimental");
+    // Sin ninguna palabra de la lista, «Otros»; y «Demo» no es emo.
+    expect(tag("Retroseina 110 F#m_Demo @mantotheplug.mp3")).toBe("Otros");
+    expect(tag("Instagram 118 B_Demo @mantotheplug.mp3")).toBe("Otros");
+    expect(tag("RockIN_96 G#m @mantotheplug.mp3")).toBe("Otros");
+  });
+
+  it("el tag de la dirección es uno de la lista, sin mirar mayúsculas", () => {
+    expect(tagDeEnlace("trap")).toBe("Trap");
+    expect(tagDeEnlace(" Otros ")).toBe("Otros");
+    expect(tagDeEnlace("drill")).toBeNull();
+    expect(tagDeEnlace(undefined)).toBeNull();
+    expect(enlaceDeTag("Dancehall")).toBe("dancehall");
   });
 });
 
@@ -85,8 +112,8 @@ describe("leer la carpeta", () => {
   it("solo los audios, en el orden de Drive, y no vuelve a preguntar en 10 minutos", async () => {
     const beats = await beatsDeCarpeta(CARPETA_BEATS, ORIGEN, 0);
     expect(beats).toEqual([
-      { id: "beatNocheDePrueba1", archivo: "Noche - 140 BPM - Am.mp3", subido: "2026-12-10T18:00:00.000Z" },
-      { id: "beatMananaDePrueba", archivo: "Mañana 90 BPM.wav", subido: "2026-06-02T10:00:00.000Z" },
+      { id: "beatNocheDePrueba1", archivo: "Noche Trap - 140 BPM - Am.mp3", subido: "2026-12-10T18:00:00.000Z" },
+      { id: "beatMananaDePrueba", archivo: "Mañana Dancehall 90 BPM.wav", subido: "2026-06-02T10:00:00.000Z" },
       { id: "beatTardeDePrueba1", archivo: "Tarde.mp3", subido: "" },
     ]);
     await beatsDeCarpeta(CARPETA_BEATS, ORIGEN, 9 * 60_000);
@@ -112,9 +139,9 @@ describe("leer la carpeta", () => {
   it("cada beat sale con sus datos, y es nuevo durante tres semanas", async () => {
     const beats = await beatsDelEstudio({ urlBase: ORIGEN, ahora: new Date("2026-12-20T12:00:00Z") }, { beatsCarpeta: CARPETA_BEATS });
     expect(beats).toEqual([
-      { id: "beatNocheDePrueba1", titulo: "Noche", bpm: 140, tono: "Am", estilos: [], nuevo: true, subido: "dic 2026", orden: 3 },
-      { id: "beatMananaDePrueba", titulo: "Mañana", bpm: 90, tono: null, estilos: [], nuevo: false, subido: "jun 2026", orden: 2 },
-      { id: "beatTardeDePrueba1", titulo: "Tarde", bpm: null, tono: null, estilos: [], nuevo: false, subido: "", orden: 1 },
+      { id: "beatNocheDePrueba1", archivo: "Noche Trap - 140 BPM - Am.mp3", titulo: "Noche Trap", bpm: 140, tono: "Am", tag: "Trap", nuevo: true, subido: "dic 2026", orden: 3 },
+      { id: "beatMananaDePrueba", archivo: "Mañana Dancehall 90 BPM.wav", titulo: "Mañana Dancehall", bpm: 90, tono: null, tag: "Dancehall", nuevo: false, subido: "jun 2026", orden: 2 },
+      { id: "beatTardeDePrueba1", archivo: "Tarde.mp3", titulo: "Tarde", bpm: null, tono: null, tag: "Otros", nuevo: false, subido: "", orden: 1 },
     ]);
   });
 

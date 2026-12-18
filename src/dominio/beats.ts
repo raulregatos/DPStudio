@@ -1,32 +1,40 @@
 /**
  * Lo que dice el nombre de un beat. Los productores los nombran como «Dancehall_107 Fm_Demo @mantotheplug.mp3»: de ahí
- * salen el tempo, la tonalidad, los estilos y un título limpio, sin pedirles que cambien nada.
+ * salen el tempo, la tonalidad, el tag y un título limpio, sin pedirles que cambien nada.
  */
+
+/** Lo que no encaja en ningún tag. */
+export const OTROS = "Otros";
+
+/**
+ * Los tags de los beats, de una lista cerrada. Cada beat tiene uno solo: el primero de esta lista cuyo patrón aparece en
+ * el nombre (por eso «Experimental Afro» es Afro y «Ambient experimental Trap» es Trap: Experimental va el último).
+ * Es también el orden de «Por tag». Para añadir uno, una línea aquí.
+ */
+const TAGS: [nombre: string, patron: RegExp][] = [
+  ["Trap", /trap/i],
+  ["Dancehall", /dancehall/i],
+  ["Afro", /afro/i],
+  // «Trap» no es rap, ni «Demo» es emo.
+  ["Rap", /(?<!t)rap/i],
+  ["Emo", /(?<![a-z])emo|sademo/i],
+  ["Jerk", /jerk/i],
+  ["Sample", /sample/i],
+  ["Experimental", /experimental/i],
+];
+export const ORDEN_DE_TAGS: string[] = [...TAGS.map(([nombre]) => nombre), OTROS];
 
 export interface DatosDeBeat {
   titulo: string;
   bpm: number | null;
   tono: string | null;
-  estilos: string[];
+  /** Uno de la lista, o «Otros». */
+  tag: string;
 }
 
-const ESTILOS: [nombre: string, patron: RegExp][] = [
-  ["Dancehall", /dancehall/i],
-  ["Trap", /trap/i],
-  ["Experimental", /experimental/i],
-  ["Afro", /afro/i],
-  // «Trap» no es rap, ni «Demo» es emo.
-  ["Rap", /(?<!t)rap/i],
-  ["Emo", /(?<![a-z])emo|sademo/i],
-  ["Ambient", /ambient/i],
-  ["Jerk", /jerk/i],
-  ["Drill", /drill/i],
-  ["Reggaeton", /regg?aet[oó]n/i],
-  ["R&B", /r&b|rnb/i],
-  ["Synthwave", /synthwave/i],
-  ["Rock", /rock/i],
-  ["Sample", /sample/i],
-];
+/** El tag que nombra la dirección («trap», «otros»), o nulo si no es ninguno. */
+export const tagDeEnlace = (texto: string | undefined) => ORDEN_DE_TAGS.find((t) => t.toLowerCase() === texto?.trim().toLowerCase()) ?? null;
+export const enlaceDeTag = (tag: string) => tag.toLowerCase();
 const TONO = /^([A-Ga-g])(#|b)?(m|min|maj|major|mayor|menor)?$/;
 const DOS_TONOS = /^[A-G][#b]?m?\/[A-G][#b]?m?$/;
 
@@ -60,6 +68,6 @@ export function leerBeat(archivo: string): DatosDeBeat {
     titulo: titulo || sinExtension.trim() || archivo,
     bpm: bpm >= 0 ? Number(palabras[bpm]) : null,
     tono: tono >= 0 ? tonoLimpio(palabras[tono]) : null,
-    estilos: ESTILOS.filter(([, patron]) => patron.test(sinExtension)).map(([nombre]) => nombre),
+    tag: TAGS.find(([, patron]) => patron.test(sinExtension))?.[0] ?? OTROS,
   };
 }
