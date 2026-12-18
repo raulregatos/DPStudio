@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { DateTime } from "luxon";
-import { CalendarioNoDisponible, type Calendario, type EventoCalendario } from "./calendario";
+import { CalendarioDesconectado, CalendarioNoDisponible, type Calendario, type EventoCalendario } from "./calendario";
 
 /**
  * Lo mínimo para funcionar. El primero solo dice a qué horas está ocupado, nunca con qué. El segundo permite crear un
@@ -31,10 +31,13 @@ export function credencialesCorreo(): Credenciales | null {
 export const correoAparte = () => credencialesCorreo()?.id !== leerCredenciales()?.id;
 
 /** Las pruebas apuntan a un Google falso. En producción se ignora. */
+const googleFalso = () => (process.env.NODE_ENV === "production" ? undefined : process.env.GOOGLE_FALSO_URL);
 export function direccion(real: string): string {
-  const falso = process.env.NODE_ENV === "production" ? undefined : process.env.GOOGLE_FALSO_URL;
+  const falso = googleFalso();
   return falso ? falso + new URL(real).pathname : real;
 }
+/** Antes de reintentar se da a Google un respiro. Con el Google falso de las pruebas, casi nada. */
+const esperarReintento = () => new Promise((ok) => setTimeout(ok, googleFalso() ? 10 : 800));
 const PERMITIR = () => direccion("https://accounts.google.com/o/oauth2/v2/auth");
 const CLAVES = () => direccion("https://oauth2.googleapis.com/token");
 const RETIRAR = () => direccion("https://oauth2.googleapis.com/revoke");
@@ -42,13 +45,13 @@ const CALENDARIOS = () => direccion("https://www.googleapis.com/calendar/v3/cale
 const OCUPADO = () => direccion("https://www.googleapis.com/calendar/v3/freeBusy");
 
 /** Google ya no acepta el permiso: hay que volver a darlo. */
-export class PermisoRetirado extends CalendarioNoDisponible {
+export class PermisoRetirado extends CalendarioDesconectado {
   constructor() {
     super("Google ha dejado de aceptar el permiso. Vuelve a conectar el calendario en Ajustes.");
   }
 }
 /** Conectó cuando la web pedía otros permisos, o ha borrado el calendario de sesiones y no se puede rehacer solo. */
-export class FaltaCalendario extends CalendarioNoDisponible {
+export class FaltaCalendario extends CalendarioDesconectado {
   constructor() {
     super("Falta el calendario «Sesiones» en tu cuenta de Google. Vuelve a conectar el calendario en Ajustes.");
   }
@@ -233,13 +236,28 @@ export class CalendarioGoogle implements Calendario {
     private id: string | null,
   ) {}
 
-  /** Devuelve la respuesta si va bien o si el código está entre los `admitidos`. */
-  private async llamar(url: string, opciones: RequestInit = {}, admitidos: number[] = []): Promise<Response> {
+  /**
+   * Devuelve la respuesta si va bien o si el código está entre los `admitidos`. Un tropiezo pasajero de Google (sin
+   * respuesta, límite de peticiones o fallo suyo) se reintenta una vez. `reintentar` es falso en lo que no se puede repetir
+   * sin riesgo de hacerlo dos veces, como crear un calendario.
+   */
+  private async llamar(url: string, opciones: RequestInit = {}, admitidos: number[] = [], reintentar = true): Promise<Response> {
     for (let intento = 0; ; intento++) {
-      const r = await pedir(url, {
-        ...opciones,
-        headers: { Authorization: `Bearer ${await claveDeAcceso(this.credenciales, this.permiso)}`, "Content-Type": "application/json" },
-      });
+      const otraVez = reintentar && intento === 0;
+      let r: Response;
+      try {
+        r = await pedir(url, {
+          ...opciones,
+          headers: { Authorization: `Bearer ${await claveDeAcceso(this.credenciales, this.permiso)}`, "Content-Type": "application/json" },
+        });
+      } catch (e) {
+        // Un permiso retirado no se arregla insistiendo.
+        if (otraVez && e instanceof CalendarioNoDisponible && !(e instanceof CalendarioDesconectado)) {
+          await esperarReintento();
+          continue;
+        }
+        throw e;
+      }
       if (r.ok || admitidos.includes(r.status)) return r;
       if (r.status === 401) {
         // La clave puede haberse anulado antes de tiempo: se pide otra una vez.
@@ -247,17 +265,22 @@ export class CalendarioGoogle implements Calendario {
         if (intento === 0) continue;
         throw new PermisoRetirado();
       }
+      if (otraVez && (await pasajero(r))) {
+        await r.body?.cancel();
+        await esperarReintento();
+        continue;
+      }
       console.error(`Google Calendar ha respondido ${r.status}`, (await r.text()).slice(0, 500));
       throw new CalendarioNoDisponible();
     }
   }
 
   /** Dentro del calendario de sesiones. Si no está, lo dice con su propio error. */
-  private async enSesiones(ruta: string, opciones: RequestInit = {}, admitidos: number[] = []): Promise<Response> {
+  private async enSesiones(ruta: string, opciones: RequestInit = {}, admitidos: number[] = [], reintentar = true): Promise<Response> {
     // Sin permiso, el error tiene que ser ese y no que falta el calendario.
     if (!this.credenciales || !this.permiso) throw new PermisoRetirado();
     if (!this.id) throw new FaltaCalendario();
-    const r = await this.llamar(`${CALENDARIOS()}/${encodeURIComponent(this.id)}/events${ruta}`, opciones, [...admitidos, 404]);
+    const r = await this.llamar(`${CALENDARIOS()}/${encodeURIComponent(this.id)}/events${ruta}`, opciones, [...admitidos, 404], reintentar);
     if (r.status === 404 && !admitidos.includes(404)) throw new FaltaCalendario();
     return r;
   }
@@ -324,7 +347,8 @@ export class CalendarioGoogle implements Calendario {
       if (r.ok) return this.id;
     }
     const body = JSON.stringify({ summary: titulo, timeZone: zona, description: "Las sesiones que te piden por la web. Lo que apuntes aquí también quita huecos." });
-    const d = (await (await this.llamar(CALENDARIOS(), { method: "POST", body })).json()) as { id?: string };
+    // Sin reintento: si la primera llegó y se perdió la respuesta, habría dos calendarios.
+    const d = (await (await this.llamar(CALENDARIOS(), { method: "POST", body }, [], false)).json()) as { id?: string };
     if (!d.id) throw new CalendarioNoDisponible();
     return (this.id = d.id);
   }
@@ -346,8 +370,9 @@ export class CalendarioGoogle implements Calendario {
     };
     const cambiar = (id: string, admitidos: number[] = []) =>
       this.enSesiones(`/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(datos) }, admitidos);
+    // Con id, repetirlo no duplica: Google responde 409. Sin id, no se reintenta.
     const crear = (id?: string) =>
-      this.enSesiones("", { method: "POST", body: JSON.stringify(id ? { ...datos, id } : datos) }, id ? [409] : []);
+      this.enSesiones("", { method: "POST", body: JSON.stringify(id ? { ...datos, id } : datos) }, id ? [409] : [], id !== undefined);
 
     const [existente] = await this.deReserva(e.reservaId);
     if (existente) {
@@ -381,6 +406,12 @@ export async function quitarDelPrincipal(credenciales: Credenciales, permiso: st
     if (!r.ok) throw new CalendarioNoDisponible();
     for (const e of ((await r.json()) as Lista).items ?? []) await pedir(`${url}/${encodeURIComponent(e.id)}`, { method: "DELETE", headers });
   }
+}
+
+/** Límite de peticiones o fallo de Google: suele pasarse solo. Google también dice «límite» con un 403. */
+async function pasajero(r: Response): Promise<boolean> {
+  if (r.status === 429 || r.status >= 500) return true;
+  return r.status === 403 && /rateLimitExceeded/i.test(await r.clone().text());
 }
 
 /** Lo que aparece como «Disponible», los cumpleaños y las invitaciones rechazadas no quitan huecos. */

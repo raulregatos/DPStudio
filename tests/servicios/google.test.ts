@@ -1,15 +1,16 @@
+import { eq } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/db";
 import { baseNueva, PRIMERO } from "./base";
-import { ajustes, calendarioSimulado, clientes, correos, reservas } from "@/db/esquema";
+import { ajustes, calendarioSimulado, clientes, correos, entorno, reservas } from "@/db/esquema";
 import { cifrar, descifrar } from "@/integraciones/google";
 import { ocupados, sincronizar } from "@/servicios/agenda";
 import { desconectar, empezarConexion, estadoConexion, terminarConexion } from "@/servicios/conexion";
 import { completarAlta, crearTraspaso, entrarConGoogle } from "@/servicios/altas";
 import { contextoDe, type Ctx } from "@/servicios/contexto";
 import { ejecutar, huecosLibres, restaurarEvento } from "@/servicios/reservas";
-import { ejecutarTareas } from "@/servicios/tareas";
+import { claveFallosCalendario, ejecutarTareas, PASADAS_PARA_AVISAR } from "@/servicios/tareas";
 import { GoogleFalso } from "../google-falso";
 
 const madrid = (iso: string) => DateTime.fromISO(iso, { zone: "Europe/Madrid" }).toJSDate();
@@ -283,13 +284,37 @@ describe("fallos de Google", () => {
 
   it("si se cae, no se ofrecen huecos, se guarda lo pendiente y se recupera solo", async () => {
     const r = await reserva("solicitada");
-    google.fallos = [500];
+    google.caido = true;
     await expect(huecosLibres(ctx, 120)).rejects.toThrow("No hay conexión");
-    google.fallos = [500];
     await ejecutar(ctx, r.id, { tipo: "rechazar", motivo: null });
     expect((await db.select().from(reservas))[0].calendarioPendiente).toBe(true);
+    google.caido = false;
     await ejecutarTareas(ctx);
     expect((await db.select().from(reservas))[0].calendarioPendiente).toBe(false);
+  });
+
+  it("un tropiezo suelto se reintenta y no se nota", async () => {
+    for (const codigo of [500, 503, 429]) {
+      google.fallos = [codigo];
+      expect((await horas("2027-01-21")).length, String(codigo)).toBeGreaterThan(0);
+    }
+  });
+
+  it("si Google falla un rato, avisa al productor a la tercera pasada seguida, no a la primera", async () => {
+    const avisos = async () => (await db.select().from(correos)).filter((m) => m.asunto === "Tu calendario no está conectado");
+    const cuenta = async () => (await db.select().from(entorno).where(eq(entorno.clave, claveFallosCalendario(PRIMERO))))[0]?.valor;
+    google.caido = true;
+    for (let i = 1; i < PASADAS_PARA_AVISAR; i++) await ejecutarTareas(ctx);
+    expect(await avisos()).toHaveLength(0);
+    // Vuelve antes de la tercera: se olvida la cuenta.
+    google.caido = false;
+    await ejecutarTareas(ctx);
+    expect(await cuenta()).toBeUndefined();
+    google.caido = true;
+    for (let i = 1; i < PASADAS_PARA_AVISAR; i++) await ejecutarTareas(ctx);
+    expect(await avisos()).toHaveLength(0);
+    await ejecutarTareas(ctx);
+    expect(await avisos()).toHaveLength(1);
   });
 
   it("renueva la clave si Google la anula antes de tiempo", async () => {

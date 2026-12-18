@@ -1,4 +1,6 @@
-# Pasa todas las pruebas en cada subida. En main, Render no publica hasta que salen bien.
+# Pasa las pruebas en cada subida. En main, Render no publica hasta que salen bien.
+# El recorrido completo, que es lo que más tarda, solo en main y release-1: así no se gasta el cupo que necesitan las copias.
+# Las acciones van fijadas por su commit: una etiqueta se puede mover, un commit no. Al actualizarlas, cambia los dos.
 name: Pruebas
 on: push
 permissions:
@@ -10,12 +12,27 @@ jobs:
   pruebas:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # El mismo Postgres que la web publicada. Sin él, las pruebas irían en PGlite.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      COMPLETO: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release-1' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.14.1
           cache: pnpm
@@ -23,10 +40,14 @@ jobs:
       - run: pnpm tipos
       - run: pnpm lint
       - run: pnpm test
+        env:
+          PRUEBAS_PG: postgres://postgres@localhost:5432/postgres
       - run: pnpm build
-      - run: pnpm exec playwright install --with-deps msedge
-      - run: pnpm recorrido
-      - uses: actions/upload-artifact@v7
+      - if: env.COMPLETO == 'true'
+        run: pnpm exec playwright install --with-deps msedge
+      - if: env.COMPLETO == 'true'
+        run: pnpm recorrido
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: recorridos

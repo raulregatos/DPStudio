@@ -1,8 +1,8 @@
-import { and, eq, inArray, lt, notExists, or, gte, isNull } from "drizzle-orm";
-import { ajustes, clientes, codigosAcceso, correos, invitaciones, reservas, sesionesProductor } from "@/db/esquema";
+import { and, eq, inArray, lt, notExists, or, gte, isNull, sql } from "drizzle-orm";
+import { ajustes, clientes, codigosAcceso, correos, entorno, invitaciones, reservas, sesionesProductor } from "@/db/esquema";
 import { ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import { accionAutomatica, AccionNoPermitida } from "@/dominio/transiciones";
-import { CalendarioNoDisponible } from "@/integraciones/calendario";
+import { CalendarioDesconectado, CalendarioNoDisponible } from "@/integraciones/calendario";
 import { FaltaCalendario } from "@/integraciones/google";
 import { buscarDesajustes, sincronizar } from "./agenda";
 import { enviarPendientes } from "./avisos";
@@ -16,6 +16,31 @@ const DIA = 86_400_000;
 
 /** Cuántos estudios se atienden a la vez. */
 const A_LA_VEZ = 5;
+
+const TURNO = "turno_tarea_periodica";
+
+/**
+ * Mientras Render publica una versión nueva conviven dos servidores, cada uno con su tarea periódica. Todo está pensado para
+ * repetirse sin daño, pero así solo pasa uno a la vez. El turno lleva su caducidad: si un servidor se cae a medias, caduca
+ * solo. Va con el reloj real, porque el de /dev puede ir hacia atrás. Devuelve si le ha tocado.
+ */
+export async function enTurno(base: Pick<Base, "db">, hacer: () => Promise<void>, minutos = 10): Promise<boolean> {
+  const ahora = Date.now();
+  const hasta = String(ahora + minutos * 60_000);
+  const [mio] = await base.db
+    .insert(entorno)
+    .values({ clave: TURNO, valor: hasta })
+    .onConflictDoUpdate({ target: entorno.clave, set: { valor: hasta }, setWhere: sql`${entorno.valor}::bigint < ${ahora}` })
+    .returning({ clave: entorno.clave });
+  if (!mio) return false;
+  try {
+    await hacer();
+    return true;
+  } finally {
+    // Solo el suyo: si ha tardado tanto que el turno ya es de otro, no se lo quita.
+    await base.db.delete(entorno).where(and(eq(entorno.clave, TURNO), eq(entorno.valor, hasta)));
+  }
+}
 
 /** La pasada de toda la web. Cada estudio va por su cuenta: si uno falla, los demás siguen. */
 export async function ejecutarTodas(base: Base) {
@@ -63,6 +88,20 @@ async function avanzarReservas(ctx: Ctx) {
   }
 }
 
+/** Un tropiezo de Google suele pasarse solo: se avisa al productor si dura estas pasadas seguidas (unos 15 minutos). */
+export const PASADAS_PARA_AVISAR = 3;
+export const claveFallosCalendario = (estudio: number) => `fallos_calendario:${estudio}`;
+
+/** Cuántas pasadas seguidas lleva fallando el calendario de este estudio, contando esta. */
+async function contarFallo(ctx: Ctx): Promise<number> {
+  const [{ valor }] = await ctx.db
+    .insert(entorno)
+    .values({ clave: claveFallosCalendario(ctx.estudio), valor: "1" })
+    .onConflictDoUpdate({ target: entorno.clave, set: { valor: sql`(${entorno.valor}::int + 1)::text` } })
+    .returning({ valor: entorno.valor });
+  return Number(valor);
+}
+
 async function revisarCalendario(ctx: Ctx) {
   const a = await leerAjustes(ctx);
   try {
@@ -83,9 +122,12 @@ async function revisarCalendario(ctx: Ctx) {
         await tx.update(reservas).set({ desajuste, version: r.version + 1 }).where(suya);
       });
     }
+    await ctx.db.delete(entorno).where(eq(entorno.clave, claveFallosCalendario(ctx.estudio)));
   } catch (e) {
     if (!(e instanceof CalendarioNoDisponible)) throw e;
     if (esBeta() && !ctx.google) return; // Aún no se ha conectado ninguno: no hay nada que avisar.
+    // Si hay que volver a conectar, a la primera. Si no, solo cuando dura.
+    if (!(e instanceof CalendarioDesconectado) && (await contarFallo(ctx)) < PASADAS_PARA_AVISAR) return;
     const { asunto, cuerpo } = PLANTILLAS.calendario_caido_productor;
     await ctx.db
       .insert(correos)

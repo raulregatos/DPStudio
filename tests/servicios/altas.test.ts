@@ -10,7 +10,7 @@ import {
 } from "@/servicios/altas";
 import { enviarPendientes, TOPE_AVISO, TOPE_CODIGOS } from "@/servicios/avisos";
 import { baseDe, contextoDe, leerAjustes, type Base } from "@/servicios/contexto";
-import { contar, MAX_POR_DIRECCION } from "@/servicios/frecuencia";
+import { contar, ipDelCliente, MAX_POR_DIRECCION } from "@/servicios/frecuencia";
 import { faltaPorHacer } from "@/servicios/puesta";
 import { huecosLibres } from "@/servicios/reservas";
 import { GoogleFalso } from "../google-falso";
@@ -88,6 +88,14 @@ it("frena a quien pide códigos sin parar, y lo olvida a la hora", () => {
   expect(contar("1.2.3.4", t)).toBe(false);
   expect(contar("5.6.7.8", t)).toBe(true);
   expect(contar("1.2.3.4", t + 3_600_001)).toBe(true);
+});
+
+it("la dirección sale de lo que pone Cloudflare, nunca de lo que el cliente mete en X-Forwarded-For", () => {
+  // Como llega a través de Render: la falsa del cliente al principio, la real de Cloudflare aparte.
+  const h = new Headers({ "x-forwarded-for": "203.0.113.7, 81.0.0.1, 172.68.0.1, 10.0.0.1", "cf-connecting-ip": "81.0.0.1" });
+  expect(ipDelCliente(h)).toBe("81.0.0.1");
+  expect(ipDelCliente(new Headers({ "true-client-ip": "81.0.0.1" }))).toBe("81.0.0.1");
+  expect(ipDelCliente(new Headers({ "x-forwarded-for": "203.0.113.7" }))).toBeNull();
 });
 
 describe("lo que responde Google", () => {

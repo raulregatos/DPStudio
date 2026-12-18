@@ -36,6 +36,8 @@ export class CalendarioNoDisponible extends Error {
     super(mensaje);
   }
 }
+/** No se arregla solo: el productor tiene que volver a conectar. Se le avisa a la primera, no tras varias pasadas. */
+export class CalendarioDesconectado extends CalendarioNoDisponible {}
 
 /** Con esta clave en `entorno`, el calendario de prueba de ese estudio hace como si no respondiera. */
 export const claveCaido = (estudio: number) => `calendario_caido:${estudio}`;
@@ -49,7 +51,8 @@ export class CalendarioSimulado implements Calendario {
 
   private async comprobar() {
     const [caido] = await this.db.select().from(entorno).where(eq(entorno.clave, claveCaido(this.estudio)));
-    if (caido) throw new CalendarioNoDisponible();
+    // Simula que se ha desconectado, no un tropiezo pasajero.
+    if (caido) throw new CalendarioDesconectado();
   }
 
   async eventos(desde: Date, hasta: Date) {

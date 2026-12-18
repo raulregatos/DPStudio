@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { esSolape } from "@/db";
 import { baseNueva, PRIMERO } from "./base";
 import { claveCaido } from "@/integraciones/calendario";
-import { ajustes, calendarioSimulado, clientes, correos, entorno, reservas, tiposSesion } from "@/db/esquema";
+import { ajustes, calendarioSimulado, clientes, correos, entorno, historialReserva, reservas, tiposSesion } from "@/db/esquema";
 import { sumarHoras } from "@/dominio/plazos";
 import { REGLAS_INICIALES } from "@/dominio/tipos";
 import { entrar, pedirCodigo, pedirEnlace, rutaSegura, salir, leerSesion } from "@/servicios/acceso";
@@ -186,6 +186,48 @@ describe("respuesta del productor", () => {
     await expect(pedir(tras(1), "c@x.test")).resolves.toBeTruthy();
     await ejecutar(tras(2), a.id, { tipo: "aceptar_propuesta" });
     expect((await leer(a.id)).estado).toBe("confirmada");
+  });
+
+  it("al aceptar otra hora se vuelve a mirar el calendario: si el productor ya tiene algo, no se confirma", async () => {
+    const r = await pedir(base, "a@x.test");
+    const otra = madrid("2027-01-22T16:00");
+    await ejecutar(tras(1), r.id, { tipo: "proponer", inicio: otra, fin: sumarHoras(otra, 3), senal: null });
+    const [dentista] = await base.db
+      .insert(calendarioSimulado)
+      .values({ estudioId: PRIMERO, titulo: "Dentista", inicio: sumarHoras(otra, 1), fin: sumarHoras(otra, 2) })
+      .returning();
+    await expect(ejecutar(tras(2), r.id, { tipo: "aceptar_propuesta" })).rejects.toThrow("Esa hora ya no está libre");
+    expect(await leer(r.id)).toMatchObject({ estado: "solicitada", propuestaPendiente: true });
+    await base.db.delete(calendarioSimulado).where(eq(calendarioSimulado.id, dentista.id));
+    await ejecutar(tras(2), r.id, { tipo: "aceptar_propuesta" });
+    expect((await leer(r.id)).estado).toBe("confirmada");
+  });
+
+  it("confirmar y cancelar a la vez: acaba cancelada, con cada paso en su historia", async () => {
+    const r = await pedir(base, "a@x.test");
+    const res = await Promise.allSettled([
+      ejecutar(tras(1), r.id, { tipo: "confirmar" }),
+      ejecutar(tras(1), r.id, { tipo: "cancelar", por: "cliente", motivo: null }),
+    ]);
+    expect(await leer(r.id)).toMatchObject({ estado: "cancelada", canceladaPor: "cliente" });
+    const pasos = await base.db.select().from(historialReserva).where(eq(historialReserva.reservaId, r.id));
+    // La solicitud y cada acción que salió bien. Si se canceló primero, confirmar falla.
+    expect(pasos).toHaveLength(1 + res.filter((x) => x.status === "fulfilled").length);
+    expect(await base.db.select().from(calendarioSimulado)).toHaveLength(0);
+  });
+
+  it("el calendario y los emails van después de responder, y lo necesario ya está guardado", async () => {
+    const pendientes: (() => Promise<void>)[] = [];
+    const ctx: Ctx = { ...base, segundoPlano: async (tarea) => void pendientes.push(tarea) };
+    const r = await pedir(ctx, "a@x.test");
+    expect(pendientes).toHaveLength(1);
+    expect(await base.db.select().from(calendarioSimulado)).toHaveLength(0);
+    const sinSalir = async () =>
+      (await base.db.select().from(correos).where(eq(correos.reservaId, r.id))).filter((m) => m.enviadoEn === null).length;
+    expect(await sinSalir()).toBe(2);
+    await pendientes[0]();
+    expect(await base.db.select().from(calendarioSimulado)).toHaveLength(1);
+    expect(await sinSalir()).toBe(0);
   });
 });
 

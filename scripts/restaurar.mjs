@@ -6,10 +6,9 @@ import { existsSync, readFileSync } from "node:fs";
 import pg from "pg";
 import { opcionesPostgres } from "../src/db/postgres.ts";
 import { descifrar, estaCifrada } from "./cifrado.mjs";
+import { ORDEN } from "./tablas.mjs";
 
 const MIGRACIONES = "src/db/migraciones";
-// Una tabla va después de las que necesita.
-const ORDEN = ["ajustes", "portada", "tipos_sesion", "clientes", "reservas", "historial_reserva", "correos", "codigos_acceso", "sesiones_productor", "invitaciones", "calendario_simulado", "entorno"];
 
 const fallar = (mensaje) => {
   console.error(`\n${mensaje}\n`);
