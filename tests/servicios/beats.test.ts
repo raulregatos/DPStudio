@@ -106,6 +106,22 @@ describe("el enlace de la carpeta", () => {
     expect(tag("Lofi study 80.mp3")).toBe("Lo-fi");
   });
 
+  it("lee también los nombres con los datos entre paréntesis, como los de otros productores", () => {
+    expect(leerBeat("YORUSONN (148 Fm 445Hz) @lamusicademayo.mp3")).toEqual({ titulo: "YORUSONN", bpm: 148, tono: "Fm", tag: "Otros" });
+    expect(leerBeat("WAOW (123BPM Ebm) @lamusicademayo.mp3")).toMatchObject({ titulo: "WAOW", bpm: 123, tono: "Ebm" });
+    expect(leerBeat("TELL ME (Fm 137BPM) @lamusicademayo.mp3")).toMatchObject({ titulo: "TELL ME", bpm: 137, tono: "Fm" });
+    expect(leerBeat("SUMMER IN MOTION (97 BPM, Em) @lamusicademayo.mp3")).toMatchObject({ titulo: "SUMMER IN MOTION", bpm: 97, tono: "Em" });
+    expect(leerBeat("inthemooding (Bbm 94 BPM) @lamusicademayo.mp3")).toMatchObject({ titulo: "inthemooding", bpm: 94, tono: "Bbm" });
+    expect(leerBeat("THISISYOU (127 G#m, R&B) @lamusicademayo.mp3")).toEqual({ titulo: "THISISYOU", bpm: 127, tono: "G#m", tag: "R&B" });
+    expect(leerBeat("IGOTIT! (Ebm 132, Jerk) @lamusicademayo.mp3")).toMatchObject({ titulo: "IGOTIT!", bpm: 132, tono: "Ebm", tag: "Jerk" });
+    expect(leerBeat("DOCTORMAKING (141,5BPM Fm) @lamusicademayo.mp3")).toMatchObject({ titulo: "DOCTORMAKING", bpm: 142, tono: "Fm" });
+    expect(leerBeat("SILLYSHII DEMO LOOP(80BPM Ebm) @lamusicademayo.mp3")).toMatchObject({ titulo: "SILLYSHII LOOP", bpm: 80, tono: "Ebm" });
+    expect(leerBeat("KMRG DANCEHALL (97 Am) @lamusicademayo @mantotheplug.mp3")).toEqual({ titulo: "KMRG DANCEHALL", bpm: 97, tono: "Am", tag: "Dancehall" });
+    expect(leerBeat("BANDYBRANDY LOOP BEAT(114 Fm).wav")).toMatchObject({ titulo: "BANDYBRANDY LOOP BEAT", bpm: 114, tono: "Fm" });
+    // Un paréntesis sin tempo es parte del título.
+    expect(leerBeat("Noche (remix) 140 Am.mp3")).toMatchObject({ titulo: "Noche remix", bpm: 140, tono: "Am" });
+  });
+
   it("el tag de la dirección es uno de la lista, sin mirar mayúsculas", () => {
     expect(tagDeEnlace("trap")).toBe("Trap");
     expect(tagDeEnlace(" Otros ")).toBe("Otros");
