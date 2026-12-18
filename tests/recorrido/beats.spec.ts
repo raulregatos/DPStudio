@@ -132,7 +132,7 @@ test("los beats se filtran y se ordenan por tag, y el filtro va en el enlace", a
   await page.reload();
   await expect(titulos).toHaveText(["Mañana Dancehall"]);
   await expect(tags.getByRole("button", { name: "Dancehall" })).toHaveAttribute("aria-pressed", "true");
-  await page.goto(`${PAGINA}/beats?tag=drill`);
+  await page.goto(`${PAGINA}/beats?tag=bachata`);
   await expect(titulos).toHaveCount(3);
   await expect(tags.getByRole("button", { name: "Todos" })).toHaveAttribute("aria-pressed", "true");
 
