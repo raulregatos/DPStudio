@@ -76,11 +76,11 @@ describe("el enlace de la carpeta", () => {
     expect(leerBeat("A day in B 140.mp3")).toMatchObject({ titulo: "A day in B", bpm: 140, tono: null });
     expect(leerBeat("Noche - 140bpm - Am.mp3")).toMatchObject({ titulo: "Noche", bpm: 140, tono: "Am" });
     // Sin tempo ni tono, el nombre tal cual.
-    expect(leerBeat("Noche oscura.wav")).toEqual({ titulo: "Noche oscura", bpm: null, tono: null, tag: "Otros" });
+    expect(leerBeat("Noche oscura.wav")).toEqual({ titulo: "Noche oscura", bpm: null, tono: null, tag: null });
     expect(leerBeat("@mantotheplug.mp3").titulo).toBe("@mantotheplug");
   });
 
-  it("cada beat tiene un solo tag: el más concreto de los que nombra, o «Otros»", () => {
+  it("cada beat tiene un solo tag: el más concreto de los que nombra, o ninguno", () => {
     const tag = (n: string) => leerBeat(n).tag;
     // Experimental es un adjetivo: gana el género que lo acompaña.
     expect(tag("Experimental Dancehall 115 Am_Demo @mantotheplug.mp3")).toBe("Dancehall");
@@ -93,9 +93,9 @@ describe("el enlace de la carpeta", () => {
     expect(tag("fakemink jerk 100 Bb_Demo @mantotheplug.mp3")).toBe("Jerk");
     expect(tag("GOTTI Sample 165 Gm @mantotheplug.mp3")).toBe("Sample");
     expect(tag("Experimental trAUma 148 Dbmaj @mantotheplug.mp3")).toBe("Experimental");
-    // Sin ninguna palabra de la lista, «Otros»; y «Demo» no es emo.
-    expect(tag("Retroseina 110 F#m_Demo @mantotheplug.mp3")).toBe("Otros");
-    expect(tag("Instagram 118 B_Demo @mantotheplug.mp3")).toBe("Otros");
+    // Sin ninguna palabra de la lista, sin tag; y «Demo» no es emo.
+    expect(tag("Retroseina 110 F#m_Demo @mantotheplug.mp3")).toBeNull();
+    expect(tag("Instagram 118 B_Demo @mantotheplug.mp3")).toBeNull();
     expect(tag("RockIN_96 G#m @mantotheplug.mp3")).toBe("Rock");
     // Los de otros productores.
     expect(tag("Reggaeton Sad 95 Dm.mp3")).toBe("Reggaeton");
@@ -107,7 +107,7 @@ describe("el enlace de la carpeta", () => {
   });
 
   it("lee también los nombres con los datos entre paréntesis, como los de otros productores", () => {
-    expect(leerBeat("YORUSONN (148 Fm 445Hz) @lamusicademayo.mp3")).toEqual({ titulo: "YORUSONN", bpm: 148, tono: "Fm", tag: "Otros" });
+    expect(leerBeat("YORUSONN (148 Fm 445Hz) @lamusicademayo.mp3")).toEqual({ titulo: "YORUSONN", bpm: 148, tono: "Fm", tag: null });
     expect(leerBeat("WAOW (123BPM Ebm) @lamusicademayo.mp3")).toMatchObject({ titulo: "WAOW", bpm: 123, tono: "Ebm" });
     expect(leerBeat("TELL ME (Fm 137BPM) @lamusicademayo.mp3")).toMatchObject({ titulo: "TELL ME", bpm: 137, tono: "Fm" });
     expect(leerBeat("SUMMER IN MOTION (97 BPM, Em) @lamusicademayo.mp3")).toMatchObject({ titulo: "SUMMER IN MOTION", bpm: 97, tono: "Em" });
@@ -124,7 +124,8 @@ describe("el enlace de la carpeta", () => {
 
   it("el tag de la dirección es uno de la lista, sin mirar mayúsculas", () => {
     expect(tagDeEnlace("trap")).toBe("Trap");
-    expect(tagDeEnlace(" Otros ")).toBe("Otros");
+    expect(tagDeEnlace(" Dancehall ")).toBe("Dancehall");
+    expect(tagDeEnlace("otros")).toBeNull();
     expect(tagDeEnlace("bachata")).toBeNull();
     expect(tagDeEnlace(undefined)).toBeNull();
     expect(enlaceDeTag("Dancehall")).toBe("dancehall");
@@ -164,7 +165,7 @@ describe("leer la carpeta", () => {
     expect(beats).toEqual([
       { id: "beatNocheDePrueba1", archivo: "Noche Trap - 140 BPM - Am.mp3", titulo: "Noche Trap", bpm: 140, tono: "Am", tag: "Trap", nuevo: true, subido: "dic 2026", orden: 3 },
       { id: "beatMananaDePrueba", archivo: "Mañana Dancehall 90 BPM.wav", titulo: "Mañana Dancehall", bpm: 90, tono: null, tag: "Dancehall", nuevo: false, subido: "jun 2026", orden: 2 },
-      { id: "beatTardeDePrueba1", archivo: "Tarde.mp3", titulo: "Tarde", bpm: null, tono: null, tag: "Otros", nuevo: false, subido: "", orden: 1 },
+      { id: "beatTardeDePrueba1", archivo: "Tarde.mp3", titulo: "Tarde", bpm: null, tono: null, tag: null, nuevo: false, subido: "", orden: 1 },
     ]);
   });
 

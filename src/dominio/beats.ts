@@ -3,13 +3,11 @@
  * salen el tempo, la tonalidad, el tag y un título limpio, sin pedirles que cambien nada.
  */
 
-/** Lo que no encaja en ningún tag. */
-export const OTROS = "Otros";
-
 /**
  * Los tags de los beats, de una lista cerrada. Cada beat tiene uno solo: el primero de esta lista cuyo patrón aparece en
- * el nombre (por eso «Experimental Afro» es Afro y «Ambient experimental Trap» es Trap: Experimental va el último).
- * Es también el orden de «Por tag». La lista es de cualquier productor: en la web solo salen los tags que tienen beats. Para añadir uno, una línea aquí.
+ * el nombre (por eso «Experimental Afro» es Afro y «Ambient experimental Trap» es Trap: Experimental va el último). Si el
+ * nombre no dice ninguno, el beat no lleva tag. Es también el orden de «Por tag». La lista sirve a cualquier productor: en
+ * la web solo salen los tags que tienen beats. Para añadir uno, una línea aquí.
  */
 const TAGS: [nombre: string, patron: RegExp][] = [
   ["Trap", /trap/i],
@@ -30,14 +28,14 @@ const TAGS: [nombre: string, patron: RegExp][] = [
   ["Sample", /sample/i],
   ["Experimental", /experimental/i],
 ];
-export const ORDEN_DE_TAGS: string[] = [...TAGS.map(([nombre]) => nombre), OTROS];
+export const ORDEN_DE_TAGS: string[] = TAGS.map(([nombre]) => nombre);
 
 export interface DatosDeBeat {
   titulo: string;
   bpm: number | null;
   tono: string | null;
-  /** Uno de la lista, o «Otros». */
-  tag: string;
+  /** Uno de la lista, o nulo si el nombre no dice ninguno. */
+  tag: string | null;
 }
 
 /** El tag que nombra la dirección («trap», «otros»), o nulo si no es ninguno. */
@@ -101,6 +99,6 @@ export function leerBeat(archivo: string): DatosDeBeat {
     titulo: titulo || sinExtension.trim() || archivo,
     bpm: bpm >= 0 ? Number(palabras[bpm]) : null,
     tono: tono >= 0 ? tonoLimpio(palabras[tono]) : null,
-    tag: TAGS.find(([, patron]) => patron.test(sinExtension))?.[0] ?? OTROS,
+    tag: TAGS.find(([, patron]) => patron.test(sinExtension))?.[0] ?? null,
   };
 }

@@ -13,7 +13,7 @@ import { accionUnirGoogle } from "@/app/entrar/acciones";
 import { BotonGoogle } from "@/componentes/boton-google";
 import { SoloNavegador } from "@/componentes/solo-navegador";
 import { Titular } from "@/componentes/texto-servicio";
-import { OTROS, ORDEN_DE_TAGS } from "@/dominio/beats";
+import { ORDEN_DE_TAGS } from "@/dominio/beats";
 import { SERVICIO } from "@/dominio/servicio";
 import { leerCredenciales } from "@/integraciones/google";
 import { claveDrive } from "@/integraciones/drive";
@@ -386,7 +386,7 @@ function Area({ nombre, etiqueta, valor, filas, ayuda }: { nombre: string; etiqu
 
 /** Lo que la web lee del nombre de cada archivo, para que el productor vea qué renombrar. */
 function LecturaDeBeats({ beats }: { beats: BeatVisible[] }) {
-  const sinTag = beats.filter((b) => b.tag === OTROS).length;
+  const sinTag = beats.filter((b) => b.tag === null).length;
   const sinTempo = beats.filter((b) => b.bpm === null).length;
   return (
     <Desplegable titulo="Cómo se leen tus beats">
@@ -395,7 +395,7 @@ function LecturaDeBeats({ beats }: { beats: BeatVisible[] }) {
         {sinTag + sinTempo === 0
           ? "Ahora mismo los lee todos bien."
           : `${sinTag === 1 ? "1 beat no tiene tag" : `${sinTag} beats no tienen tag`} y ${sinTempo === 1 ? "1 no tiene tempo" : `${sinTempo} no tienen tempo`} (en rojo).`}{" "}
-        Para que lo lea, pon en el nombre una de estas palabras: {ORDEN_DE_TAGS.filter((t) => t !== OTROS).join(", ")}. Y el tempo
+        Para que lo lea, pon en el nombre una de estas palabras: {ORDEN_DE_TAGS.join(", ")}. Y el tempo
         como número, por ejemplo «Trap 140 Am».
       </p>
       <ul className="grid">
@@ -404,7 +404,7 @@ function LecturaDeBeats({ beats }: { beats: BeatVisible[] }) {
             <span className="break-all text-tenue">{b.archivo}</span>
             <span>
               <strong>{b.titulo}</strong> · <span className={b.bpm === null ? "text-rojo-letra" : undefined}>{b.bpm === null ? "sin tempo" : `${b.bpm} BPM`}</span>
-              {b.tono && ` · ${b.tono}`} · <span className={b.tag === OTROS ? "text-rojo-letra" : undefined}>{b.tag}</span>
+              {b.tono && ` · ${b.tono}`} · <span className={b.tag === null ? "text-tenue" : undefined}>{b.tag ?? "sin tag"}</span>
             </span>
           </li>
         ))}
