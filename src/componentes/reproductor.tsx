@@ -1,21 +1,24 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { enlaceDeTag, ORDEN_DE_TAGS } from "@/dominio/beats";
 import type { BeatVisible } from "@/servicios/beats";
 
 interface Props {
   beats: BeatVisible[];
   estudio: string;
+  /** El tag con el que se abre la página (el de la dirección), si lo hay. */
+  tagInicial: string | null;
   /** Direcciones del audio, con «{id}» en lugar del beat: directo de Google, o a través de la web. */
   directo: string;
   puente: string;
 }
-type Orden = "nuevos" | "tempo";
+type Orden = "nuevos" | "tempo" | "tag";
 
 const minutos = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "–:––");
 
 /** La pantalla de bloqueo del móvil enseña qué suena y deja pasar al siguiente. */
-function anunciar(titulo: string, artista: string, siguiente: (() => void) | null) {
+function anunciar(titulo: string, artista: string, siguiente: () => void) {
   if (!("mediaSession" in navigator)) return;
   navigator.mediaSession.metadata = new MediaMetadata({ title: titulo, artist: artista });
   navigator.mediaSession.setActionHandler("nexttrack", siguiente);
@@ -26,9 +29,10 @@ function anunciar(titulo: string, artista: string, siguiente: (() => void) | nul
  * avanzar está la barra del reproductor.
  * Primero se escucha directamente de Google, que no gasta nada. Si el navegador no puede, pasa por la web, y ya sigue así.
  */
-export function Reproductor({ beats, estudio, directo, puente }: Props) {
+export function Reproductor({ beats, estudio, tagInicial, directo, puente }: Props) {
   const audio = useRef<HTMLAudioElement>(null);
   const [orden, setOrden] = useState<Orden>("nuevos");
+  const [tag, setTag] = useState<string | null>(tagInicial);
   const [actual, setActual] = useState<string | null>(null);
   const [sonando, setSonando] = useState(false);
   const [cargando, setCargando] = useState(false);
@@ -36,9 +40,29 @@ export function Reproductor({ beats, estudio, directo, puente }: Props) {
   const [aviso, setAviso] = useState("");
   const porPuente = useRef(false);
 
-  const lista = orden === "tempo" ? [...beats].sort((a, b) => (a.bpm ?? 999) - (b.bpm ?? 999) || b.orden - a.orden) : beats;
+  // Los tags que tienen algún beat, en el orden de la lista, con cuántos.
+  const tags = ORDEN_DE_TAGS.map((t) => [t, beats.filter((b) => b.tag === t).length] as const).filter(([, n]) => n > 0);
+  // Un tag que ya no tiene beats (el enlace es viejo) no filtra nada.
+  const filtro = tag && tags.some(([t]) => t === tag) ? tag : null;
+  const delTag = (t: string) => ORDEN_DE_TAGS.indexOf(t);
+  const lista = (filtro ? beats.filter((b) => b.tag === filtro) : [...beats]).sort(
+    orden === "tempo"
+      ? (a, b) => (a.bpm ?? 999) - (b.bpm ?? 999) || b.orden - a.orden
+      : orden === "tag"
+        ? (a, b) => delTag(a.tag) - delTag(b.tag) || b.orden - a.orden
+        : (a, b) => b.orden - a.orden,
+  );
   const posicion = lista.findIndex((b) => b.id === actual);
-  const beat = posicion >= 0 ? lista[posicion] : null;
+  // Suena aunque el filtro lo deje fuera de la lista.
+  const beat = beats.find((b) => b.id === actual) ?? null;
+  const elegirTag = (t: string | null) => {
+    setTag(t);
+    // El enlace guarda el filtro sin recargar la página, para poder compartirlo.
+    const url = new URL(window.location.href);
+    if (t) url.searchParams.set("tag", enlaceDeTag(t));
+    else url.searchParams.delete("tag");
+    window.history.replaceState(window.history.state, "", url);
+  };
   const direccion = (id: string) => (porPuente.current ? puente : directo).replace("{id}", encodeURIComponent(id));
 
   const sonar = () => {
@@ -55,15 +79,24 @@ export function Reproductor({ beats, estudio, directo, puente }: Props) {
     setTiempo({ va: 0, dura: NaN });
     audio.current!.src = direccion(b.id);
     sonar();
-    anunciar(b.titulo, estudio, i + 1 < lista.length ? () => poner(i + 1) : null);
+    // Pasa al siguiente de la lista que se vea en ese momento, no de la que había al empezar.
+    anunciar(b.titulo, estudio, () => siguiente.current());
   };
-  const tocar = (i: number) => {
+  const alternar = () => {
     const a = audio.current!;
-    if (lista[i].id !== actual) return poner(i);
     if (a.paused) sonar();
     else a.pause();
   };
-  const ir = (paso: number) => posicion >= 0 && lista[posicion + paso] && poner(posicion + paso);
+  const tocar = (i: number) => (lista[i].id !== actual ? poner(i) : alternar());
+  // Si el que suena se ha quedado fuera del filtro, «siguiente» empieza por el primero de la lista.
+  const ir = (paso: number) => {
+    const i = posicion >= 0 ? posicion + paso : paso > 0 ? 0 : -1;
+    if (lista[i]) poner(i);
+  };
+  const siguiente = useRef(() => {});
+  useEffect(() => {
+    siguiente.current = () => ir(1);
+  });
   const avanzar = (fraccion: number) => {
     const a = audio.current!;
     if (Number.isFinite(a.duration)) a.currentTime = Math.min(Math.max(fraccion, 0), 1) * a.duration;
@@ -85,6 +118,16 @@ export function Reproductor({ beats, estudio, directo, puente }: Props) {
 
   return (
     <>
+      <div className="beats-tags" role="group" aria-label="Tag">
+        <button type="button" aria-pressed={!filtro} onClick={() => elegirTag(null)}>
+          Todos <span>{beats.length}</span>
+        </button>
+        {tags.map(([t, n]) => (
+          <button key={t} type="button" aria-pressed={filtro === t} onClick={() => elegirTag(t)}>
+            {t} <span>{n}</span>
+          </button>
+        ))}
+      </div>
       <div className="beats-orden">
         <span>{lista.length === 1 ? "1 beat" : `${lista.length} beats`}</span>
         <div role="group" aria-label="Orden">
@@ -92,6 +135,7 @@ export function Reproductor({ beats, estudio, directo, puente }: Props) {
             [
               ["nuevos", "Más nuevos"],
               ["tempo", "Por tempo"],
+              ["tag", "Por tag"],
             ] as const
           ).map(([valor, texto]) => (
             <button key={valor} type="button" aria-pressed={orden === valor} onClick={() => setOrden(valor)}>
@@ -104,13 +148,12 @@ export function Reproductor({ beats, estudio, directo, puente }: Props) {
         <span>Tempo</span>
         <span>Beat</span>
         <span>Tono</span>
-        <span>Estilo</span>
+        <span>Tag</span>
         <span>Subido</span>
       </div>
       <ol className="beats-lista">
         {lista.map((b, i) => {
           const este = b.id === actual;
-          const estilos = b.estilos.slice(0, 2).join(", ");
           return (
             <li key={b.id} className="beat" data-actual={este ? "" : undefined}>
               <button type="button" className="beat-fila" aria-label={`${este && sonando ? "Pausar" : "Escuchar"} ${b.titulo}`} onClick={() => tocar(i)}>
@@ -122,12 +165,12 @@ export function Reproductor({ beats, estudio, directo, puente }: Props) {
                   <strong className="beat-titulo">{b.titulo}</strong>
                   <span className="beat-datos">
                     {b.tono && <span>{b.tono}</span>}
-                    {estilos && <span>{estilos}</span>}
+                    <span>{b.tag}</span>
                     {b.nuevo && <span className="beat-nuevo">Nuevo</span>}
                   </span>
                 </span>
                 <span className="beat-columna">{b.tono}</span>
-                <span className="beat-columna">{estilos}</span>
+                <span className="beat-columna">{b.tag}</span>
                 <span className={`beat-columna ${b.nuevo ? "beat-nuevo" : "text-tenue"}`}>{b.nuevo ? "Nuevo" : b.subido}</span>
                 <span className="beat-icono" aria-hidden="true">
                   {este && sonando ? <Pausa /> : <Play />}
@@ -162,7 +205,7 @@ export function Reproductor({ beats, estudio, directo, puente }: Props) {
       {beat && (
         <section className="reproductor" aria-label="Reproductor">
           <Avance progreso={progreso} titulo={beat.titulo} avanzar={avanzar} />
-          <button type="button" className="reproductor-play" aria-label={sonando ? "Pausar" : "Escuchar"} onClick={() => tocar(posicion)}>
+          <button type="button" className="reproductor-play" aria-label={sonando ? "Pausar" : "Escuchar"} onClick={alternar}>
             {sonando ? <Pausa /> : <Play />}
           </button>
           <p className="min-w-0" aria-live="polite">
@@ -171,7 +214,7 @@ export function Reproductor({ beats, estudio, directo, puente }: Props) {
               {cargando ? "Cargando…" : `${minutos(tiempo.va)} de ${minutos(tiempo.dura)}`}
             </span>
           </p>
-          <button type="button" className="boton-icono" aria-label="Anterior" disabled={posicion === 0} onClick={() => ir(-1)}>
+          <button type="button" className="boton-icono" aria-label="Anterior" disabled={posicion <= 0} onClick={() => ir(-1)}>
             <Anterior />
           </button>
           <button type="button" className="boton-icono" aria-label="Siguiente" disabled={posicion + 1 >= lista.length} onClick={() => ir(1)}>

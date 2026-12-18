@@ -62,9 +62,9 @@ export class GoogleFalso {
     [
       CARPETA_BEATS,
       [
-        { id: "beatNocheDePrueba1", name: "Noche - 140 BPM - Am.mp3", mimeType: "audio/mpeg", modifiedTime: "2026-12-10T18:00:00.000Z" },
+        { id: "beatNocheDePrueba1", name: "Noche Trap - 140 BPM - Am.mp3", mimeType: "audio/mpeg", modifiedTime: "2026-12-10T18:00:00.000Z" },
         { id: "notasDeLaCarpeta01", name: "Notas", mimeType: "application/vnd.google-apps.document" },
-        { id: "beatMananaDePrueba", name: "Mañana 90 BPM.wav", mimeType: "audio/wav", modifiedTime: "2026-06-02T10:00:00.000Z" },
+        { id: "beatMananaDePrueba", name: "Mañana Dancehall 90 BPM.wav", mimeType: "audio/wav", modifiedTime: "2026-06-02T10:00:00.000Z" },
         { id: "beatTardeDePrueba1", name: "Tarde.mp3", mimeType: "audio/mpeg" },
       ],
     ],

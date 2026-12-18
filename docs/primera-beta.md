@@ -50,14 +50,15 @@ Si falta algo, se retrasa.
 | GitHub te escribe | Abre la ejecución que ha fallado: dice qué pasa |
 | Lo demás | La tabla de [beta.md](beta.md#si-algo-no-va) |
 
-## Al terminar la beta: la pestaña de beats
+## La pestaña de beats
 
-Está construida y probada en la rama `beats`, sin publicar. Para publicarla:
+Está construida y probada en la rama `beats`, sin publicar. El productor la vio el 17 de diciembre y pidió **tags** (filtrar y ordenar, con un solo tag por beat leído del nombre del archivo) y ver cómo se lee cada archivo en Ajustes; por eso se publica **durante la beta**, antes de que empiece a usarse en Año Nuevo, y no al final. Para publicarla:
 
 1. Crea la clave de API con los pasos de [beta.md](beta.md#beats-desde-google-drive), ponla en Render y guarda.
 2. Une la rama a `main`. Añade un campo a la base de datos, que se crea solo al arrancar. La versión anterior sigue funcionando con él, así que se puede volver atrás.
 3. Abre la pestaña de un estudio **en un iPhone, dentro de Instagram**, y escucha dos beats seguidos. Es lo único que no se ha podido probar sin publicar.
-4. Cada productor pega su carpeta en **Ajustes**. Si su enlace de la portada ya apuntaba a esa carpeta, lleva solo a la pestaña.
+4. Con el productor, cierra la lista de tags (`TAGS` en `src/dominio/beats.ts`) y repasa en Ajustes > **Cómo se leen tus beats** los archivos que salen sin tag.
+5. Cada productor pega su carpeta en **Ajustes**. Si su enlace de la portada ya apuntaba a esa carpeta, lleva solo a la pestaña.
 
 ## Cómo termina
 

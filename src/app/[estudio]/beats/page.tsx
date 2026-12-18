@@ -3,13 +3,14 @@ import { notFound } from "next/navigation";
 import { Barra } from "@/componentes/barra";
 import { Reproductor } from "@/componentes/reproductor";
 import { CambiarTema } from "@/componentes/tema";
+import { tagDeEnlace } from "@/dominio/beats";
 import { enlaceChat, enlacePerfil } from "@/servicios/avisos";
 import { beatsDelEstudio, plantillaDirecta, tieneBeats } from "@/servicios/beats";
 import { paginaDelEstudio } from "@/servicios/pagina";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ estudio: string }> };
+type Props = { params: Promise<{ estudio: string }>; searchParams: Promise<{ tag?: string | string[] }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { a } = await paginaDelEstudio(params, "/beats");
@@ -17,9 +18,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** Sus beats, para escucharlos sin salir de su página. Salen de su carpeta de Google Drive. */
-export default async function Beats({ params }: Props) {
+export default async function Beats({ params, searchParams }: Props) {
   const { ctx, a } = await paginaDelEstudio(params, "/beats");
   if (!tieneBeats(a)) notFound();
+  const { tag } = await searchParams;
   const beats = await beatsDelEstudio(ctx, a);
   const quien = a.productor || a.estudio;
   return (
@@ -46,7 +48,7 @@ export default async function Beats({ params }: Props) {
         ) : beats.length === 0 ? (
           <p className="fila text-tenue">Todavía no hay beats.</p>
         ) : (
-          <Reproductor beats={beats} estudio={a.estudio} directo={plantillaDirecta()} puente={`/${a.slug}/beats/audio/{id}`} />
+          <Reproductor beats={beats} estudio={a.estudio} tagInicial={tagDeEnlace(Array.isArray(tag) ? tag[0] : tag)} directo={plantillaDirecta()} puente={`/${a.slug}/beats/audio/{id}`} />
         )}
       </main>
       <footer className="pie">

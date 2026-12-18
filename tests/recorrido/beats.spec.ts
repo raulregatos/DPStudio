@@ -42,20 +42,20 @@ test("el productor pone su carpeta de Drive y sus clientes escuchan los beats si
   await titulo(page, /^Beats de /);
   // Del nombre del archivo salen el tempo y el tono; primero lo más nuevo, o por tempo.
   const titulos = page.locator(".beat-titulo");
-  await expect(titulos).toHaveText(["Noche", "Mañana", "Tarde"]);
+  await expect(titulos).toHaveText(["Noche Trap", "Mañana Dancehall", "Tarde"]);
   await expect(page.getByRole("listitem").first()).toContainText("140");
   await expect(page.getByRole("listitem").first()).toContainText("Am");
   await page.getByRole("button", { name: "Por tempo" }).click();
-  await expect(titulos).toHaveText(["Mañana", "Noche", "Tarde"]);
+  await expect(titulos).toHaveText(["Mañana Dancehall", "Noche Trap", "Tarde"]);
   await page.getByRole("button", { name: "Más nuevos" }).click();
-  await expect(titulos).toHaveText(["Noche", "Mañana", "Tarde"]);
+  await expect(titulos).toHaveText(["Noche Trap", "Mañana Dancehall", "Tarde"]);
   await expect(page.getByRole("region", { name: "Reproductor" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Escuchar Noche" }).click();
+  await page.getByRole("button", { name: "Escuchar Noche Trap" }).click();
   await suena(page);
   const reproductor = page.getByRole("region", { name: "Reproductor" });
   await expect(reproductor).toContainText("Noche");
-  await expect(page.getByRole("button", { name: "Pausar Noche" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pausar Noche Trap" })).toBeVisible();
   // Va directo a Google: la web no gasta nada.
   expect(await page.locator("audio").getAttribute("src")).toContain("/drive/v3/files/beatNocheDePrueba1?alt=media&key=");
 
@@ -67,14 +67,14 @@ test("el productor pone su carpeta de Drive y sus clientes escuchan los beats si
 
   // La barra del reproductor: al tocarla cerca del final, salta hasta ahí. La línea del beat solo enseña.
   await expect(page.getByRole("slider")).toHaveCount(1);
-  const avance = reproductor.getByRole("slider", { name: "Avanzar en Noche" });
+  const avance = reproductor.getByRole("slider", { name: "Avanzar en Noche Trap" });
   await expect(avance).toBeVisible();
   const caja = (await avance.boundingBox())!;
   await page.mouse.click(caja.x + caja.width * 0.9, caja.y + caja.height / 2);
   await expect.poll(() => avance.getAttribute("aria-valuenow").then(Number)).toBeGreaterThanOrEqual(85);
 
   // Al acabar, el siguiente.
-  await expect(reproductor).toContainText("Mañana", { timeout: 10_000 });
+  await expect(reproductor).toContainText("Mañana Dancehall", { timeout: 10_000 });
   await suena(page);
   await reproductor.getByRole("button", { name: "Siguiente" }).click();
   await expect(reproductor).toContainText("Tarde");
@@ -99,13 +99,62 @@ test("si Google no deja escuchar desde otra web, la web hace de puente, y solo c
   expect([200, 206]).toContain((await puente).status());
   await suena(page);
   // Los siguientes ya van por el puente desde el principio.
-  await page.getByRole("button", { name: "Escuchar Noche" }).click();
+  await page.getByRole("button", { name: "Escuchar Noche Trap" }).click();
   await suena(page);
   expect(await page.locator("audio").getAttribute("src")).toBe(`${PAGINA}/beats/audio/beatNocheDePrueba1`);
 
   // El puente no sirve nada que no esté en la carpeta del estudio.
   for (const id of ["notasDeLaCarpeta01", "otroArchivoCualquiera1", "..%2F..%2Fpanel"])
     expect((await page.request.get(`${PAGINA}/beats/audio/${id}`)).status(), id).toBe(404);
+});
+
+test("los beats se filtran y se ordenan por tag, y el filtro va en el enlace", async ({ page }) => {
+  await page.getByLabel("Carpeta de beats en Google Drive (opcional)").fill(CARPETA);
+  await guardar(page);
+
+  // Ajustes enseña cómo se lee cada archivo, y avisa de lo que no tiene tag.
+  await page.reload();
+  await page.getByText("Cómo se leen tus beats").click();
+  await expect(page.getByText("1 beat no tiene tag")).toBeVisible();
+  await expect(page.getByText("Noche Trap - 140 BPM - Am.mp3")).toBeVisible();
+
+  await page.goto(`${PAGINA}/beats`);
+  const tags = page.getByRole("group", { name: "Tag" });
+  await expect(tags.getByRole("button")).toHaveText(["Todos 3", "Trap 1", "Dancehall 1", "Otros 1"]);
+  const titulos = page.locator(".beat-titulo");
+
+  await tags.getByRole("button", { name: "Dancehall" }).click();
+  await expect(titulos).toHaveText(["Mañana Dancehall"]);
+  await expect(page).toHaveURL(/\/beats\?tag=dancehall$/);
+  await expect(page.getByText("1 beat", { exact: true })).toBeVisible();
+
+  // El enlace abre ya filtrado; uno que no es de la lista, o de un tag sin beats, no filtra nada.
+  await page.reload();
+  await expect(titulos).toHaveText(["Mañana Dancehall"]);
+  await expect(tags.getByRole("button", { name: "Dancehall" })).toHaveAttribute("aria-pressed", "true");
+  await page.goto(`${PAGINA}/beats?tag=drill`);
+  await expect(titulos).toHaveCount(3);
+  await expect(tags.getByRole("button", { name: "Todos" })).toHaveAttribute("aria-pressed", "true");
+
+  // Por tag: Trap, Dancehall y Otros, en el orden de la lista.
+  await page.getByRole("button", { name: "Por tag" }).click();
+  await expect(titulos).toHaveText(["Noche Trap", "Mañana Dancehall", "Tarde"]);
+
+  // Lo que suena sigue sonando aunque el filtro lo deje fuera, y «Siguiente» sigue la lista que se ve.
+  await page.getByRole("button", { name: "Escuchar Noche Trap" }).click();
+  await suena(page);
+  await tags.getByRole("button", { name: "Otros" }).click();
+  await expect(titulos).toHaveText(["Tarde"]);
+  const reproductor = page.getByRole("region", { name: "Reproductor" });
+  await expect(reproductor).toContainText("Noche Trap");
+  await expect(reproductor.getByRole("button", { name: "Anterior" })).toBeDisabled();
+  await reproductor.getByRole("button", { name: "Siguiente" }).click();
+  await expect(reproductor).toContainText("Tarde");
+  await suena(page);
+
+  // Los chips caben y se deslizan en un móvil estrecho.
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test("la pestaña y la cabecera caben en cualquier pantalla", async ({ page }) => {
