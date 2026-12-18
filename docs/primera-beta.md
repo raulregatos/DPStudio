@@ -5,12 +5,12 @@ Manto y Mayo usan la web con sus artistas. Cerrada, por invitación y gratis. De
 ## Antes de empezar
 
 - [x] El permiso de los emails no caduca. Comprobado el 14 de diciembre.
-- [ ] En GitHub, **Pruebas**, **Vigilar la web** y **Copia de seguridad** salen en verde.
-- [ ] Una copia de GitHub se abre con tu clave privada. Pasos en [beta.md](beta.md#ensayar-la-recuperación).
-- [ ] Cada productor, desde su móvil: alguien le pide sesión, la acepta, la ve en su calendario y la cancela.
-- [ ] Los emails llegan a la bandeja de entrada, no a correo no deseado. Probado con Gmail y con Outlook o iCloud.
-- [ ] Cada productor ha revisado dirección, horario, precios, antelación, cancelación y señal.
-- [ ] Has leído `/condiciones` y `/privacidad`, y estás de acuerdo.
+- [x] En GitHub, **Pruebas** y **Vigilar la web** (en `DPStudio`) y **Copia de seguridad** (en el privado `dpstudio-copias`) salen en verde.
+- [x] Una copia de GitHub se abre con tu clave privada. Pasos en [beta.md](beta.md#ensayar-la-recuperación).
+- [x] Cada productor, desde su móvil: alguien le pide sesión, la acepta, la ve en su calendario y la cancela.
+- [x] Los emails llegan a la bandeja de entrada, no a correo no deseado. Probado con Gmail y con Outlook o iCloud.
+- [x] Cada productor ha revisado dirección, horario, precios, antelación, cancelación y señal.
+- [x] Has leído `/condiciones` y `/privacidad`, y estás de acuerdo.
 
 Si falta algo, se retrasa.
 

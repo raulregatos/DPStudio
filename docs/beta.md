@@ -39,10 +39,10 @@ El plan gratuito de Supabase no hace copias. GitHub hace una cada 6 horas, cifra
    ```
 
    Enseña la pública y deja la privada en `.datos/clave-privada-copias.txt`. **Guárdala en tu gestor de contraseñas y borra el archivo.** Sin ella, las copias no se pueden abrir.
-2. En GitHub, abre el repositorio y ve a **Settings > Secrets and variables > Actions**. Con **New repository secret**, añade:
+2. En GitHub, abre el repositorio **privado** `dpstudio-copias` (no `DPStudio`, que es público) y ve a **Settings > Secrets and variables > Actions**. Con **New repository secret**, añade:
    - `COPIA_CLAVE_PUBLICA`: la pública.
    - `DATABASE_URL`: la misma que en Render.
-3. En **Actions > Copia de seguridad**, pulsa **Run workflow**. Debe acabar en verde. Si no aparece, es que la tarea todavía no está en `main`. Si alguna falla, GitHub te escribe.
+3. En `dpstudio-copias`, **Actions > Copia de seguridad**, pulsa **Run workflow**. Debe acabar en verde. La tarea descarga el código de `main` de `DPStudio` y guarda la copia allí, en privado. Si alguna falla, GitHub te escribe.
 
 Además, haz una a mano antes de cada cambio que toque los datos. Esta no va cifrada: se queda en tu equipo, en `.datos/copias`.
 
@@ -53,7 +53,7 @@ pnpm copia
 ### Recuperar una copia
 
 1. En Supabase, crea un proyecto nuevo y vacío. En el plan gratuito caben dos.
-2. Si la copia es de GitHub, descárgala en **Actions > Copia de seguridad**, abriendo la que quieras, y descomprímela.
+2. Si la copia es de GitHub, descárgala en `dpstudio-copias`, **Actions > Copia de seguridad**, abriendo la que quieras, y descomprímela.
 3. En `.env.local`, pon la dirección del proyecto nuevo en `DATABASE_RESTAURAR`. Si la copia acaba en `.copia`, pon también tu clave privada en `COPIA_CLAVE_PRIVADA`.
 4. Ejecuta, con el nombre de la copia:
 
@@ -61,7 +61,7 @@ pnpm copia
    pnpm restaurar .datos/copias/ARCHIVO
    ```
 
-5. Pon esa dirección en `DATABASE_URL`, en Render, y en los secretos de GitHub. Borra de `.env.local` las dos variables del paso 3.
+5. Pon esa dirección en `DATABASE_URL`, en Render, y en los secretos de `dpstudio-copias`. Borra de `.env.local` las dos variables del paso 3.
 
 Nunca escribe encima de nada: si la base de datos no está vacía, se niega.
 
@@ -75,7 +75,7 @@ Una copia que no se ha abierto nunca no es una copia. Con Docker abierto, en tu 
    docker run --rm -d --name ensayo -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:55433:5432 postgres:17-alpine
    ```
 
-2. Descarga la última copia de **Actions > Copia de seguridad** y descomprímela en `.datos/copias`.
+2. Descarga la última copia de `dpstudio-copias`, **Actions > Copia de seguridad**, y descomprímela en `.datos/copias`.
 3. En `.env.local`, pon `DATABASE_RESTAURAR=postgres://postgres@127.0.0.1:55433/postgres` y tu clave en `COPIA_CLAVE_PRIVADA`.
 4. Ejecuta `pnpm restaurar .datos/copias/ARCHIVO`. Debe enseñar cuántas filas hay de cada cosa.
 5. Borra la clave, la dirección y la copia, y ejecuta `docker stop ensayo`: la base de datos desaparece.

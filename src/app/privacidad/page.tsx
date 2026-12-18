@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { TextoServicio, Titular } from "@/componentes/texto-servicio";
 import { SERVICIO } from "@/dominio/servicio";
 
@@ -16,7 +17,11 @@ export default function Privacidad() {
       <h2>Si eres productor</h2>
       <p>
         Guardamos tu email, los datos que pones de tu estudio y cuándo entraste por última vez. Sirven para que tu página
-        funcione y para avisarte.
+        funcione y para avisarte. Los usamos porque hacen falta para darte el servicio que aceptas en las{" "}
+        <Link className="enlace" href="/condiciones">
+          condiciones
+        </Link>
+        .
       </p>
 
       <h2>Qué vemos de tu cuenta de Google</h2>
@@ -58,6 +63,7 @@ export default function Privacidad() {
 
       <h2>Quién más interviene</h2>
       <ul>
+        <li>Cloudflare: está delante de la web y la protege de ataques. Ve la dirección de internet de quien entra.</li>
         <li>Render: la web. Servidores en Alemania.</li>
         <li>Supabase: la base de datos. Servidores en Alemania.</li>
         <li>Google: el calendario, la entrada, el envío de emails y los beats que cada estudio comparte desde Drive.</li>
@@ -73,8 +79,8 @@ export default function Privacidad() {
 
       <h2>Tus derechos</h2>
       <p>
-        Puedes ver, corregir, descargar y borrar tus datos desde Ajustes, o pedírselo a <Titular />. Si crees que no se
-        tratan bien, puedes reclamar ante la{" "}
+        Puedes ver, corregir, descargar y borrar tus datos desde Ajustes, o pedírselo a <Titular />. También puedes
+        oponerte a un uso o pedir que se limite. Si crees que no se tratan bien, puedes reclamar ante la{" "}
         <a className="enlace" href="https://www.aepd.es" target="_blank" rel="noreferrer">
           Agencia Española de Protección de Datos
         </a>
@@ -84,7 +90,8 @@ export default function Privacidad() {
       <h2>Para evitar abusos</h2>
       <p>
         Cuando alguien pide un código, recordamos durante una hora una huella de su dirección de internet, para que nadie
-        pueda pedirlos sin parar. No se guarda en la base de datos.
+        pueda pedirlos sin parar. No se guarda en la base de datos. Lo hacemos por el interés de mantener la web en marcha
+        para todos.
       </p>
 
       <h2>Cookies</h2>
