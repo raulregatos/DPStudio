@@ -9,16 +9,24 @@ export const OTROS = "Otros";
 /**
  * Los tags de los beats, de una lista cerrada. Cada beat tiene uno solo: el primero de esta lista cuyo patrón aparece en
  * el nombre (por eso «Experimental Afro» es Afro y «Ambient experimental Trap» es Trap: Experimental va el último).
- * Es también el orden de «Por tag». Para añadir uno, una línea aquí.
+ * Es también el orden de «Por tag». La lista es de cualquier productor: en la web solo salen los tags que tienen beats. Para añadir uno, una línea aquí.
  */
 const TAGS: [nombre: string, patron: RegExp][] = [
   ["Trap", /trap/i],
+  ["Drill", /drill/i],
   ["Dancehall", /dancehall/i],
+  ["Reggaeton", /(?<![a-z])(regg?aet[oó]n|perreo|dembow)/i],
   ["Afro", /afro/i],
+  ["R&B", /r&b|(?<![a-z])rnb/i],
+  ["Boom bap", /boom[\s_-]?bap/i],
   // «Trap» no es rap, ni «Demo» es emo.
   ["Rap", /(?<!t)rap/i],
   ["Emo", /(?<![a-z])emo|sademo/i],
   ["Jerk", /jerk/i],
+  ["Lo-fi", /lo[\s_-]?fi/i],
+  ["Ambient", /ambient/i],
+  ["Synthwave", /synthwave/i],
+  ["Rock", /rock/i],
   ["Sample", /sample/i],
   ["Experimental", /experimental/i],
 ];

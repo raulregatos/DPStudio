@@ -96,13 +96,20 @@ describe("el enlace de la carpeta", () => {
     // Sin ninguna palabra de la lista, «Otros»; y «Demo» no es emo.
     expect(tag("Retroseina 110 F#m_Demo @mantotheplug.mp3")).toBe("Otros");
     expect(tag("Instagram 118 B_Demo @mantotheplug.mp3")).toBe("Otros");
-    expect(tag("RockIN_96 G#m @mantotheplug.mp3")).toBe("Otros");
+    expect(tag("RockIN_96 G#m @mantotheplug.mp3")).toBe("Rock");
+    // Los de otros productores.
+    expect(tag("Reggaeton Sad 95 Dm.mp3")).toBe("Reggaeton");
+    expect(tag("perreo_sucio_100.wav")).toBe("Reggaeton");
+    expect(tag("UK Drill 140 Gm - prod by X.mp3")).toBe("Drill");
+    expect(tag("Boom Bap 90bpm Cm.mp3")).toBe("Boom bap");
+    expect(tag("RnB Late Night 72 Ebm.mp3")).toBe("R&B");
+    expect(tag("Lofi study 80.mp3")).toBe("Lo-fi");
   });
 
   it("el tag de la dirección es uno de la lista, sin mirar mayúsculas", () => {
     expect(tagDeEnlace("trap")).toBe("Trap");
     expect(tagDeEnlace(" Otros ")).toBe("Otros");
-    expect(tagDeEnlace("drill")).toBeNull();
+    expect(tagDeEnlace("bachata")).toBeNull();
     expect(tagDeEnlace(undefined)).toBeNull();
     expect(enlaceDeTag("Dancehall")).toBe("dancehall");
   });
