@@ -1,13 +1,13 @@
 # La web publicada
 
-Una web para varios productores, siempre encendida. Cuesta 0 € y se actualiza sola al subir cambios a `main`, si las pruebas salen bien. La usan clientes reales: el plan está en [primera-beta.md](primera-beta.md).
+Una web para varios productores, siempre encendida. Cuesta 0 € y se actualiza sola al unir cambios en `main`, si las pruebas salen bien. La usan clientes reales: el plan está en [primera-beta.md](primera-beta.md).
 
 | Pieza | Dónde | Cuenta |
 |---|---|---|
 | Web | Render, plan gratuito, Fráncfort | La secundaria |
 | Datos | Supabase, plan gratuito, Fráncfort | La secundaria |
 | Emails y permisos | Google Cloud | La secundaria |
-| Código y copias cifradas | GitHub, repositorio privado | La personal |
+| Código y copias cifradas | GitHub: código público, copias en un repositorio privado | La personal |
 
 Ni Render ni Supabase deberían pedir una tarjeta. Si lo hacen, para ahí.
 
@@ -16,7 +16,7 @@ Ni Render ni Supabase deberían pedir una tarjeta. Si lo hacen, para ahí.
 - **Enviar una invitación o un traspaso:** por WhatsApp o email. Desde el navegador de Instagram, Google no deja entrar.
 - **Invitar a un productor:** en `/admin`, con la cuenta de `EMAIL_ADMIN`. El enlace dura 30 días, vale una vez y solo se enseña al crearlo.
 - **Traspasar un estudio a su dueño:** en `/admin`, despliega **Traspasar a otra persona** en ese estudio y envíale el enlace. Entra con su Google, acepta y se lo queda. Después conecta su calendario.
-- **Publicar un cambio:** subirlo a `main`. GitHub pasa las pruebas y, si salen bien, Render lo publica. Entre todo, unos 20 minutos.
+- **Publicar un cambio:** abrir un pull request y, con las pruebas en verde, unirlo a `main`. GitHub las vuelve a pasar y, si salen bien, Render lo publica. Entre todo, unos 20 minutos. Los pasos, en [CONTRIBUTING.md](../CONTRIBUTING.md).
 - **Publicar con urgencia:** en Render, **Manual Deploy > Deploy latest commit**. No espera a las pruebas.
 - **Volver atrás:** en Render, **Events > Rollback**. Si el cambio tocaba los datos, además hay que recuperar la copia.
 - **Cuánto queda del plan gratuito:**
