@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 DPStudio: reservas para productores musicales. Cada estudio tiene su página (`/[estudio]`), el cliente pide un hueco y el productor decide desde `/panel`. Qué hace y por qué: `docs/definicion-producto.md`.
 
-**Todo va en español:** identificadores, comentarios, textos de la web, documentación y mensajes de commit (una frase que cuenta el resultado, p. ej. «El freno por conexión solo se fía de la IP que pone Cloudflare»).
+**Todo va en español:** identificadores, comentarios, textos de la web, documentación y mensajes de commit (Conventional Commits, `tipo: descripción`, p. ej. «fix: el freno por conexión solo se fía de la IP de Cloudflare»).
 
 ## Comandos
 
@@ -24,11 +24,13 @@ DPStudio: reservas para productores musicales. Cada estudio tiene su página (`/
 | `pnpm prototipo` | Abre la web local a internet un rato con cloudflared. Pasos en `docs/sesion-de-prueba.md` |
 | `pnpm copia` / `pnpm restaurar <archivo>` / `pnpm claves-copia` | Copias cifradas de la base publicada. Pasos en `docs/beta.md` |
 
-CI (`.github/workflows/pruebas.yml`) pasa `tipos`, `lint`, `test` con Postgres y `build` en cada subida; el recorrido solo en `main` y `release-1`.
+CI (`.github/workflows/pruebas.yml`) pasa `tipos`, `lint`, `test` con Postgres, `build` y el recorrido en cada pull request y en `main` y `release-1`. `titulo.yml` comprueba el título del pull request.
 
 ## Publicar
 
-**Subir a `main` es publicar para clientes reales**: Render (`render.yaml`) despliega solo cuando las pruebas de GitHub salen bien. No subas a `main` sin el OK explícito del usuario. Las acciones de GitHub van fijadas por SHA con la versión en un comentario: al actualizarlas, cambia los dos. Operación diaria, límites del plan gratuito y vuelta atrás: `docs/beta.md`.
+Se trabaja con GitHub Flow: rama corta, pull request y squash a `main`. El ciclo completo, los nombres y las versiones, en `CONTRIBUTING.md`.
+
+**Unir a `main` es publicar para clientes reales**: Render (`render.yaml`) despliega solo cuando las pruebas de GitHub salen bien. No unas un pull request ni subas a `main` sin el OK explícito del usuario. Antes de pedirlo, pasa `/code-review`, y `/security-review` si toca accesos o datos. Las acciones de GitHub van fijadas por SHA con la versión en un comentario: al actualizarlas, cambia los dos. Operación diaria, límites del plan gratuito y vuelta atrás: `docs/beta.md`.
 
 **El repositorio es público.** Nunca subas claves, `.env*`, copias ni datos reales (emails, teléfonos o Instagram de clientes): en pruebas y ejemplos, dominios `.test`. Las copias cifradas las hace el repositorio privado `dpstudio-copias`, que descarga `main` de este. Las skills de `.claude/skills/` son de terceros y solo viven en local.
 
