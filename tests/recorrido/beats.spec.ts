@@ -120,7 +120,7 @@ test("los beats se filtran y se ordenan por tag, y el filtro va en el enlace", a
 
   await page.goto(`${PAGINA}/beats`);
   const tags = page.getByRole("group", { name: "Tag" });
-  await expect(tags.getByRole("button")).toHaveText(["Todos 3", "Trap 1", "Dancehall 1", "Otros 1"]);
+  await expect(tags.getByRole("button")).toHaveText(["Todos 3", "Trap 1", "Dancehall 1"]);
   const titulos = page.locator(".beat-titulo");
 
   await tags.getByRole("button", { name: "Dancehall" }).click();
@@ -136,20 +136,20 @@ test("los beats se filtran y se ordenan por tag, y el filtro va en el enlace", a
   await expect(titulos).toHaveCount(3);
   await expect(tags.getByRole("button", { name: "Todos" })).toHaveAttribute("aria-pressed", "true");
 
-  // Por tag: Trap, Dancehall y Otros, en el orden de la lista.
+  // Por tag: Trap, Dancehall y, al final, el que no tiene tag.
   await page.getByRole("button", { name: "Por tag" }).click();
   await expect(titulos).toHaveText(["Noche Trap", "Mañana Dancehall", "Tarde"]);
 
   // Lo que suena sigue sonando aunque el filtro lo deje fuera, y «Siguiente» sigue la lista que se ve.
   await page.getByRole("button", { name: "Escuchar Noche Trap" }).click();
   await suena(page);
-  await tags.getByRole("button", { name: "Otros" }).click();
-  await expect(titulos).toHaveText(["Tarde"]);
+  await tags.getByRole("button", { name: "Dancehall" }).click();
+  await expect(titulos).toHaveText(["Mañana Dancehall"]);
   const reproductor = page.getByRole("region", { name: "Reproductor" });
   await expect(reproductor).toContainText("Noche Trap");
   await expect(reproductor.getByRole("button", { name: "Anterior" })).toBeDisabled();
   await reproductor.getByRole("button", { name: "Siguiente" }).click();
-  await expect(reproductor).toContainText("Tarde");
+  await expect(reproductor).toContainText("Mañana Dancehall");
   await suena(page);
 
   // Los chips caben y se deslizan en un móvil estrecho.

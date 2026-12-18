@@ -44,7 +44,8 @@ export function Reproductor({ beats, estudio, tagInicial, directo, puente }: Pro
   const tags = ORDEN_DE_TAGS.map((t) => [t, beats.filter((b) => b.tag === t).length] as const).filter(([, n]) => n > 0);
   // Un tag que ya no tiene beats (el enlace es viejo) no filtra nada.
   const filtro = tag && tags.some(([t]) => t === tag) ? tag : null;
-  const delTag = (t: string) => ORDEN_DE_TAGS.indexOf(t);
+  // Los que no tienen tag, al final.
+  const delTag = (t: string | null) => (t === null ? ORDEN_DE_TAGS.length : ORDEN_DE_TAGS.indexOf(t));
   const lista = (filtro ? beats.filter((b) => b.tag === filtro) : [...beats]).sort(
     orden === "tempo"
       ? (a, b) => (a.bpm ?? 999) - (b.bpm ?? 999) || b.orden - a.orden
@@ -165,7 +166,7 @@ export function Reproductor({ beats, estudio, tagInicial, directo, puente }: Pro
                   <strong className="beat-titulo">{b.titulo}</strong>
                   <span className="beat-datos">
                     {b.tono && <span>{b.tono}</span>}
-                    <span>{b.tag}</span>
+                    {b.tag && <span>{b.tag}</span>}
                     {b.nuevo && <span className="beat-nuevo">Nuevo</span>}
                   </span>
                 </span>
