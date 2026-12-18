@@ -80,6 +80,10 @@ Los datos se guardan en `.datos/`. Para empezar de cero, usa el botón del final
 | `pnpm recorrido` | El recorrido completo en Edge. Cierra antes `pnpm dev` |
 | `pnpm tipos` y `pnpm lint` | Tipos y estilo del código |
 
+## Cómo se trabaja
+
+Con GitHub Flow: cada cambio va en una rama corta y entra en `main` por pull request, con las pruebas en verde y un commit en formato Conventional Commits. Publicar es unir. Los pasos, en [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Cada dato, de su estudio
 
 Es la regla más importante del código. Cada fila de `ajustes` es un estudio, y casi todas las tablas llevan `estudio_id`.

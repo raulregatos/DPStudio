@@ -1,0 +1,31 @@
+# El título del pull request es el mensaje del commit que entra en main (squash): tiene que cumplir Conventional Commits.
+# Las reglas, en CONTRIBUTING.md.
+name: Título
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+permissions: {}
+concurrency:
+  group: titulo-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  titulo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Comprobar el título
+        env:
+          # Por variable de entorno: el título lo escribe quien abre el pull request y no puede acabar dentro del código.
+          TITULO: ${{ github.event.pull_request.title }}
+          LC_ALL: C.UTF-8
+        run: |
+          titulo=${TITULO% \[skip render\]}
+          forma='^(feat|fix|docs|refactor|test|perf|ci|build|chore|revert)(\([^()]+\))?!?: [^ ].*$'
+          if ! [[ $titulo =~ $forma ]]; then
+            echo "::error::El título no sigue «tipo: descripción». Tipos: feat, fix, docs, refactor, test, perf, ci, build, chore y revert."
+            exit 1
+          fi
+          if (( ${#titulo} > 72 )); then
+            echo "::error::El título tiene ${#titulo} caracteres. El máximo son 72."
+            exit 1
+          fi

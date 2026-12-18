@@ -52,13 +52,11 @@ Si falta algo, se retrasa.
 
 ## La pestaña de beats
 
-Está construida y probada en la rama `beats`, sin publicar. El productor la vio el 17 de diciembre y pidió **tags** (filtrar y ordenar, con un solo tag por beat leído del nombre del archivo) y ver cómo se lee cada archivo en Ajustes; por eso se publica **durante la beta**, antes de que empiece a usarse en Año Nuevo, y no al final. Para publicarla:
+Publicada el 18 de diciembre, durante la beta y no al final: el productor pidió tags y ver cómo se lee cada archivo, y quería probarlos antes de Año Nuevo. Probada en un iPhone, dentro de Instagram: suena bien.
 
-1. Crea la clave de API con los pasos de [beta.md](beta.md#beats-desde-google-drive), ponla en Render y guarda.
-2. Une la rama a `main`. Añade un campo a la base de datos, que se crea solo al arrancar. La versión anterior sigue funcionando con él, así que se puede volver atrás.
-3. Abre la pestaña de un estudio **en un iPhone, dentro de Instagram**, y escucha dos beats seguidos. Es lo único que no se ha podido probar sin publicar.
-4. Con el productor, cierra la lista de tags (`TAGS` en `src/dominio/beats.ts`) y repasa en Ajustes > **Cómo se leen tus beats** los archivos que salen sin tag.
-5. Cada productor pega su carpeta en **Ajustes**. Si su enlace de la portada ya apuntaba a esa carpeta, lleva solo a la pestaña.
+- **Cada productor** pega su carpeta de Drive en **Ajustes**. Si el enlace de su portada ya apuntaba a esa carpeta, lleva solo a la pestaña.
+- **El tag sale solo del nombre del archivo.** Es uno por beat, de la lista de `TAGS` en `src/dominio/beats.ts`, y si el nombre no dice ninguno, el beat no lleva tag. Sirve «Trap 140 Am @usuario» y «TÍTULO (140 Fm, Trap) @usuario». En Ajustes, **Cómo se leen tus beats** enseña qué se lee de cada archivo.
+- **Pendiente:** cerrar con el productor la lista de tags. Sin el estilo en el nombre no hay chip: en Mayo, 31 de 35 beats no lo dicen.
 
 ## Cómo termina
 

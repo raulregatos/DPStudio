@@ -244,7 +244,7 @@ src/
 - **A4:** la tarea periódica recibe por parámetro lo que necesita de `conexion`.
 - **`docs/arquitectura.md`** recoge este apartado, con el recorrido de «pedir hora». Cada carpeta lleva una línea en el README.
 
-**Cuándo:** en los primeros commits de `release-1`, a principios de enero, antes de 2.1 y 2.7, que de todas formas reescriben `avisos.ts` y `reservas.ts`. En la beta no, para no mover archivos en `main`. Los arreglos de `main` posteriores habrá que traerlos a mano. **Coste:** medio. Casi todo es mover archivos e imports; las pruebas actuales lo protegen.
+**Cuándo:** en los primeros pull requests de `release-1`, a principios de enero, antes de 2.1 y 2.7, que de todas formas reescriben `avisos.ts` y `reservas.ts`. En la beta no, para no mover archivos en `main`. Los arreglos de `main` posteriores se traen con `git merge`. **Coste:** medio. Casi todo es mover archivos e imports; las pruebas actuales lo protegen.
 
 ## Estructura de datos y servicios: qué cambiar aunque cueste y qué no
 
@@ -269,7 +269,7 @@ src/
 - **Dejar Render y Supabase gratis**: lo decidiste; el riesgo queda anotado abajo.
 
 ### Fase 2: rama `release-1` (enero; se publica después de la beta)
-Sale de `beats`, que ya contiene `main`. Cada arreglo de `main` se trae a `release-1`. Regla: **en `main` no se crean migraciones** hasta unir las ramas (#2).
+Sale de `main` y es temporal: recibe pull requests pequeños, cada arreglo de `main` se trae con `git merge` y al acabar la beta se une con un merge normal ([CONTRIBUTING.md](../CONTRIBUTING.md)). Regla: **en `main` no se crean migraciones** hasta unir las ramas (#2).
 
 **2.0 Ordenar las capas (A1-A8):** lo primero de la rama, según «Estructura propuesta». Sin cambiar el comportamiento: las pruebas tienen que seguir en verde sin tocarlas, salvo las rutas de los imports.
 
