@@ -23,7 +23,7 @@ issue ─► rama corta ─► commits ─► pull request ─► pruebas ─►
    ```
 5. **Pruebas:** `pruebas` y `titulo` tienen que salir en verde. La rama debe estar al día con `main`.
 6. **Revisión:** nadie más aprueba, así que se relee el cambio entero antes de unir (`/code-review` en Claude Code, y `/security-review` si toca accesos o datos).
-7. **Unir con squash.** La rama se borra sola. En local:
+7. **Unir con squash.** En `main` queda un commit con el título del pull request, y la rama se borra sola. En local:
    ```bash
    git switch main
    git pull
@@ -36,7 +36,7 @@ Cada pull request hace **una sola cosa** y es pequeño: se revisa y se deshace m
 
 Ramas: `tipo/descripcion-corta`, en minúsculas y sin tildes. Por ejemplo, `feat/borrar-artista`.
 
-Commits y títulos de pull request: [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/), con la descripción en español y 72 caracteres como máximo. El porqué va en el cuerpo.
+Commits y títulos de pull request: [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/), con la descripción en español y 72 caracteres como máximo. El porqué va en la descripción del pull request.
 
 ```
 fix: el freno por conexión solo se fía de la IP de Cloudflare
@@ -56,7 +56,7 @@ feat(beats): los beats se filtran por tag
 | `chore` | Lo demás |
 | `revert` | Deshacer un cambio |
 
-Si el pull request no cambia la web (documentación, por ejemplo), su título termina en `[skip render]` y Render no publica.
+Si el pull request no cambia la web (documentación, por ejemplo), su título termina en `[skip render]` y Render no publica. La marca va solo en el título del pull request.
 
 ## Versiones
 
@@ -75,7 +75,7 @@ Si el pull request no cambia la web (documentación, por ejemplo), su título te
 ## Si algo sale mal
 
 1. En Render, **Events > Rollback**: vuelve la versión anterior. Después, comprueba que **Auto-Deploy** sigue activado.
-2. En GitHub, se arregla por el mismo camino: un pull request `fix:` o `revert:` (`git revert <commit>` en una rama).
+2. En GitHub, se arregla por el mismo camino: un pull request `fix:` o `revert:` (`git revert <commit>` en una rama). El título que proponen GitHub y Git, `Revert "..."`, no pasa la comprobación: cámbialo a `revert: ...`.
 
 Si el cambio tocaba los datos, además hay que recuperar la copia ([docs/beta.md](docs/beta.md)). Una migración ya publicada no se borra: se corrige con otra.
 
