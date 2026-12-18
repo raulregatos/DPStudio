@@ -53,25 +53,50 @@ function tonoLimpio(t: string) {
   return letra.toUpperCase() + alteracion + (/^(m|min|menor)$/i.test(modo) ? "m" : "");
 }
 
-export function leerBeat(archivo: string): DatosDeBeat {
-  const sinExtension = archivo.replace(/\.[a-z0-9]{2,4}$/i, "");
-  const palabras = sinExtension
-    .replaceAll("_", " ")
-    .replace(/@\S+/g, " ")
-    .replace(/\b(\d{2,3})\s*bpm\b/gi, "$1")
-    .replace(/\b(demo|432hz|bpm)\b/gi, " ")
-    .split(/\s+/)
-    // Los guiones y barras sueltos solo separaban.
-    .filter((p) => p && !/^[-–—|·.,:;]+$/.test(p));
-  // El tempo es el último número entre 60 y 200. La tonalidad va justo detrás; delante solo si no es una letra suelta,
-  // que puede ser parte del título.
+/** Las palabras del nombre, sin lo que solo ensucia: guiones bajos, @usuarios, «BPM», «Demo», los Hz y los paréntesis. */
+function palabrasDe(texto: string) {
+  return (
+    texto
+      .replaceAll("_", " ")
+      .replace(/@\S+/g, " ")
+      // «141,5BPM» es 142; «123BPM» y «123 BPM» son 123.
+      .replace(/\b(\d{2,3})[.,](\d)\s*bpm\b/gi, (_, a, b) => String(Math.round(Number(`${a}.${b}`))))
+      .replace(/\b(\d{2,3})\s*bpm\b/gi, "$1")
+      .replace(/\b\d{3}\s*hz\b/gi, " ")
+      .replace(/\b(demo|bpm)\b/gi, " ")
+      .replace(/[()[\],]/g, " ")
+      .split(/\s+/)
+      // Los guiones y barras sueltos solo separaban.
+      .filter((p) => p && !/^[-–—|·.:;]+$/.test(p))
+  );
+}
+const esTempo = (p: string) => /^\d{2,3}$/.test(p) && Number(p) >= 60 && Number(p) <= 200;
+
+/** Dónde están el tempo y la tonalidad entre las palabras: el tempo es el último número entre 60 y 200. */
+function buscarTempoYTono(palabras: string[]) {
   let bpm = -1;
   palabras.forEach((p, i) => {
-    if (/^\d{2,3}$/.test(p) && Number(p) >= 60 && Number(p) <= 200) bpm = i;
+    if (esTempo(p)) bpm = i;
   });
   const esTono = (i: number) => i >= 0 && i < palabras.length && (TONO.test(palabras[i]) || DOS_TONOS.test(palabras[i]));
+  // La tonalidad va justo detrás; delante solo si no es una letra suelta, que puede ser parte del título.
   const tono = bpm < 0 ? -1 : [bpm + 1, bpm + 2, bpm - 1].find((i) => esTono(i) && (i > bpm || palabras[i].length > 1)) ?? -1;
-  const titulo = palabras.filter((_, i) => i !== bpm && i !== tono).join(" ");
+  return { bpm, tono };
+}
+
+/**
+ * Dos maneras de nombrar: «Trap 140 Am @usuario», con todo suelto, y «TÍTULO (140 Am, Trap) @usuario», con los datos entre
+ * paréntesis. En la segunda, el título es lo de fuera y el tempo y la tonalidad se buscan solo dentro.
+ */
+export function leerBeat(archivo: string): DatosDeBeat {
+  const sinExtension = archivo.replace(/\.[a-z0-9]{2,4}$/i, "");
+  const grupo = sinExtension.match(/[(\[]([^)\]]*)[)\]]/);
+  const dentro = grupo ? palabrasDe(grupo[1]) : [];
+  const conDatos = dentro.some(esTempo);
+  const fuera = palabrasDe(conDatos ? sinExtension.replace(grupo![0], " ") : sinExtension);
+  const palabras = conDatos ? dentro : fuera;
+  const { bpm, tono } = buscarTempoYTono(palabras);
+  const titulo = (conDatos ? fuera : fuera.filter((_, i) => i !== bpm && i !== tono)).join(" ");
   return {
     titulo: titulo || sinExtension.trim() || archivo,
     bpm: bpm >= 0 ? Number(palabras[bpm]) : null,
