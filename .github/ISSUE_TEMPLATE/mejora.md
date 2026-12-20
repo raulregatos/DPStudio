@@ -5,7 +5,7 @@ title: "feat: "
 labels: enhancement
 ---
 
-<!-- El repositorio es público: no pongas datos de clientes. -->
+<!-- El repositorio puede volver a ser público: no pongas datos de clientes. -->
 
 ## Qué se quiere
 

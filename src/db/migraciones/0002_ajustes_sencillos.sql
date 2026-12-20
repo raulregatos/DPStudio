@@ -15,7 +15,7 @@ ALTER TABLE "ajustes" ADD COLUMN "enlace_url" text DEFAULT '' NOT NULL;--> state
 -- Desde aquí, solo cambia algo si ya había un estudio: conserva la foto y el enlace que estaban escritos en el código.
 UPDATE "ajustes" SET
 	"enlace_texto" = 'Catálogo de beats',
-	"enlace_url" = 'https://ejemplo.test/beats',
+	"enlace_url" = '',
 	"usa_senal" = "instrucciones_senal" NOT LIKE 'Durante las pruebas%' AND "instrucciones_senal" NOT LIKE '%600 000 000%';
 --> statement-breakpoint
 INSERT INTO "portada" ("id", "tipo", "datos", "ancho", "alto", "version")

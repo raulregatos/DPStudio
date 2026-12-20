@@ -7,7 +7,7 @@ Una web para varios productores, siempre encendida. Cuesta 0 € y se actualiza 
 | Web | Render, plan gratuito, Fráncfort | La secundaria |
 | Datos | Supabase, plan gratuito, Fráncfort | La secundaria |
 | Emails y permisos | Google Cloud | La secundaria |
-| Código y copias cifradas | GitHub: código público, copias en un repositorio privado | La personal |
+| Código y copias cifradas | GitHub, en dos repositorios privados | La personal |
 
 Ni Render ni Supabase deberían pedir una tarjeta. Si lo hacen, para ahí.
 
@@ -25,6 +25,7 @@ Ni Render ni Supabase deberían pedir una tarjeta. Si lo hacen, para ahí.
 |---|---|---|
 | 500 emails al día | `/admin`. Te llega un aviso a los 400 | A los 450 nadie puede pedir hora hasta que baje. Las confirmaciones siguen saliendo |
 | 5 GB de salida al mes, unas 9.000 visitas nuevas | Render, **Billing** | Render apaga la web hasta el mes siguiente |
+| 2.000 minutos de pruebas al mes, mientras `DPStudio` sea privado | GitHub, **Settings > Billing** | Se paran las pruebas, las copias y las publicaciones hasta el mes siguiente |
 | 500 MB de datos | Supabase, **Usage** | Con 50 estudios y 2.000 reservas ocupa 11 MB |
 | 100 personas sin verificar | Google, **Público** | Nadie nuevo puede conectar. Se quita con la verificación: [cambio.md](cambio.md) |
 
@@ -39,9 +40,10 @@ El plan gratuito de Supabase no hace copias. GitHub hace una cada 6 horas, cifra
    ```
 
    Enseña la pública y deja la privada en `.datos/clave-privada-copias.txt`. **Guárdala en tu gestor de contraseñas y borra el archivo.** Sin ella, las copias no se pueden abrir.
-2. En GitHub, abre el repositorio **privado** `dpstudio-copias` (no `DPStudio`, que es público) y ve a **Settings > Secrets and variables > Actions**. Con **New repository secret**, añade:
+2. En GitHub, abre el repositorio **privado** `dpstudio-copias` (no `DPStudio`, que es el del código) y ve a **Settings > Secrets and variables > Actions**. Con **New repository secret**, añade:
    - `COPIA_CLAVE_PUBLICA`: la pública.
    - `DATABASE_URL`: la misma que en Render.
+   - `CLAVE_DPSTUDIO`: la parte privada de una clave de despliegue **de solo lectura** de `DPStudio` (**Settings > Deploy keys**). Hace falta mientras `DPStudio` sea privado.
 3. En `dpstudio-copias`, **Actions > Copia de seguridad**, pulsa **Run workflow**. Debe acabar en verde. La tarea descarga el código de `main` de `DPStudio` y guarda la copia allí, en privado. Si alguna falla, GitHub te escribe.
 
 Además, haz una a mano antes de cada cambio que toque los datos. Esta no va cifrada: se queda en tu equipo, en `.datos/copias`.

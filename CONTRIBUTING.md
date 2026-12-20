@@ -89,4 +89,4 @@ La beta está congelada hasta el 31 de enero de 2027 y unir a `main` publica. Lo
 
 ## Lo que nunca se sube
 
-El repositorio es público: ni claves, ni `.env*`, ni copias, ni datos reales de clientes. En pruebas y ejemplos, dominios `.test`. Tampoco en issues ni pull requests.
+El repositorio es privado por ahora, pero volverá a ser público, y lo que entra se queda en el historial: ni claves, ni `.env*`, ni copias, ni enlaces de Drive de los productores, ni datos reales de clientes. En pruebas y ejemplos, dominios `.test`. Tampoco en issues ni pull requests.
