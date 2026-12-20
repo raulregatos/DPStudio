@@ -7,7 +7,7 @@ Actualizado el 14 de diciembre de 2026. Lo técnico está construido: varios est
 | Qué | Quién | Cuándo |
 |---|---|---|
 | La [primera beta](primera-beta.md) con Manto y Mayo, sin fallos graves | Ellos | Hasta el 31 de enero |
-| Verificación de Google | Tú, con [estos pasos](cambio.md#6-pedir-la-verificación-a-google) | Durante la beta |
+| Verificación de Google | Tú, con [estos pasos](cambio.md#6-pedir-la-verificación-a-google) | Aparcada: antes de invitar a productores desconocidos |
 | Revisión legal de condiciones, contrato de datos y privacidad | Un profesional | Antes de pasar de gente de confianza |
 | Decidir si se abre sin invitación | Tú | Al final |
 
