@@ -44,14 +44,14 @@ test("una sesión por bloque con mezcla y máster: el cliente ve el total y el p
   // El cliente: Producción se puede pedir de 1 hora; Grabación, no menos de 2.
   await page.goto(PAGINA);
   await expect(page.locator(".tipos")).toContainText(/2 h por 50\s€ · \+15\s€\/h/);
-  // Se ve antes de elegir la hora y solo en su sesión; en las demás, una línea dice que existe.
+  // Se ve antes de elegir la hora, y solo en su sesión mientras está elegida.
   const mezcla = page.locator(".tipos").getByRole("checkbox", { name: /Mezcla y máster/ });
   await expect(mezcla).toBeVisible();
   await mezcla.check();
   await expect(page.locator(".tipo-sesion").first()).toContainText(/Grabación \+ Mezcla y máster\s*2 h por 100\s€/);
   await page.locator(".tipos label", { hasText: "Producción" }).click();
   await expect(mezcla).toHaveCount(0);
-  await expect(page.locator(".tipos")).toContainText("Se puede añadir mezcla y máster");
+  await expect(page.locator(".tipos")).not.toContainText("Mezcla y máster");
   await expect(page.getByText("¿Solo quieres mezcla y máster?")).toHaveCount(0);
   await page.getByRole("button", { name: "Una hora menos" }).click();
   await expect(duracion(page)).toHaveText("1 hora");
