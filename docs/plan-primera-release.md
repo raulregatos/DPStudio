@@ -80,7 +80,7 @@ El plan del 16 de diciembre (`docs/plan-primera-release.md`) daba por hecho que 
 3. **Bandeja de emails mínima (2.1).**
 4. **Borrar a un artista (2.2).**
 5. **Beats (2.8):** tope de tráfico, clave de Drive en un proyecto aparte y una prueba en un iPhone real dentro de Instagram.
-6. **Repositorio público** (hecho el 16 de diciembre y **deshecho el 20**: el historial tiene el enlace de una carpeta de Drive. Para volver a publicarlo hace falta un repositorio nuevo con el historial limpio, porque los pull requests guardan lo antiguo):
+6. **Repositorio público** (hecho el 16 de diciembre; el 20 se pasó a un repositorio nuevo con el historial limpio, y el anterior quedó privado como `DPStudio-antiguo`):
    - Historial revisado: no hay claves ni datos reales. Los commits antiguos conservan el email personal del autor; los nuevos usan el `noreply`.
    - Las copias se hacen en el repositorio privado `dpstudio-copias`.
    - Sin licencia: se puede ver, pero no reutilizar.
