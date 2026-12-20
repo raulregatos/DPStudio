@@ -1,5 +1,5 @@
 # Pasa las pruebas en cada pull request, antes de unir, y otra vez en main y release-1. En main, Render no publica hasta que salen bien.
-# Con el repositorio en privado gastan de los 2.000 minutos gratis al mes: unos 10 por cada pasada.
+# En un repositorio público no gastan minutos del plan, así que el recorrido completo va siempre.
 # Las acciones van fijadas por su commit: una etiqueta se puede mover, un commit no. Al actualizarlas, cambia los dos.
 name: Pruebas
 on:

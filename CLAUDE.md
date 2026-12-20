@@ -32,7 +32,7 @@ Se trabaja con GitHub Flow: rama corta, pull request y squash a `main`. El ciclo
 
 **Unir a `main` es publicar para clientes reales**: Render (`render.yaml`) despliega solo cuando las pruebas de GitHub salen bien. No unas un pull request ni subas a `main` sin el OK explícito del usuario. Antes de pedirlo, pasa `/code-review`, y `/security-review` si toca accesos o datos. Las acciones de GitHub van fijadas por SHA con la versión en un comentario: al actualizarlas, cambia los dos. Operación diaria, límites del plan gratuito y vuelta atrás: `docs/beta.md`.
 
-**El repositorio es privado desde el 20 de diciembre de 2026, pero trátalo como público:** volverá a serlo. No cambies su visibilidad: el historial tiene un enlace real de Drive. Nunca subas claves, `.env*`, copias, enlaces de Drive de los productores ni datos reales (emails, teléfonos o Instagram de clientes): en pruebas y ejemplos, dominios `.test`. Las copias cifradas las hace el repositorio privado `dpstudio-copias`, que descarga `main` de este con una clave de solo lectura. Las skills de `.claude/skills/` son de terceros y solo viven en local.
+**El repositorio es público.** Nunca subas claves, `.env*`, copias, enlaces de Drive de los productores ni datos reales (emails, teléfonos o Instagram de clientes): en pruebas y ejemplos, dominios `.test`. Las copias cifradas las hace el repositorio privado `dpstudio-copias`, que descarga `main` de este con una clave de solo lectura. `DPStudio-antiguo` es privado y se queda así: su historial no está limpio. Las skills de `.claude/skills/` son de terceros y solo viven en local.
 
 ## Tres modos de ejecución (`src/servicios/contexto.ts`)
 
