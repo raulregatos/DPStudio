@@ -45,10 +45,14 @@ export async function elegirHora(page: Page, hora: string) {
   throw new Error(`No se llega a las ${hora}`);
 }
 
+/** Ninguna sale marcada: elige la primera de la lista. */
+export const elegirSesion = (page: Page) => page.locator(".tipo-sesion").first().click();
+
 /** Pide la sesión a partir del día `saltar` de los que tienen hueco. */
 export async function pedir(page: Page, nombre: string, saltar = 8) {
   const email = `${nombre.toLowerCase()}@cliente.test`;
   await page.goto(PAGINA);
+  await elegirSesion(page);
   await elegirDia(page, saltar);
   await elegirHora(page, "16:00");
   await page.getByRole("button", { name: "Continuar" }).click();

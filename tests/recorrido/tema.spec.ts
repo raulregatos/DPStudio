@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { entrar, pulsarEnDev, PAGINA } from "./ayudas";
+import { elegirSesion, entrar, pulsarEnDev, PAGINA } from "./ayudas";
 
 const fondo = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 const CLARO = "rgb(255, 255, 255)";
@@ -46,6 +46,7 @@ test("en oscuro, los textos se leen", async ({ page, context, baseURL }) => {
       return malos;
     });
   expect(await flojos()).toEqual([]);
+  await elegirSesion(page);
   await page.getByRole("button", { name: "Empezar después" }).click();
   await page.getByRole("button", { name: "Continuar" }).click();
   expect(await flojos()).toEqual([]);

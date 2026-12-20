@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { codigo, elegirDia, elegirHora, enLista, entrar, mensaje, PAGINA, PRODUCTOR, pulsarEnDev, rellenar, titulo } from "./ayudas";
+import { codigo, elegirDia, elegirHora, elegirSesion, enLista, entrar, mensaje, PAGINA, PRODUCTOR, pulsarEnDev, rellenar, titulo } from "./ayudas";
 
 const guardar = async (page: Page) => {
   await page.getByRole("button", { name: "Guardar cambios" }).click();
@@ -46,6 +46,23 @@ test("una sesión por bloque con mezcla y máster: el cliente ve el total y el p
   await expect(page.locator(".tipos")).toContainText(/2 h por 50\s€ · \+15\s€\/h/);
   // Se ve antes de elegir la hora, y solo en su sesión mientras está elegida.
   const mezcla = page.locator(".tipos").getByRole("checkbox", { name: /Mezcla y máster/ });
+  // Al entrar no hay ninguna marcada, y sin elegir una no se puede seguir.
+  const grabar = page.getByRole("radio", { name: /Grabación/ });
+  const seguir = page.getByRole("button", { name: "Continuar" });
+  await expect(page.locator(".tipo-sesion")).toHaveCount(2);
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(mezcla).toHaveCount(0);
+  await elegirDia(page);
+  await elegirHora(page, "16:00");
+  await expect(page.locator(".resumen")).toContainText("Sin elegir");
+  await seguir.click();
+  await expect(page.getByText("Elige qué sesión quieres.")).toBeVisible();
+  await expect(page.locator(".tipo-sesion").first()).toBeInViewport();
+  await expect(page.getByLabel("Nombre")).toHaveCount(0);
+  await page.locator(".tipos label", { hasText: "Grabación" }).click();
+  await expect(grabar).toBeChecked();
+  await expect(page.getByText("Elige qué sesión quieres.")).toHaveCount(0);
+  await expect(page.getByLabel("Hora", { exact: true })).toHaveText("16:00 a 18:00"); // No pierde la hora.
   await expect(mezcla).toBeVisible();
   await mezcla.check();
   await expect(page.locator(".tipo-sesion").first()).toContainText(/Grabación \+ Mezcla y máster\s*2 h por 100\s€/);
@@ -97,6 +114,7 @@ test("Ajustes y la página caben en un móvil pequeño con sesiones por bloque y
   await guardar(page);
   await page.goto(PAGINA);
   await expect(page.locator(".tipos")).toContainText("Grabación");
+  await elegirSesion(page);
   // Sin precio, la barra dice que falta sumarlo.
   await elegirDia(page);
   await elegirHora(page, "16:00");
