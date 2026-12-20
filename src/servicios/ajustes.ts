@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, eq, notInArray } from "drizzle-orm";
+import { and, asc, eq, isNotNull, notInArray } from "drizzle-orm";
 import { repetido } from "@/db";
 import { ajustes, codigosAcceso, extras, portada, tiposSesion } from "@/db/esquema";
 import { completarReglas, OPCIONES, problemasDeReglas, type Horario, type Regla } from "@/dominio/tipos";
@@ -73,18 +73,23 @@ function leerTiposDe(d: FormData, duracionMaxH: number): TipoLeido[] {
   });
 }
 
-/** Lo que se puede añadir al reservar. Sin precio: a consultar. */
-function leerExtrasDe(d: FormData) {
-  const [ids, nombres, precios] = columnas(d, ["extra_id", "extra_nombre", "extra_precio"]);
+/** Lo que se puede añadir a cada sesión. Sin precio: a consultar. */
+function leerExtrasDe(d: FormData, tipos: TipoLeido[]) {
+  const [ids, deSesion, nombres, precios] = columnas(d, ["extra_id", "extra_sesion", "extra_nombre", "extra_precio"]);
   const filas = ids.flatMap((id, i) => {
     const [nombre, precio] = [nombres[i] ?? "", precios[i] ?? ""];
     if (!nombre && !precio) return [];
     if (!esUuid(id)) throw new DatosNoValidos("Recarga la página y vuelve a intentarlo.");
-    if (!nombre) throw new DatosNoValidos("Extras: falta el nombre de uno.");
-    if (nombre.length > 60) throw new DatosNoValidos("Extras: el nombre es demasiado largo.");
-    return [{ id, nombre, precio: precio ? importe.parse(precio) : null, activo: true, orden: i + 1 }];
+    const tipo = tipos.find((s) => s.id === deSesion[i]);
+    // Su fila está, pero vacía: se le ha puesto un servicio antes que el nombre.
+    if (!tipo && deSesion[i] && d.getAll("sesion_id").includes(deSesion[i])) throw new DatosNoValidos("Sesiones: falta el nombre de una.");
+    if (!tipo) throw new DatosNoValidos("Recarga la página y vuelve a intentarlo.");
+    if (!nombre) throw new DatosNoValidos(`Sesiones: en «${tipo.nombre}», falta el nombre de un servicio.`);
+    if (nombre.length > 60) throw new DatosNoValidos(`Sesiones: en «${tipo.nombre}», el nombre de un servicio es demasiado largo.`);
+    return [{ id, tipoSesionId: tipo.id, nombre, precio: precio ? importe.parse(precio) : null, activo: true, orden: i + 1 }];
   });
-  if (filas.length > MAX_EXTRAS) throw new DatosNoValidos(`Extras: como mucho ${MAX_EXTRAS}.`);
+  for (const s of tipos)
+    if (filas.filter((e) => e.tipoSesionId === s.id).length > MAX_EXTRAS) throw new DatosNoValidos(`Sesiones: en «${s.nombre}», como mucho ${MAX_EXTRAS} servicios.`);
   return filas;
 }
 
@@ -136,8 +141,9 @@ export async function guardarAjustes(ctx: Ctx, d: FormData) {
     ...(d.has("beats_descargas_enviado") && { beatsDescargas: d.has("beats_descargas") }),
   };
   const tipos = leerTiposDe(d, reglas.duracionMaxH);
-  // Quien no ve la lista de extras (una versión antigua de la página) no la borra.
-  const nuevosExtras = d.has("extras_enviados") ? leerExtrasDe(d) : null;
+  // Una página abierta desde antes no dice de qué sesión es cada extra: mejor avisar que guardar sin ellos.
+  if (d.has("extras_enviados") && !d.has("extras_por_sesion")) throw new DatosNoValidos("Esta página ha cambiado. Recárgala y vuelve a intentarlo.");
+  const nuevosExtras = d.has("extras_por_sesion") ? leerExtrasDe(d, tipos) : null;
   const foto = await leerFoto(d);
 
   await ctx.db.transaction(async (tx) => {
@@ -155,7 +161,8 @@ export async function guardarAjustes(ctx: Ctx, d: FormData) {
     }
     if (nuevosExtras) {
       const idsExtras = nuevosExtras.map((e) => e.id);
-      await tx.delete(extras).where(and(delEstudio(ctx, extras), idsExtras.length ? notInArray(extras.id, idsExtras) : undefined));
+      // Los que no tienen sesión no salen en la página, así que no los ha quitado nadie.
+      await tx.delete(extras).where(and(delEstudio(ctx, extras), isNotNull(extras.tipoSesionId), idsExtras.length ? notInArray(extras.id, idsExtras) : undefined));
       for (const { id, ...e } of nuevosExtras) {
         const [guardado] = await tx
           .insert(extras)

@@ -104,7 +104,7 @@ export async function FichaReserva({
         </Link>
       )}
       <h1 className="mt-2">
-        {c.nombre}, {sesionConExtras(r.tipoNombre.toLowerCase(), r.extras)}
+        {c.nombre}, {sesionConExtras(r.tipoNombre, r.extras).toLowerCase()}
       </h1>
       <p className="mt-2 max-w-[60ch] text-tenue">{situacion(r, a)}</p>
     </div>

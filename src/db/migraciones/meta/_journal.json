@@ -50,6 +50,13 @@
       "when": 1797733120428,
       "tag": "0006_descargas",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797789502868,
+      "tag": "0007_servicios_por_sesion",
+      "breakpoints": true
     }
   ]
 }

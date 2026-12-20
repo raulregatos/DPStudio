@@ -18,7 +18,7 @@ Ni Render ni Supabase deberían pedir una tarjeta. Si lo hacen, para ahí.
 - **Traspasar un estudio a su dueño:** en `/admin`, despliega **Traspasar a otra persona** en ese estudio y envíale el enlace. Entra con su Google, acepta y se lo queda. Después conecta su calendario.
 - **Publicar un cambio:** abrir un pull request y, con las pruebas en verde, unirlo a `main`. GitHub las vuelve a pasar y, si salen bien, Render lo publica. Entre todo, unos 20 minutos. Los pasos, en [CONTRIBUTING.md](../CONTRIBUTING.md).
 - **Publicar con urgencia:** en Render, **Manual Deploy > Deploy latest commit**. No espera a las pruebas.
-- **Volver atrás:** en Render, **Events > Rollback**. Si el cambio tocaba los datos, además hay que recuperar la copia.
+- **Volver atrás:** en Render, **Events > Rollback**. Si el cambio tocaba los datos, además hay que recuperar la copia. Con los servicios de cada sesión (migración `0007`) no hace falta: la versión anterior funciona, pero enseña repetidos los servicios en los estudios con varias sesiones. Se arregla en el **SQL Editor** de Supabase, dejando solo los de la primera sesión: `delete from extras e using tipos_sesion t where t.id = e.tipo_sesion_id and exists (select 1 from tipos_sesion p where p.estudio_id = t.estudio_id and p.activo and (p.orden, p.id) < (t.orden, t.id));`. Al volver a publicar la versión nueva, cada productor tiene que repasar sus servicios.
 - **Cuánto queda del plan gratuito:**
 
 | Límite | Dónde mirarlo | Qué pasa al llegar |

@@ -50,8 +50,15 @@ export interface Sesion {
   precio: string;
   horas: string;
   bloque: string;
+  /** Lo que se le puede añadir, como mezcla y máster. */
+  extras: ExtraFila[];
 }
-const SESION_VACIA = { nombre: "", forma: "hora", precio: "", horas: "2", bloque: "" } as const;
+export interface ExtraFila {
+  id: string;
+  nombre: string;
+  precio: string;
+}
+const SESION_VACIA = { nombre: "", forma: "hora", precio: "", horas: "2", bloque: "", extras: [] } satisfies Omit<Sesion, "id">;
 
 /**
  * Cada sesión cobra por hora o por bloque («las primeras 2 h por 50 €, y cada hora más 15 €»). Todas las filas mandan
@@ -62,6 +69,8 @@ export function Sesiones({ iniciales }: { iniciales: Sesion[] }) {
   const cambiar = (id: string, forma: Sesion["forma"]) => setFilas(filas.map((f) => (f.id === id ? { ...f, forma } : f)));
   return (
     <div className="grid gap-4">
+      {/* Dice que esta página trae los extras de cada sesión: sin él, guardar no los toca. */}
+      <input type="hidden" name="extras_por_sesion" value="1" />
       {filas.map((s) => {
         const bloque = s.forma === "bloque";
         return (
@@ -111,6 +120,7 @@ export function Sesiones({ iniciales }: { iniciales: Sesion[] }) {
                 </label>
               </div>
             </div>
+            <Extras sesion={s.id} iniciales={s.extras} />
           </div>
         );
       })}
@@ -125,34 +135,28 @@ export function Sesiones({ iniciales }: { iniciales: Sesion[] }) {
   );
 }
 
-export interface ExtraFila {
-  id: string;
-  nombre: string;
-  precio: string;
-}
-/** Lo que se puede añadir al pedir una sesión, como mezcla y máster. */
-export function Extras({ iniciales }: { iniciales: ExtraFila[] }) {
+/** Lo que se puede añadir a una sesión al pedirla. Cada fila dice de cuál es. */
+function Extras({ sesion, iniciales }: { sesion: string; iniciales: ExtraFila[] }) {
   const [filas, setFilas] = useState(iniciales);
   return (
-    <div className="grid gap-3">
-      {/* Dice que esta página trae la lista: sin él, guardar no toca los extras. */}
-      <input type="hidden" name="extras_enviados" value="1" />
+    <div className="sesion-extras">
       {filas.length > 0 && (
-        <div className="sesiones-fila text-tenue" aria-hidden="true">
-          <span>Nombre</span>
-          <span>€</span>
+        <div className="sesiones-fila text-sm text-tenue" aria-hidden="true">
+          <span>Se puede añadir</span>
+          <span>Precio, €</span>
         </div>
       )}
       {filas.map((e) => (
-        <div key={e.id} className="sesiones-fila" role="group" aria-label={e.nombre || "Extra nuevo"}>
+        <div key={e.id} className="sesiones-fila">
           <input type="hidden" name="extra_id" value={e.id} />
-          <input className="campo" name="extra_nombre" aria-label="Nombre del extra" placeholder="Mezcla y máster" maxLength={60} defaultValue={e.nombre} />
-          <input className="campo tabular-nums" name="extra_precio" aria-label="Precio del extra en euros" inputMode="decimal" defaultValue={e.precio} />
+          <input type="hidden" name="extra_sesion" value={sesion} />
+          <input className="campo" name="extra_nombre" aria-label="Nombre del servicio" placeholder="Mezcla y máster" maxLength={60} defaultValue={e.nombre} />
+          <input className="campo tabular-nums" name="extra_precio" aria-label="Precio del servicio en euros" inputMode="decimal" defaultValue={e.precio} />
           <button
             type="button"
             data-cambia
             className="boton-icono"
-            aria-label={`Quitar ${e.nombre || "este extra"}`}
+            aria-label={`Quitar ${e.nombre || "este servicio"}`}
             onClick={() => setFilas(filas.filter((x) => x.id !== e.id))}
           >
             ×
@@ -164,7 +168,7 @@ export function Extras({ iniciales }: { iniciales: ExtraFila[] }) {
         className="enlace min-h-11 w-fit"
         onClick={() => setFilas([...filas, { id: crypto.randomUUID(), nombre: "", precio: "" }])}
       >
-        {filas.length > 0 ? "Añadir otro extra" : "Añadir un extra"}
+        {filas.length > 0 ? "Añadir otro servicio" : "Añadir un servicio"}
       </button>
     </div>
   );

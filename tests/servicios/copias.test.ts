@@ -74,3 +74,27 @@ it("al pasar a varios estudios, lo que había es del primero y no se pierde nada
   expect(nuevo.id).toBe(2);
   await expect(pg.query("insert into tipos_sesion (nombre) values ('suelta')")).rejects.toThrow("estudio_id");
 });
+
+it("al pasar los extras a cada sesión, todas conservan los de su estudio y ninguno cruza a otro", async () => {
+  const pg = new PGlite({ extensions: { btree_gist } });
+  for (const { tag } of diario.entries.slice(0, 7)) await pg.exec(migracion(tag));
+  await pg.exec(`
+    insert into ajustes (slug, estudio, productor, email_productor, instagram, direccion, instrucciones_senal, condiciones, reglas)
+      select s, s, '', s || '@x.test', '', '', '', '', '{}' from unnest(array['uno', 'dos', 'vacio']) with ordinality u(s, n) order by n;
+    insert into tipos_sesion (estudio_id, nombre, orden, activo) values (1, 'Rec', 1, true), (1, 'Beat', 2, true), (1, 'Vieja', 3, false), (2, 'Voces', 1, true);
+    insert into extras (estudio_id, nombre, precio, orden) values (1, 'Mix', 5000, 1), (1, 'Video', null, 2), (2, 'Master', 3000, 1), (3, 'Suelto', 100, 1);
+  `);
+  await pg.exec(migracion("0007_servicios_por_sesion"));
+  const { rows } = await pg.query(`
+    select a.slug, t.nombre as sesion, e.nombre, e.precio from extras e join ajustes a on a.id = e.estudio_id
+    left join tipos_sesion t on t.id = e.tipo_sesion_id order by a.id, t.orden, e.orden`);
+  expect(rows).toEqual([
+    { slug: "uno", sesion: "Rec", nombre: "Mix", precio: 5000 },
+    { slug: "uno", sesion: "Rec", nombre: "Video", precio: null },
+    { slug: "uno", sesion: "Beat", nombre: "Mix", precio: 5000 },
+    { slug: "uno", sesion: "Beat", nombre: "Video", precio: null },
+    { slug: "dos", sesion: "Voces", nombre: "Master", precio: 3000 },
+    // Sin sesiones no hay dónde ponerlo: se conserva y no se enseña.
+    { slug: "vacio", sesion: null, nombre: "Suelto", precio: 100 },
+  ]);
+});

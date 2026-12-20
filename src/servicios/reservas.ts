@@ -82,7 +82,7 @@ export interface DatosSolicitud {
   email: string;
   descripcion: string;
   codigo: string;
-  /** Los ids de los extras que añade, como mezcla y máster. */
+  /** Los ids de los extras de esa sesión que añade, como mezcla y máster. */
   extras?: string[];
 }
 
@@ -101,10 +101,10 @@ export async function solicitar(ctx: Ctx, d: DatosSolicitud): Promise<Reserva> {
     ? await ctx.db
         .select({ nombre: extras.nombre, precio: extras.precio })
         .from(extras)
-        .where(and(delEstudio(ctx, extras), eq(extras.activo, true), inArray(extras.id, pedidos)))
+        .where(and(delEstudio(ctx, extras), eq(extras.tipoSesionId, tipo.id), eq(extras.activo, true), inArray(extras.id, pedidos)))
         .orderBy(extras.orden)
     : [];
-  if (elegidos.length !== pedidos.length) throw new DatosNoValidos("Alguno de los extras ya no está disponible. Recarga la página.");
+  if (elegidos.length !== pedidos.length) throw new DatosNoValidos("Algo de lo que has añadido ya no está disponible en esa sesión. Recarga la página.");
 
   const codigoId = await comprobarCodigo(ctx, d.email, d.codigo);
 

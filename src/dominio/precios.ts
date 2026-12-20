@@ -43,19 +43,18 @@ export function precioTotal(t: Tarifa, minutos: number, extras: Extra[]): number
 export const precioReserva = (r: Tarifa & { inicio: Date; fin: Date; extras: Extra[] }) =>
   precioTotal(r, (r.fin.getTime() - r.inicio.getTime()) / 60_000, r.extras);
 
-/** «2 h por 50 € · +15 €/h» o «20 €/h». Vacío sin precio. */
-export function tarifaCorta(t: Tarifa): string {
-  if (esBloque(t)) return `${t.horasIncluidas} h por ${dinero(t.precioBloque)}${t.precioHora !== null ? ` · +${dinero(t.precioHora)}/h` : ""}`;
-  return t.precioHora === null ? "" : `${dinero(t.precioHora)}/h`;
+/**
+ * «2 h por 50 € · +15 €/h» o «20 €/h». Vacío sin precio. Lo que se añade se paga una vez: se suma al bloque
+ * («2 h por 100 € · +15 €/h»), y en las que van por hora sale aparte («20 €/h + 50 €»).
+ */
+export function tarifaCorta(t: Tarifa, extras: Extra[] = []): string {
+  const anadido = extras.reduce((s, e) => s + (e.precio ?? 0), 0);
+  if (esBloque(t)) return `${t.horasIncluidas} h por ${dinero(t.precioBloque + anadido)}${t.precioHora !== null ? ` · +${dinero(t.precioHora)}/h` : ""}`;
+  return t.precioHora === null ? "" : `${dinero(t.precioHora)}/h${anadido ? ` + ${dinero(anadido)}` : ""}`;
 }
 
-/** Dentro de una frase: «Mezcla y máster» va en minúscula; «DJ set», no. */
-export const enFrase = (nombre: string) => (/^\p{Lu}\p{Ll}/u.test(nombre) ? nombre.charAt(0).toLowerCase() + nombre.slice(1) : nombre);
+/** Dentro de una frase: «Mezcla y máster» va en minúscula; «DJ set» y «Mix&Master», como están. */
+export const enFrase = (nombre: string) => (/^\p{Lu}\P{Lu}+$/u.test(nombre) ? nombre.charAt(0).toLowerCase() + nombre.slice(1) : nombre);
 
-/** «Grabación, con mezcla y máster». Para el email, el panel y el calendario. */
-export function sesionConExtras(nombre: string, extras: Extra[]): string {
-  if (extras.length === 0) return nombre;
-  const nombres = extras.map((e) => enFrase(e.nombre));
-  const lista = nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`;
-  return `${nombre}, con ${lista}`;
-}
+/** «Grabación + Mezcla y máster». El título de la sesión en todas partes: la página, el email, el panel y el calendario. */
+export const sesionConExtras = (nombre: string, extras: Extra[]) => [nombre, ...extras.map((e) => e.nombre)].join(" + ");
