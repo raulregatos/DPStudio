@@ -195,7 +195,6 @@ export function Solicitud({ slug, tipos, contacto, productor, condiciones, cance
                 <input type="radio" name="tipo" className="sr-only" checked={suya} onChange={() => elegirTipo(t)} />
                 <span>{suya ? nombreSesion : t.nombre}</span>
                 {tarifa && <small>{tarifa}</small>}
-                {!suya && t.extras.length > 0 && <em>Se puede añadir {t.extras.map((e) => enFrase(e.nombre)).join(", ")}</em>}
               </label>
               {suya &&
                 t.extras.map((e) => (

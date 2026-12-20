@@ -572,13 +572,6 @@
     font-size: inherit;
     text-align: right;
   }
-  .tipos em {
-    grid-column: 1 / -1;
-    color: var(--color-tenue);
-    font-size: 0.8125rem;
-    font-style: normal;
-    letter-spacing: 0;
-  }
   .tipo-sesion:has(:checked) span {
     color: var(--color-rojo-letra);
     font-weight: 600;
