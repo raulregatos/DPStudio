@@ -104,7 +104,7 @@ Es la regla más importante del código. Cada fila de `ajustes` es un estudio, y
 
 ## Estado
 
-Beta cerrada con clientes reales del 17 de diciembre de 2026 al 31 de enero de 2027. Lo que falta para la primera versión (verificación de Google, textos legales, pestaña de beats y ordenar las capas del código) está en [docs/plan-primera-release.md](docs/plan-primera-release.md).
+Beta cerrada con clientes reales del 17 de diciembre de 2026 al 31 de enero de 2027. Lo que falta para la primera versión (tope de tráfico de los beats, ordenar las capas del código, emails con reintentos visibles y borrar a un artista) está en [docs/plan-primera-release.md](docs/plan-primera-release.md).
 
 ## Limitaciones conocidas
 

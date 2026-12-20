@@ -83,7 +83,7 @@ Si el cambio tocaba los datos, además hay que recuperar la copia ([docs/beta.md
 
 La beta está congelada hasta el 31 de enero de 2027 y unir a `main` publica. Lo de la release 1 se junta mientras tanto en `release-1`, una rama temporal:
 
-- Sale de `main` y recibe pull requests pequeños, con las mismas pruebas.
+- Se crea desde `main` al empezar el primer cambio de la release, y recibe pull requests pequeños, con las mismas pruebas.
 - Cada arreglo de `main` se trae con `git merge origin/main`, no copiándolo a mano.
 - Al acabar la beta se une a `main` con un **merge normal**, no con squash, y se borra.
 

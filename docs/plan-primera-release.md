@@ -1,5 +1,19 @@
 # Plan de la primera release de DPStudio (rehecho el 16 dic 2026 desde el negocio)
 
+## Cómo va (20 de diciembre de 2026)
+
+Esto manda sobre lo de abajo, que se conserva como se escribió.
+
+| Parte | Estado |
+|---|---|
+| Textos legales | Publicados el 17 de diciembre, con la opción A. Los productores se enteran por mensaje: la web no vuelve a pedir que acepten |
+| Verificación de Google | **Aparcada.** Solo hará falta si se abre la web a productores desconocidos. Ya no es condición para publicar la release |
+| Beats | Publicados el 18 de diciembre, con descargas desde el 20. Falta el tope de tráfico |
+| Servicios de cada sesión | Publicados el 20 de diciembre: lo pidieron los productores |
+| Repositorio público | Hecho |
+| Tope de tráfico de los beats, capas (2.0), emails (2.1) y borrar a un artista (2.2) | Por hacer. Conviene empezar por el tope: si se agota el tráfico del mes, Render apaga toda la web |
+| Rama `release-1` | Se crea al empezar el primero de esos bloques. En el repositorio actual todavía no existe |
+
 ## Contexto
 
 El plan del 16 de diciembre (`docs/plan-primera-release.md`) daba por hecho que DPStudio iba a crecer: frenos contra abusos, Resend, Turnstile, avisos de fallos, pruebas en varios navegadores y una revisión legal pagada. Antes de encargar esa revisión has querido aclarar qué buscas con el proyecto. Tus respuestas cambian bastante el alcance:
@@ -11,7 +25,7 @@ El plan del 16 de diciembre (`docs/plan-primera-release.md`) daba por hecho que 
 | Dinero | Solo el dominio. Sin abogado y sin servidores de pago |
 | Cobrar | En principio nunca; no se descarta en el futuro |
 | Parte legal | Primero quieres entender cómo funciona y qué opciones hay |
-| Verificación de Google | Sí, hay que hacerla |
+| Verificación de Google | Sí, hay que hacerla (aparcada el 20 de diciembre) |
 | Funciones | Los productores piden los beats. Cambiar la hora es idea tuya: se decide con lo que diga la beta |
 | Portfolio | Código limpio y ordenado, con el repositorio **público**. El producto en marcha, con dominio y más gente, solo si el proyecto avanza: de momento, no |
 | Fecha | Orientativa |
@@ -119,7 +133,7 @@ Si el tiempo no da, se cae por este orden: lo de «Según la beta», después el
   - Búsqueda en todo el historial de claves y datos personales.
   - Comprobar que `.env.local` y los datos de `.datos/` nunca se han subido.
   - Comprobar que las copias ya salen del repositorio privado.
-- Fin de la release: Google verificada, textos publicados y aceptados por los productores, y una reserva de principio a fin de cada productor desde su móvil.
+- Fin de la release: textos publicados y aceptados por los productores, y una reserva de principio a fin de cada productor desde su móvil.
 
 ---
 
