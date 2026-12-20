@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { desplegar, elegirDia, elegirHora, enLista, PRODUCTOR, abrirEmail, adelantar, codigo, entrar, mensaje, pedir, pulsarEnDev, rellenar, titulo, PAGINA } from "./ayudas";
+import { desplegar, elegirDia, elegirHora, elegirSesion, enLista, PRODUCTOR, abrirEmail, adelantar, codigo, entrar, mensaje, pedir, pulsarEnDev, rellenar, titulo, PAGINA } from "./ayudas";
 
 test.beforeEach(async ({ page }) => {
   await pulsarEnDev(page, "Vaciar los datos de prueba", "Todo vacío");
@@ -74,6 +74,7 @@ test("4. el productor no responde", async ({ page }) => {
 test("5. dos clientes quieren el mismo hueco", async ({ page, context }) => {
   // Eva llega hasta el código, pero Fina se adelanta.
   await page.goto(PAGINA);
+  await elegirSesion(page);
   await elegirDia(page);
   await elegirHora(page, "16:00");
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -152,6 +153,7 @@ test("8. con poca antelación se avisa antes de pedir", async ({ page }) => {
   await entrar(page);
   await antelacion("2 horas antes");
   await page.goto(PAGINA);
+  await elegirSesion(page);
   await page.getByRole("button", { name: /Próximo hueco libre/ }).click();
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByText("ya no podrás cancelarla desde la web")).toBeVisible();
@@ -170,6 +172,7 @@ test("8. con poca antelación se avisa antes de pedir", async ({ page }) => {
   await antelacion("1 día antes");
   // Con tiempo de sobra no se dice nada.
   await page.goto(PAGINA);
+  await elegirSesion(page);
   await elegirDia(page, 8);
   await elegirHora(page, "16:00");
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -180,6 +183,7 @@ test("8. con poca antelación se avisa antes de pedir", async ({ page }) => {
 test("el botón atrás vuelve al paso anterior sin perder nada", async ({ page }) => {
   await page.goto(PAGINA);
   await page.getByRole("main").getByRole("link", { name: "Reservar" }).click(); // Deja una entrada propia en el historial.
+  await elegirSesion(page);
   await elegirDia(page, 2);
   await elegirHora(page, "16:00");
   const hora = page.getByLabel("Hora", { exact: true });

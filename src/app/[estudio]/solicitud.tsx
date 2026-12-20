@@ -42,9 +42,11 @@ const VACIO = { nombre: "", instagram: "", email: "", descripcion: "" };
 export function Solicitud({ slug, tipos, contacto, productor, condiciones, cancelacionH, zona, horario, minimo, maximo, cabecera, foto, beats }: Props) {
   const router = useRouter();
   const [paso, setPaso] = useState<Paso>("hueco");
-  const [tipo, setTipo] = useState(tipos[0]?.id ?? "");
+  // La sesión la elige el cliente. Solo sale marcada si no hay otra.
+  const unica = tipos.length === 1 ? tipos[0] : null;
+  const [tipo, setTipo] = useState(unica?.id ?? "");
   // Una sesión por bloque dura al menos el bloque.
-  const [minutos, setMinutos] = useState(tipos[0] ? minimoDeSesion(tipos[0], minimo) : minimo);
+  const [minutos, setMinutos] = useState(unica ? minimoDeSesion(unica, minimo) : minimo);
   const [anadidos, setAnadidos] = useState<string[]>([]);
   /** Los huecos y la duración para la que se calcularon van juntos: el bloque cambia de tamaño cuando se sabe si cabe. */
   const [agenda, setAgenda] = useState<{ dias: DiaCal[]; minutos: number; ahora: number } | null>(null);
@@ -141,7 +143,14 @@ export function Solicitud({ slug, tipos, contacto, productor, condiciones, cance
   const elegirTipo = (t: Props["tipos"][number]) => {
     setTipo(t.id);
     setAnadidos([]); // Cada sesión tiene los suyos.
+    setAviso("");
     setMinutos((m) => Math.max(m, minimoDeSesion(t, minimo)));
+  };
+  const continuar = () => {
+    if (elegido) return ir("datos");
+    setAviso("Elige qué sesión quieres.");
+    document.getElementById("reservar")?.scrollIntoView({ block: "start" });
+    document.querySelector<HTMLInputElement>(".tipos input")?.focus({ preventScroll: true });
   };
   const elegir = (f: string, iso: string | null) => {
     setFecha(f);
@@ -290,7 +299,7 @@ export function Solicitud({ slug, tipos, contacto, productor, condiciones, cance
                   <Calendario
                     dias={dias}
                     minutos={agenda.minutos}
-                    titulo={nombreSesion}
+                    titulo={nombreSesion || "Tu sesión"}
                     fecha={fecha}
                     inicio={inicio}
                     elegir={elegir}
@@ -358,9 +367,9 @@ export function Solicitud({ slug, tipos, contacto, productor, condiciones, cance
               </div>
               <p>
                 <span>{!precio ? "Sesión" : aConsultar ? "Sin lo «a consultar»" : "Precio orientativo"}</span>
-                <strong>{precio ?? nombreSesion}</strong>
+                <strong>{precio ?? (nombreSesion || "Sin elegir")}</strong>
               </p>
-              <button type="button" className="boton" disabled={!inicio} onClick={() => ir("datos")}>
+              <button type="button" className="boton" disabled={!inicio} onClick={continuar}>
                 Continuar
               </button>
             </section>

@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { elegirDia, elegirHora, enLista, PAGINA, pulsarEnDev, rellenar, codigo, titulo } from "./ayudas";
+import { elegirDia, elegirHora, elegirSesion, enLista, PAGINA, pulsarEnDev, rellenar, codigo, titulo } from "./ayudas";
 
 test.beforeEach(async ({ page }) => {
   await pulsarEnDev(page, "Vaciar los datos de prueba", "Todo vacío");
@@ -66,6 +66,7 @@ test("de la invitación a la primera sesión, sin tocar el estudio que ya había
   // Una clienta pide hora en el suyo.
   await page.goto("/Estudio-Nandu"); // Escrita con mayúsculas, también.
   await expect(page).toHaveURL(/\/estudio-nandu$/);
+  await elegirSesion(page);
   await elegirDia(page, 3);
   await elegirHora(page, "16:00");
   await page.getByRole("button", { name: "Continuar" }).click();
