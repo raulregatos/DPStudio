@@ -53,7 +53,8 @@ export const enlaceDeCarpeta = (carpeta: string) => (carpeta ? `https://drive.go
 export async function leerCarpetaDeBeats(ctx: Pick<Ctx, "urlBase">, d: FormData, antes: string): Promise<string> {
   if (!d.has("beats_carpeta")) return antes;
   const enlace = String(d.get("beats_carpeta") ?? "").trim();
-  if (!enlace) return "";
+  // Una página de Ajustes abierta desde antes de las descargas pudo cargarse sin carpeta, y la migración la puso después.
+  if (!enlace) return d.has("beats_descargas_enviado") ? "" : antes;
   const carpeta = idDeCarpeta(enlace);
   if (!carpeta) throw new DatosNoValidos("Carpeta de beats: en Drive, pulsa Compartir > Copiar enlace en la carpeta, y pégalo aquí.");
   if (carpeta === antes) return carpeta;

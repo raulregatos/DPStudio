@@ -13,7 +13,7 @@ import type { Entrada } from "./sesion-web";
 const DIA = 86_400_000;
 export const DIAS_INVITACION = 30;
 /** Cambia con el texto de /condiciones: así se sabe qué aceptó cada uno. */
-export const VERSION_CONDICIONES = "2026-12-17";
+export const VERSION_CONDICIONES = "2026-12-20";
 
 /** Debe coincidir letra por letra con la dirección autorizada en Google. */
 export const vueltaDeEntrada = (base: Pick<Base, "urlBase">) => `${base.urlBase}/entrar/vuelta`;

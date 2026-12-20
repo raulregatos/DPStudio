@@ -57,7 +57,7 @@ export default function Privacidad() {
 
       <h2>Si eres cliente de un estudio</h2>
       <p>
-        El responsable de tus datos es el estudio al que pides hora. Su página tiene su propia información de privacidad, y
+        El responsable de tus datos es el estudio al que pides hora o del que descargas beats. Su página tiene su propia información de privacidad, y
         es a quien debes pedir una copia, un cambio o el borrado. Nosotros solo los guardamos por encargo suyo.
       </p>
 
@@ -73,7 +73,7 @@ export default function Privacidad() {
 
       <h2>Cuánto tiempo</h2>
       <p>
-        Los datos de los clientes se borran a los 12 meses de su última sesión. Los de tu estudio, cuando lo cierras desde
+        Los datos de los clientes se borran a los 12 meses de su última sesión o descarga. Los de tu estudio, cuando lo cierras desde
         Ajustes. En las copias de seguridad desaparecen como mucho 30 días después.
       </p>
 
@@ -96,8 +96,8 @@ export default function Privacidad() {
 
       <h2>Cookies</h2>
       <p>
-        Solo las necesarias: una para mantenerte dentro de tu panel, otras que duran minutos mientras entras con Google y
-        una que recuerda si prefieres el modo oscuro. No hay publicidad ni analítica.
+        Solo las necesarias: una para mantenerte dentro de tu panel, otras que duran minutos mientras entras con Google, una
+        que recuerda 30 días quién eres si descargas beats y otra que recuerda si prefieres el modo oscuro. No hay publicidad ni analítica.
       </p>
     </TextoServicio>
   );

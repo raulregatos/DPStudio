@@ -1,5 +1,5 @@
 import { and, count, eq, gt, inArray } from "drizzle-orm";
-import { ajustes, clientes, extras, historialReserva, reservas, tiposSesion } from "@/db/esquema";
+import { ajustes, clientes, descargas, extras, historialReserva, reservas, tiposSesion } from "@/db/esquema";
 import { ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import { desconectar } from "./conexion";
 import { delEstudio, leerAjustes, type Ctx } from "./contexto";
@@ -7,9 +7,9 @@ import { DatosNoValidos } from "./reservas";
 
 /** Todo lo que hay de un estudio, para llevárselo. Sin claves ni permisos. */
 export async function datosDelEstudio(ctx: Ctx) {
-  const { googlePermiso, googleId, calendarioId, textos, ...estudio } = await leerAjustes(ctx);
-  void [googlePermiso, googleId, calendarioId, textos];
-  const [sesiones, extrasDelEstudio, gente, pedidas, historial] = await Promise.all([
+  const { googlePermiso, googleId, calendarioId, textos, enlaceTexto, enlaceUrl, ...estudio } = await leerAjustes(ctx);
+  void [googlePermiso, googleId, calendarioId, textos, enlaceTexto, enlaceUrl];
+  const [sesiones, extrasDelEstudio, gente, pedidas, historial, bajadas] = await Promise.all([
     ctx.db.select().from(tiposSesion).where(delEstudio(ctx, tiposSesion)),
     ctx.db.select().from(extras).where(delEstudio(ctx, extras)),
     ctx.db.select().from(clientes).where(delEstudio(ctx, clientes)),
@@ -19,8 +19,12 @@ export async function datosDelEstudio(ctx: Ctx) {
       .from(historialReserva)
       .innerJoin(reservas, eq(reservas.id, historialReserva.reservaId))
       .where(delEstudio(ctx, reservas)),
+    ctx.db
+      .select({ clienteId: descargas.clienteId, beatId: descargas.beatId, archivo: descargas.archivo, condiciones: descargas.condiciones, en: descargas.en })
+      .from(descargas)
+      .where(delEstudio(ctx, descargas)),
   ]);
-  return { descargadoEn: ctx.ahora, estudio, sesiones, extras: extrasDelEstudio, clientes: gente, reservas: pedidas, historial };
+  return { descargadoEn: ctx.ahora, estudio, sesiones, extras: extrasDelEstudio, clientes: gente, reservas: pedidas, historial, descargas: bajadas };
 }
 
 /** Borra el estudio con todo lo suyo. No se puede deshacer. */

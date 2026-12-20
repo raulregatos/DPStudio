@@ -211,7 +211,7 @@ La devolución la hace el productor por el mismo medio de pago. El servicio se l
 
 Los campos entre llaves se rellenan solos. El tono es cercano y el productor puede editarlos.
 
-Al productor solo le llegan emails de solicitudes nuevas y de lo que haga el cliente: cancelar, rechazar otra hora o decir que ha pagado. Además, el enlace para entrar y el aviso de que el calendario se ha desconectado.
+Al productor solo le llegan emails de solicitudes nuevas y de lo que haga el cliente: cancelar, rechazar otra hora o decir que ha pagado. Si permite descargar sus beats, también un resumen a las 20:00 los días que haya descargas. Además, el enlace para entrar y el aviso de que el calendario se ha desconectado.
 
 **Respuesta automática de Instagram** (el productor escribe su enlace a mano)
 

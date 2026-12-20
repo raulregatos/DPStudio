@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CambiarEmail, Extras, FormularioAjustes, HorarioSemanal, Senal, Sesiones } from "@/componentes/ajustes";
 import { Foto } from "@/componentes/foto-portada";
 import { Desplegable, Formulario } from "@/componentes/formulario";
@@ -135,10 +136,6 @@ export default async function Ajustes() {
             ayuda="Cómo llegar, qué llevar, dónde aparcar…"
           />
           <Foto key={foto?.version ?? "sin"} actual={foto && `/foto/${foto.version}`} />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Campo nombre="enlace_texto" etiqueta="Enlace en la portada (opcional)" valor={a.enlaceTexto} ayuda="Lo que se lee, como «Catálogo de beats»." />
-            <Campo nombre="enlace_url" etiqueta="Adónde lleva" valor={a.enlaceUrl} ayuda="Copia la dirección completa." />
-          </div>
           {claveDrive() && (
             <Campo
               nombre="beats_carpeta"
@@ -160,6 +157,23 @@ export default async function Ajustes() {
                 )
               }
             />
+          )}
+          {claveDrive() && (
+            <div className="grid gap-1.5">
+              <input type="hidden" name="beats_descargas_enviado" value="1" />
+              <label className="flex min-h-11 w-fit items-center gap-2 font-semibold">
+                <input key={String(a.beatsDescargas)} type="checkbox" name="beats_descargas" className="size-5" defaultChecked={a.beatsDescargas} />
+                Permitir descargas
+              </label>
+              <p className="max-w-[65ch] text-tenue">
+                Cada artista confirma su email antes de descargar, y tú ves quién ha sido en{" "}
+                <Link className="enlace" href="/panel/descargas">
+                  Descargas
+                </Link>
+                . Vale para toda la carpeta: si un beat no se debe descargar, sácalo de ella. Como la carpeta es pública, quien
+                tenga su enlace de Drive puede bajarlos de allí sin que quede apuntado.
+              </p>
+            </div>
           )}
           {beats && beats.length > 0 && <LecturaDeBeats beats={beats} />}
         </section>

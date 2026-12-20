@@ -88,16 +88,6 @@ function leerExtrasDe(d: FormData) {
   return filas;
 }
 
-function leerEnlace(d: FormData) {
-  const [enlaceTexto, url] = [texto(d, "enlace_texto", "Enlace", 40), texto(d, "enlace_url", "Enlace", 500)];
-  if (!enlaceTexto && !url) return { enlaceTexto: "", enlaceUrl: "" };
-  if (!enlaceTexto || !url) throw new DatosNoValidos("Enlace: escribe el texto y la dirección, o deja los dos vacíos.");
-  const enlaceUrl = URL.parse(/^[a-z]+:/i.test(url) ? url : `https://${url}`);
-  if (enlaceUrl?.protocol !== "https:" || !enlaceUrl.hostname.includes("."))
-    throw new DatosNoValidos("Enlace: copia la dirección completa, como https://…");
-  return { enlaceTexto, enlaceUrl: enlaceUrl.href };
-}
-
 /** La foto llega ya reducida por el navegador, siempre en JPEG. */
 async function leerFoto(d: FormData) {
   const foto = d.get("foto");
@@ -139,8 +129,9 @@ export async function guardarAjustes(ctx: Ctx, d: FormData) {
     direccion: texto(d, "direccion", "Dirección", 200),
     notaConfirmacion: texto(d, "nota", "Email de confirmación", 1000),
     condiciones: texto(d, "condiciones", "Condiciones", 2000),
-    ...leerEnlace(d),
     beatsCarpeta: await leerCarpetaDeBeats(ctx, d, a.beatsCarpeta),
+    // Quien no ve la casilla (la página abierta desde antes de que existiera) no las apaga.
+    ...(d.has("beats_descargas_enviado") && { beatsDescargas: d.has("beats_descargas") }),
   };
   const tipos = leerTiposDe(d, reglas.duracionMaxH);
   // Quien no ve la lista de extras (una versión antigua de la página) no la borra.

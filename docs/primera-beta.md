@@ -54,7 +54,8 @@ Si falta algo, se retrasa.
 
 Publicada el 18 de diciembre, durante la beta y no al final: el productor pidió tags y ver cómo se lee cada archivo, y quería probarlos antes de Año Nuevo. Probada en un iPhone, dentro de Instagram: suena bien.
 
-- **Cada productor** pega su carpeta de Drive en **Ajustes**. Si el enlace de su portada ya apuntaba a esa carpeta, lleva solo a la pestaña.
+- **Cada productor** pega su carpeta de Drive en **Ajustes**. El enlace suelto de la portada se quitó: solo hay pestaña. Quien enlazaba a su carpeta de Drive pasó a tenerla sin tocar nada.
+- **Los artistas pueden descargar los beats**, diciendo quiénes son: lo pidieron los productores. Cómo funciona, en [beta.md](beta.md#descargas).
 - **El tag sale solo del nombre del archivo.** Es uno por beat, de la lista de `TAGS` en `src/dominio/beats.ts`, y si el nombre no dice ninguno, el beat no lleva tag. Sirve «Trap 140 Am @usuario» y «TÍTULO (140 Fm, Trap) @usuario». En Ajustes, **Cómo se leen tus beats** enseña qué se lee de cada archivo.
 - **Pendiente:** cerrar con el productor la lista de tags. Sin el estilo en el nombre no hay chip: en Mayo, 31 de 35 beats no lo dicen.
 

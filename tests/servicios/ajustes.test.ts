@@ -28,7 +28,7 @@ async function formulario(cambios: Record<string, string | Blob | null> = {}) {
   for (let i = 1; i <= 6; i++) d.set(`abre${i}`, "on");
   const base = {
     desde: "11:00", hasta: "21:00", estudio: "Estudio", productor: "Manto", instagram: "@manto", direccion: "Calle Mayor, 3",
-    usa_senal: "on", instrucciones: "Bizum al 611", nota: "", condiciones: "", enlace_texto: "", enlace_url: "",
+    usa_senal: "on", instrucciones: "Bizum al 611", nota: "", condiciones: "",
   };
   for (const [k, v] of Object.entries({ ...base, ...cambios })) {
     if (v === null) d.delete(k);
@@ -60,7 +60,7 @@ describe("reglas", () => {
 
 describe("guardar los ajustes", () => {
   it("guarda todo de una vez", async () => {
-    const d = await formulario({ antelacionMinH: "48", nota: "Llama al 2.º B", enlace_texto: "Beats", enlace_url: "ejemplo.com/beats", abre6: null });
+    const d = await formulario({ antelacionMinH: "48", nota: "Llama al 2.º B", abre6: null });
     const [grabacion] = await leerTipos(ctx);
     const nueva = randomUUID();
     d.delete("sesion_id");
@@ -73,7 +73,7 @@ describe("guardar los ajustes", () => {
     await guardarAjustes(ctx, d); // Guardar dos veces no duplica nada.
 
     const a = await leerAjustes(ctx);
-    expect(a).toMatchObject({ estudio: "Estudio", instagram: "manto", notaConfirmacion: "Llama al 2.º B", enlaceUrl: "https://ejemplo.com/beats" });
+    expect(a).toMatchObject({ estudio: "Estudio", instagram: "manto", notaConfirmacion: "Llama al 2.º B" });
     expect(a.reglas).toMatchObject({ antelacionMinH: 48, recordatorioH: 72 });
     expect(a.reglas.horario[6]).toBeNull();
     expect(a.reglas.horario[1]).toEqual({ desde: "11:00", hasta: "21:00" });
@@ -84,8 +84,8 @@ describe("guardar los ajustes", () => {
   });
 
   it("con un dato malo no guarda nada", async () => {
-    for (const [campo, valor] of [["instagram", "no vale"], ["duracionMinH", "7"], ["enlace_url", "javascript:alert(1)"], ["enlace_url", "http://x.test"], ["hasta", "09:00"], ["estudio", ""]]) {
-      const d = await formulario({ direccion: "Otra", enlace_texto: campo === "enlace_url" ? "Beats" : "", [campo]: valor });
+    for (const [campo, valor] of [["instagram", "no vale"], ["duracionMinH", "7"], ["hasta", "09:00"], ["estudio", ""]]) {
+      const d = await formulario({ direccion: "Otra", [campo]: valor });
       await expect(guardarAjustes(ctx, d), campo).rejects.toThrow();
     }
     expect((await leerAjustes(ctx)).direccion).toBe("Calle de ejemplo, 1");
@@ -195,6 +195,6 @@ describe("paso de la versión anterior", () => {
   it("un estudio nuevo no hereda nada de otro", async () => {
 
     expect(await db.select().from(portada)).toEqual([]);
-    expect((await leerAjustes(ctx)).enlaceUrl).toBe("");
+    expect(await leerAjustes(ctx)).toMatchObject({ beatsCarpeta: "", beatsDescargas: false });
   });
 });

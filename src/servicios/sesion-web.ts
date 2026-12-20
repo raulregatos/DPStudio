@@ -2,11 +2,13 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccesoDenegado, anotarUso, DIAS_SESION, leerSesion, rutaSegura, type Sesion } from "./acceso";
 import { crearBase, estudioPorId, type Base, type Ctx } from "./contexto";
+import { DIAS_IDENTIFICADO } from "./descargas";
 
 const COOKIE = "sesion_estudio";
 export const COOKIE_GOOGLE = "conexion_google";
 const COOKIE_ENTRADA = "entrada_google";
 const COOKIE_ALTA = "alta";
+const COOKIE_IDENTIDAD = "descargas";
 
 export const leerCookie = async () => (await cookies()).get(COOKIE)?.value;
 
@@ -69,6 +71,13 @@ export async function guardarAlta(clave: string) {
 }
 export const leerAlta = async () => (await cookies()).get(COOKIE_ALTA)?.value;
 export const borrarAlta = async () => (await cookies()).delete({ name: COOKIE_ALTA, path: "/alta" });
+
+/** Quién descarga beats en este navegador. Va atada a la página de ese estudio: los demás ni la reciben. */
+export async function guardarIdentidad(slug: string, clave: string) {
+  (await cookies()).set(COOKIE_IDENTIDAD, clave, opciones(`/${slug}`, DIAS_IDENTIFICADO * 86_400));
+}
+export const leerIdentidad = async () => (await cookies()).get(COOKIE_IDENTIDAD)?.value;
+export const borrarIdentidad = async (slug: string) => (await cookies()).delete({ name: COOKIE_IDENTIDAD, path: `/${slug}` });
 
 export const borrarCookie = async () => (await cookies()).delete(COOKIE);
 

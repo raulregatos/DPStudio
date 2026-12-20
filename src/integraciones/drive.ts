@@ -40,6 +40,12 @@ export function idDeCarpeta(enlace: string): string | null {
 export const audioEnDrive = (id: string, clave: string) => `${ARCHIVOS()}/${id}?alt=media&key=${encodeURIComponent(clave)}`;
 
 /**
+ * De dónde baja el archivo quien lo descarga: Google lo manda como adjunto, con su nombre, y no gasta el tráfico de la web.
+ * Comprobado con beats de verdad el 20 de diciembre de 2026.
+ */
+export const descargaEnDrive = (id: string) => `${direccion("https://drive.google.com/uc")}?export=download&id=${encodeURIComponent(id)}`;
+
+/**
  * Pide a Google. Va con la dirección de la web como origen: es lo que la restricción de la clave comprueba, y desde el
  * servidor no se pone sola.
  */

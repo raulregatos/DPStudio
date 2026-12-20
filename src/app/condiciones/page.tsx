@@ -54,12 +54,13 @@ export default function Condiciones() {
       </p>
       <ul>
         <li>
-          <strong>Para qué:</strong> solo para recibir, responder y recordar solicitudes de sesión, siguiendo lo que haces
-          en tu panel, que son tus instrucciones. Para nada más. Mientras tengas el estudio abierto.
+          <strong>Para qué:</strong> solo para recibir, responder y recordar solicitudes de sesión y, si permites descargar
+          tus beats, para que sepas quién los descarga. Siguiendo lo que haces en tu panel, que son tus instrucciones. Para
+          nada más. Mientras tengas el estudio abierto.
         </li>
         <li>
-          <strong>Qué datos:</strong> nombre, usuario de Instagram, email, lo que cuenten de su proyecto y el historial de
-          sus sesiones contigo.
+          <strong>Qué datos:</strong> nombre, usuario de Instagram, email, lo que cuenten de su proyecto, el historial de
+          sus sesiones contigo y, si lo permites, qué beats tuyos han descargado, cuándo y qué condiciones aceptaron.
         </li>
         <li>
           <strong>Quién los ve:</strong> tú. Nosotros, solo si hace falta para arreglar un fallo o porque lo pidas, y con el

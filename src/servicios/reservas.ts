@@ -1,7 +1,7 @@
-import { and, count, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { esSolape, type Tx } from "@/db";
-import { clientes, codigosAcceso, extras, historialReserva, reservas, tiposSesion } from "@/db/esquema";
+import { clientes, extras, historialReserva, reservas, tiposSesion } from "@/db/esquema";
 import { prepararAgenda } from "@/dominio/agenda";
 import { chocan, diasAbiertos, duracionValida, huecoValido, iniciosLibres, ocupadosDelDia } from "@/dominio/disponibilidad";
 import { enHoras, HORA, MINUTO, plazoRespuesta, sumarHoras } from "@/dominio/plazos";
@@ -11,9 +11,10 @@ import type { Dia } from "@/dominio/semana";
 import { ESTADOS_PENDIENTES, ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import { AccionNoPermitida, aplicar, estaVencida, type Accion } from "@/dominio/transiciones";
 import { CalendarioNoDisponible } from "@/integraciones/calendario";
-import { AccesoDenegado, comprobarCodigo } from "./acceso";
+import { AccesoDenegado, comprobarCodigo, gastarCodigo } from "./acceso";
 import { conflictosManuales, eventosPropios, finConMargen, ocupados, sincronizar } from "./agenda";
 import { enviarPendientes, guardarAviso, type Cliente, type Reserva } from "./avisos";
+import { guardarCliente } from "./clientes";
 import { delEstudio, leerAjustes, type Ajustes, type Ctx } from "./contexto";
 import { faltaPorHacer } from "./puesta";
 
@@ -124,19 +125,8 @@ export async function solicitar(ctx: Ctx, d: DatosSolicitud): Promise<Reserva> {
         throw new DatosNoValidos(
           "Ya tienes una solicitud pendiente. Espera la respuesta o cancélala desde el enlace que te enviamos por email.",
         );
-      const usados = await tx
-        .update(codigosAcceso)
-        .set({ usadoEn: ctx.ahora })
-        .where(and(eq(codigosAcceso.id, codigoId), isNull(codigosAcceso.usadoEn)))
-        .returning();
-      if (usados.length === 0) throw new DatosNoValidos("Ese código ya se ha usado. Pide otro.");
-
-      const datosCliente = { nombre: d.nombre, instagram: d.instagram };
-      const [cliente] = await tx
-        .insert(clientes)
-        .values({ estudioId: ctx.estudio, email: d.email, ...datosCliente, creadoEn: ctx.ahora })
-        .onConflictDoUpdate({ target: [clientes.estudioId, clientes.email], set: datosCliente })
-        .returning();
+      await gastarCodigo(tx, ctx, codigoId);
+      const cliente = await guardarCliente(tx, ctx, d);
       const [reserva] = await tx
         .insert(reservas)
         .values({

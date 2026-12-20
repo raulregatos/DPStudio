@@ -1,8 +1,9 @@
 import { and, count, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
+import type { Tx } from "@/db";
 import { ajustes, codigosAcceso, correos, sesionesProductor } from "@/db/esquema";
 import { HORA, MINUTO } from "@/dominio/plazos";
 import { codigoNuevo, coincide, hashCodigo, hashToken, tokenNuevo } from "./claves";
-import { enviadosHoy, enviarPendientes, TOPE_CODIGOS } from "./avisos";
+import { enviadosHoy, enviarPendientes, TOPE_CODIGOS, TOPE_DESCARGAS } from "./avisos";
 import { delEstudio, emailAdmin, leerAjustes, type Base, type Ctx } from "./contexto";
 
 export const DIAS_SESION = 90;
@@ -17,10 +18,14 @@ const MAX_POR_EMAIL_TOTAL = 10;
 
 export class AccesoDenegado extends Error {}
 
+/** Cada uso tiene sus límites por estudio, y su código no vale para los demás. */
+type Uso = (typeof codigosAcceso.$inferSelect)["uso"];
+type UsoDeCliente = Exclude<Uso, "productor">;
+
 const deQuien = (estudio: number | null) =>
   estudio === null ? isNull(codigosAcceso.estudioId) : eq(codigosAcceso.estudioId, estudio);
 
-async function dentroDelLimite(base: Base, estudio: number | null, uso: "cliente" | "productor", email: string): Promise<boolean> {
+async function dentroDelLimite(base: Base, estudio: number | null, uso: Uso, email: string): Promise<boolean> {
   const haceUnaHora = new Date(base.ahora.getTime() - HORA);
   const [n] = await base.db
     .select({
@@ -33,7 +38,7 @@ async function dentroDelLimite(base: Base, estudio: number | null, uso: "cliente
   return n.suyos < MAX_POR_EMAIL_HORA && n.hora < MAX_ESTUDIO_HORA && n.dia < MAX_ESTUDIO_DIA;
 }
 
-async function crearCodigo(base: Base, estudioId: number | null, uso: "cliente" | "productor", email: string, hash: string) {
+async function crearCodigo(base: Base, estudioId: number | null, uso: Uso, email: string, hash: string) {
   const [c] = await base.db
     .insert(codigosAcceso)
     .values({ estudioId, uso, email, hash, creadoEn: base.ahora, caducaEn: new Date(base.ahora.getTime() + VALIDEZ_MIN * MINUTO) })
@@ -42,8 +47,8 @@ async function crearCodigo(base: Base, estudioId: number | null, uso: "cliente" 
 }
 
 /** Envía al cliente el código que demuestra que el email es suyo. */
-export async function pedirCodigo(ctx: Ctx, email: string, para = "terminar tu solicitud") {
-  if (!(await dentroDelLimite(ctx, ctx.estudio, "cliente", email)))
+export async function pedirCodigo(ctx: Ctx, email: string, para = "terminar tu solicitud", uso: UsoDeCliente = "cliente") {
+  if (!(await dentroDelLimite(ctx, ctx.estudio, uso, email)))
     throw new AccesoDenegado("Se han pedido demasiados códigos. Espera un rato y vuelve a intentarlo.");
   const [{ n }] = await ctx.db
     .select({ n: count() })
@@ -51,10 +56,10 @@ export async function pedirCodigo(ctx: Ctx, email: string, para = "terminar tu s
     // A propósito, de todos los estudios.
     .where(and(eq(codigosAcceso.email, email), gt(codigosAcceso.creadoEn, new Date(ctx.ahora.getTime() - HORA))));
   if (n >= MAX_POR_EMAIL_TOTAL) throw new AccesoDenegado("Se han pedido demasiados códigos. Espera un rato y vuelve a intentarlo.");
-  if ((await enviadosHoy(ctx)) >= TOPE_CODIGOS) throw new AccesoDenegado("Ahora mismo no podemos enviar el código. Vuelve a intentarlo en unas horas.");
+  if ((await enviadosHoy(ctx)) >= (uso === "descarga" ? TOPE_DESCARGAS : TOPE_CODIGOS)) throw new AccesoDenegado("Ahora mismo no podemos enviar el código. Vuelve a intentarlo en unas horas.");
   const { estudio } = await leerAjustes(ctx);
   const codigo = codigoNuevo();
-  const c = await crearCodigo(ctx, ctx.estudio, "cliente", email, hashCodigo(ctx.secreto, email, codigo));
+  const c = await crearCodigo(ctx, ctx.estudio, uso, email, hashCodigo(ctx.secreto, email, codigo));
   await ctx.db.insert(correos).values({
     estudioId: ctx.estudio,
     clave: `codigo:${c.id}`,
@@ -75,11 +80,11 @@ export async function pedirCodigo(ctx: Ctx, email: string, para = "terminar tu s
 }
 
 /** Devuelve el id del código. Se gasta al crear la solicitud, no antes: si el hueco falla, sigue valiendo. */
-export async function comprobarCodigo(ctx: Ctx, email: string, codigo: string): Promise<string> {
+export async function comprobarCodigo(ctx: Ctx, email: string, codigo: string, uso: UsoDeCliente = "cliente"): Promise<string> {
   const [ultimo] = await ctx.db
     .select()
     .from(codigosAcceso)
-    .where(and(delEstudio(ctx, codigosAcceso), eq(codigosAcceso.uso, "cliente"), eq(codigosAcceso.email, email)))
+    .where(and(delEstudio(ctx, codigosAcceso), eq(codigosAcceso.uso, uso), eq(codigosAcceso.email, email)))
     .orderBy(desc(codigosAcceso.creadoEn))
     .limit(1);
   if (!ultimo || ultimo.usadoEn || ultimo.caducaEn <= ctx.ahora)
@@ -95,6 +100,16 @@ export async function comprobarCodigo(ctx: Ctx, email: string, codigo: string): 
     throw new AccesoDenegado("El código no es correcto. Revisa el último email que te enviamos.");
   await ctx.db.update(codigosAcceso).set({ intentos: 0 }).where(eq(codigosAcceso.id, ultimo.id));
   return ultimo.id;
+}
+
+/** Cada código sirve una vez. Va en la transacción de lo que permite hacer: si eso falla, sigue valiendo. */
+export async function gastarCodigo(tx: Tx, ctx: Ctx, id: string) {
+  const usados = await tx
+    .update(codigosAcceso)
+    .set({ usadoEn: ctx.ahora })
+    .where(and(delEstudio(ctx, codigosAcceso), eq(codigosAcceso.id, id), isNull(codigosAcceso.usadoEn)))
+    .returning({ id: codigosAcceso.id });
+  if (usados.length === 0) throw new AccesoDenegado("Ese código ya se ha usado. Pide otro.");
 }
 
 /** Envía el enlace de entrada. No dice si el email es el de alguien. */

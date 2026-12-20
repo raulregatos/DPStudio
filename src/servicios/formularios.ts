@@ -34,6 +34,12 @@ export const solicitudCompleta = datosPersonales.extend({
   extras: z.array(z.uuid("Recarga la página y vuelve a intentarlo.")).max(10).default([]),
 });
 
+const codigoDeEmail = z.string().trim().regex(/^\d{6}$/, "El código tiene 6 cifras.");
+
+/** Quién descarga un beat. Sin aceptar las condiciones no se le manda el código. */
+export const quienPideBeat = datosPersonales.omit({ descripcion: true }).extend({ acepta: z.literal(true, "Para descargar hay que aceptar las condiciones.") });
+export const beatConCodigo = quienPideBeat.extend({ codigo: codigoDeEmail, beat: z.string().max(100) });
+
 /** «12,50» a céntimos. */
 export const importe = z
   .string()

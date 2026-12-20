@@ -67,7 +67,7 @@ pnpm dev
 
 Con `pnpm prototipo` otras personas pueden entrar desde su móvil mientras dure. Antes, lee [los pasos](docs/sesion-de-prueba.md).
 
-En **Panel > Ajustes** se cambian las sesiones y sus precios (por hora, o por bloque: «las primeras 2 h por 50 €, y cada hora más 15 €»), los extras que el cliente puede añadir al reservar (como mezcla y máster), el horario, las cancelaciones, la señal, la foto, la carpeta de beats de Google Drive y los datos del estudio. Los plazos que dependen de otros se calculan solos. Los emails son iguales para todos, con una nota opcional en el de confirmación.
+En **Panel > Ajustes** se cambian las sesiones y sus precios (por hora, o por bloque: «las primeras 2 h por 50 €, y cada hora más 15 €»), los extras que el cliente puede añadir al reservar (como mezcla y máster), el horario, las cancelaciones, la señal, la foto, la carpeta de beats de Google Drive (y si se pueden descargar) y los datos del estudio. Los plazos que dependen de otros se calculan solos. Los emails son iguales para todos, con una nota opcional en el de confirmación.
 
 Los datos se guardan en `.datos/`. Para empezar de cero, usa el botón del final de `/dev`.
 
@@ -98,7 +98,7 @@ Es la regla más importante del código. Cada fila de `ajustes` es un estudio, y
 |---|---|
 | `src/dominio` | Reglas puras. `transiciones.ts` es la única puerta para cambiar el estado de una reserva |
 | `src/db` | Esquema y migraciones. La restricción `reservas_sin_solapes` impide las dobles reservas |
-| `src/servicios` | Reservas, avisos, acceso y tarea periódica |
+| `src/servicios` | Reservas, avisos, acceso, descargas de beats y tarea periódica |
 | `src/integraciones` | Google (entrada y calendario), calendario de prueba y email |
 | `src/app` | Páginas |
 

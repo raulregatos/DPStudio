@@ -45,11 +45,13 @@ export const ajustes = pgTable(
     condiciones: text("condiciones").notNull(),
     /** Cómo llegar, qué llevar… Va en el email de confirmación y en la página de la reserva. */
     notaConfirmacion: text("nota_confirmacion").notNull().default(""),
-    /** Un enlace en su página, como un catálogo de beats. */
+    /** Ya no se usa: la portada lleva a la pestaña de beats. Se conserva por si hay que volver a la versión anterior. */
     enlaceTexto: text("enlace_texto").notNull().default(""),
     enlaceUrl: text("enlace_url").notNull().default(""),
     /** Id de su carpeta pública de Google Drive con beats. Vacío: no hay pestaña de beats. */
     beatsCarpeta: text("beats_carpeta").notNull().default(""),
+    /** Los beats de la carpeta se pueden descargar, diciendo quién. */
+    beatsDescargas: boolean("beats_descargas").notNull().default(false),
     reglas: jsonb("reglas").$type<Reglas>().notNull(),
     /** Ya no se usa: los emails no se editan. Se conserva lo que hubiera. */
     textos: jsonb("textos").$type<Record<string, { asunto: string; cuerpo: string }>>().notNull().default({}),
@@ -212,7 +214,7 @@ export const codigosAcceso = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     /** Nulo: entra quien administra la web, que puede no tener estudio. */
     estudioId: integer("estudio_id").references(() => ajustes.id, { onDelete: "cascade" }),
-    uso: text("uso").$type<"cliente" | "productor">().notNull(),
+    uso: text("uso").$type<"cliente" | "descarga" | "productor">().notNull(),
     email: text("email").notNull(),
     hash: text("hash").notNull(),
     creadoEn: fecha("creado_en").notNull(),
@@ -221,6 +223,45 @@ export const codigosAcceso = pgTable(
     usadoEn: fecha("usado_en"),
   },
   (t) => [index("codigos_email").on(t.estudioId, t.uso, t.email, t.creadoEn)],
+);
+
+/** Un artista que ya ha dicho quién es para descargar beats de ese estudio. Solo se guarda la huella de su clave. */
+export const sesionesCliente = pgTable(
+  "sesiones_cliente",
+  {
+    hash: text("hash").primaryKey(),
+    estudioId: estudioId(),
+    clienteId: uuid("cliente_id").notNull(),
+    /** Lo que aceptó al identificarse. Cada descarga se lleva una copia. */
+    condiciones: text("condiciones").notNull(),
+    caducaEn: fecha("caduca_en").notNull(),
+  },
+  (t) => [
+    foreignKey({ name: "sesiones_cliente_del_estudio", columns: [t.estudioId, t.clienteId], foreignColumns: [clientes.estudioId, clientes.id] }).onDelete("cascade"),
+    index("sesiones_cliente_cliente").on(t.clienteId),
+  ],
+);
+
+/** Quién ha pedido descargar cada beat, y cuándo. El beat está en Drive: si se borra de allí, esto se queda. */
+export const descargas = pgTable(
+  "descargas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    estudioId: estudioId(),
+    clienteId: uuid("cliente_id").notNull(),
+    beatId: text("beat_id").notNull(),
+    /** Cómo se llamaba el archivo en ese momento. */
+    archivo: text("archivo").notNull(),
+    condiciones: text("condiciones").notNull(),
+    en: fecha("en").notNull(),
+    /** Cuándo entró en el resumen diario del productor. */
+    avisadaEn: fecha("avisada_en"),
+  },
+  (t) => [
+    foreignKey({ name: "descargas_cliente_del_estudio", columns: [t.estudioId, t.clienteId], foreignColumns: [clientes.estudioId, clientes.id] }).onDelete("cascade"),
+    index("descargas_estudio_en").on(t.estudioId, t.en),
+    index("descargas_cliente").on(t.clienteId, t.beatId),
+  ],
 );
 
 export const sesionesProductor = pgTable("sesiones_productor", {

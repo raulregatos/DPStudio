@@ -114,6 +114,17 @@ Para leer las carpetas hace falta una clave de API. Sin ella, el campo no sale e
 
 **El navegador del cliente ve la clave**, porque con ella escucha los beats directamente desde Google, sin gastar el tráfico de la web. Con las restricciones de arriba, solo sirve para leer archivos públicos de Drive desde esta web. Si Google no deja escuchar desde un navegador, la web hace de puente y el audio pasa por ella, solo con archivos de la carpeta de ese estudio.
 
+### Descargas
+
+Con **Permitir descargas** en Ajustes, cada beat lleva un botón para bajarlo. Nace apagado.
+
+- **El artista** da su nombre, Instagram y email, acepta las condiciones y confirma el email con un código. Ese navegador lo recuerda 30 días en ese estudio. Esos códigos tienen su propio límite y se cortan al llegar a 300 emails en el día, para que las reservas no se queden sin los suyos.
+- **El productor** ve en **Panel > Descargas** quién, qué y cuándo, y recibe un resumen a las 20:00 los días que haya.
+- **El archivo baja de Google**, no de la web: no gasta los 5 GB de Render.
+- **Dentro de Instagram** no se pueden guardar archivos, así que el botón explica cómo abrir la página en Safari o Chrome.
+
+**Lo que no hace:** la carpeta sigue siendo pública, y quien tenga su enlace puede bajar un beat sin que quede apuntado. Y se apunta que se pidió la descarga, no que terminara: si Google se niega a darla, el artista ve la página de error de Google y la descarga queda apuntada.
+
 ## Montarla desde cero
 
 **Supabase**
@@ -150,6 +161,7 @@ Render da 750 horas al mes entre todas tus webs gratuitas, y esta gasta unas 744
 | He subido un cambio y no se publica | En GitHub, **Actions > Pruebas**. Si está en rojo, el cambio tiene un fallo y la web sigue con la versión anterior |
 | Tarda un minuto en abrir | Se había dormido. Revisa el aviso de «Que no se duerma» |
 | La pestaña de beats dice que no se pueden cargar | En Render, **Logs**. Comprueba que `GOOGLE_API_KEY` está y que la carpeta sigue compartida con «Cualquier persona con el enlace» |
+| Un beat no se descarga | Ábrelo desde la carpeta de Drive. Si allí tampoco baja, Google lo ha limitado por exceso de descargas: suele pasarse en un día |
 | No llegan los emails | En Render, **Logs**. Si pone que Google ha dejado de aceptar el permiso, repite `pnpm permiso-correo` y copia el `GMAIL_PERMISO` nuevo en Render |
 | «Ahora mismo no se pueden pedir sesiones» | En los Ajustes de ese estudio, **Puesta en marcha** dice qué falta |
 | «Falta el calendario "Sesiones"» | Lo ha borrado. Se crea otro solo en unos minutos |

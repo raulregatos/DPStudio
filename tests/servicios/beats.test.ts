@@ -185,7 +185,10 @@ describe("en Ajustes", () => {
     for (let i = 1; i <= 6; i++) d.set(`abre${i}`, "on");
     const campos = { desde: "11:00", hasta: "21:00", estudio: "Estudio", productor: "Manto", instagram: "", direccion: "Calle Mayor, 3", instrucciones: "", nota: "", condiciones: "" };
     for (const [k, v] of Object.entries(campos)) d.set(k, v);
-    if (carpeta !== null) d.set("beats_carpeta", carpeta);
+    if (carpeta !== null) {
+      d.set("beats_carpeta", carpeta);
+      d.set("beats_descargas_enviado", "1");
+    }
     return d;
   }
   const carpeta = async () => (await leerAjustes(ctx)).beatsCarpeta;
@@ -198,6 +201,22 @@ describe("en Ajustes", () => {
     expect(await carpeta()).toBe(CARPETA_BEATS);
     await guardarAjustes(ctx, await formulario(""));
     expect(await carpeta()).toBe("");
+  });
+
+  it("las descargas se encienden y se apagan con su casilla, y una página abierta desde antes no las toca", async () => {
+    const descargas = async () => (await leerAjustes(ctx)).beatsDescargas;
+    expect(await descargas()).toBe(false);
+    const d = await formulario(CARPETA_BEATS);
+    d.set("beats_descargas", "on");
+    await guardarAjustes(ctx, d);
+    expect(await descargas()).toBe(true);
+    // Se abrió antes de que existieran, cuando aún no tenía carpeta: ni las apaga ni se la quita.
+    const vieja = await formulario("");
+    vieja.delete("beats_descargas_enviado");
+    await guardarAjustes(ctx, vieja);
+    expect([await descargas(), await carpeta()]).toEqual([true, CARPETA_BEATS]);
+    await guardarAjustes(ctx, await formulario(CARPETA_BEATS));
+    expect(await descargas()).toBe(false);
   });
 
   it("explica qué pasa si el enlace no es de una carpeta o no es pública", async () => {

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Barra } from "@/componentes/barra";
 import { CambiarTema } from "@/componentes/tema";
 import { SERVICIO } from "@/dominio/servicio";
+import { tieneBeats } from "@/servicios/beats";
 import { crearBase, estudioPorId, leerAjustes } from "@/servicios/contexto";
 import { sesionActual } from "@/servicios/sesion-web";
 import { accionSalir } from "./acciones";
@@ -13,15 +14,16 @@ export default async function Marco({ children }: { children: React.ReactNode })
   // Sin sesión, la propia página lleva a la entrada.
   const sesion = await sesionActual();
   const ctx = sesion?.estudio ? await estudioPorId(await crearBase(), sesion.estudio) : null;
-  const estudio = ctx ? (await leerAjustes(ctx)).estudio : SERVICIO;
+  const a = ctx && (await leerAjustes(ctx));
   return (
     <>
       <Barra
-        estudio={estudio}
+        estudio={a ? a.estudio : SERVICIO}
         href="/panel"
         izquierda={
           <>
             <Link href="/panel">Agenda</Link>
+            {a && tieneBeats(a) && <Link href="/panel/descargas">Descargas</Link>}
             <Link href="/panel/ajustes">Ajustes</Link>
             {sesion?.admin && <Link href="/admin">Estudios</Link>}
           </>

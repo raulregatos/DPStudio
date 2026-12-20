@@ -7,7 +7,6 @@ import { Barra } from "@/componentes/barra";
 import { CambiarTema } from "@/componentes/tema";
 import { enlaceChat, enlacePerfil } from "@/servicios/avisos";
 import { tieneBeats } from "@/servicios/beats";
-import { idDeCarpeta } from "@/integraciones/drive";
 import { Solicitud } from "./solicitud";
 
 export const dynamic = "force-dynamic";
@@ -35,12 +34,6 @@ export default async function PaginaDelEstudio({ params }: Props) {
   const { ctx, a } = await paginaDelEstudio(params);
   const [tipos, extras, foto] = await Promise.all([leerTipos(ctx), leerExtras(ctx), leerPortada(ctx)]);
   const beats = tieneBeats(a) ? `/${a.slug}/beats` : null;
-  // Si su enlace lleva a la misma carpeta de Drive, mejor a su pestaña: se escucha sin salir de aquí.
-  const enlace = a.enlaceUrl
-    ? beats && idDeCarpeta(a.enlaceUrl) === a.beatsCarpeta
-      ? { texto: a.enlaceTexto, url: beats, propio: true }
-      : { texto: a.enlaceTexto, url: a.enlaceUrl, propio: false }
-    : beats && { texto: "Escuchar beats", url: beats, propio: true };
   const izquierda = (
     <>
       <a href="#reservar">Reservar</a>
@@ -74,7 +67,7 @@ export default async function PaginaDelEstudio({ params }: Props) {
         contacto={a.instagram ? enlaceChat(a.instagram) : null}
         productor={a.productor || a.estudio}
         foto={foto}
-        enlace={enlace || null}
+        beats={beats}
         condiciones={condicionesVigentes(a)}
         cancelacionH={a.reglas.cancelacionGratisH}
         zona={a.reglas.zona}

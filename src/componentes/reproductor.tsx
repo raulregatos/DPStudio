@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { enlaceDeTag, ORDEN_DE_TAGS } from "@/dominio/beats";
 import type { BeatVisible } from "@/servicios/beats";
+import { useDescargas, type OpcionesDescarga } from "./descargar";
 
 interface Props {
   beats: BeatVisible[];
@@ -12,6 +13,8 @@ interface Props {
   /** Direcciones del audio, con «{id}» en lugar del beat: directo de Google, o a través de la web. */
   directo: string;
   puente: string;
+  /** Nulo: solo se escuchan. */
+  descargas: OpcionesDescarga | null;
 }
 type Orden = "nuevos" | "tempo" | "tag";
 
@@ -29,7 +32,7 @@ function anunciar(titulo: string, artista: string, siguiente: () => void) {
  * avanzar está la barra del reproductor.
  * Primero se escucha directamente de Google, que no gasta nada. Si el navegador no puede, pasa por la web, y ya sigue así.
  */
-export function Reproductor({ beats, estudio, tagInicial, directo, puente }: Props) {
+export function Reproductor({ beats, estudio, tagInicial, directo, puente, descargas }: Props) {
   const audio = useRef<HTMLAudioElement>(null);
   const [orden, setOrden] = useState<Orden>("nuevos");
   const [tag, setTag] = useState<string | null>(tagInicial);
@@ -39,6 +42,7 @@ export function Reproductor({ beats, estudio, tagInicial, directo, puente }: Pro
   const [tiempo, setTiempo] = useState({ va: 0, dura: NaN });
   const [aviso, setAviso] = useState("");
   const porPuente = useRef(false);
+  const descarga = useDescargas(descargas);
 
   // Los tags que tienen algún beat, en el orden de la lista, con cuántos.
   const tags = ORDEN_DE_TAGS.map((t) => [t, beats.filter((b) => b.tag === t).length] as const).filter(([, n]) => n > 0);
@@ -145,14 +149,15 @@ export function Reproductor({ beats, estudio, tagInicial, directo, puente }: Pro
           ))}
         </div>
       </div>
-      <div className="beats-columnas" aria-hidden="true">
+      {descarga.quien}
+      <div className="beats-columnas" data-descargas={descargas ? "" : undefined} aria-hidden="true">
         <span>Tempo</span>
         <span>Beat</span>
         <span>Tono</span>
         <span>Tag</span>
         <span>Subido</span>
       </div>
-      <ol className="beats-lista">
+      <ol className="beats-lista" data-descargas={descargas ? "" : undefined}>
         {lista.map((b, i) => {
           const este = b.id === actual;
           return (
@@ -177,6 +182,11 @@ export function Reproductor({ beats, estudio, tagInicial, directo, puente }: Pro
                   {este && sonando ? <Pausa /> : <Play />}
                 </span>
               </button>
+              {descargas && (
+                <button type="button" className="boton-icono beat-descargar" aria-label={`Descargar ${b.titulo}`} disabled={descarga.bajando} onClick={() => descarga.pedir(b)}>
+                  {descarga.bajado(b.id) ? <Hecho /> : <Bajar />}
+                </button>
+              )}
               {este && (
                 <div className="beat-avance" aria-hidden="true">
                   <i style={{ width: `${progreso}%` }} />
@@ -224,6 +234,7 @@ export function Reproductor({ beats, estudio, tagInicial, directo, puente }: Pro
           {aviso && <p className="aviso col-span-full">{aviso}</p>}
         </section>
       )}
+      {descarga.dialogo}
     </>
   );
 }
@@ -269,6 +280,16 @@ const Play = () => (
 const Pausa = () => (
   <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
     <path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" />
+  </svg>
+);
+const Bajar = () => (
+  <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+    <path d="M10 3v9.5M5.5 8.5 10 13l4.5-4.5M3.5 16.5h13" />
+  </svg>
+);
+const Hecho = () => (
+  <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+    <path d="m4 10.5 4 4 8-9M3.5 17.5h13" />
   </svg>
 );
 const Siguiente = () => (

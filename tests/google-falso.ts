@@ -93,6 +93,7 @@ export class GoogleFalso {
   /** Lo que se escucha. Como Google: por partes, y solo de las carpetas públicas. */
   private audio(req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) {
     const url = new URL(req.url!, "http://x");
+    if (url.pathname === "/uc" && url.searchParams.get("export") === "download") return this.bajar(url.searchParams.get("id") ?? "", res);
     const id = url.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/)?.[1];
     if (!id || url.searchParams.get("alt") !== "media") return false;
     // Google lo niega a otras webs. Aquí todo es localhost, así que basta con que lo pida un navegador.
@@ -116,6 +117,20 @@ export class GoogleFalso {
       ...(rango && { "Content-Range": `bytes ${desde}-${hasta}/${datos.length}` }),
     });
     res.end(datos.subarray(desde, hasta + 1));
+    return true;
+  }
+
+  /** Lo que se descarga: sin clave, y como adjunto con su nombre. */
+  private bajar(id: string, res: import("node:http").ServerResponse) {
+    const archivo = [...this.carpetas.values()].flat().find((x) => x.id === id && x.mimeType.startsWith("audio/"));
+    this.peticiones.push(`DESCARGA ${id}`);
+    if (!archivo) {
+      res.writeHead(404, { "Content-Type": "text/html" });
+      res.end("<h1>Error</h1>");
+      return true;
+    }
+    res.writeHead(200, { "Content-Type": archivo.mimeType, "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(archivo.name)}` });
+    res.end(audioDePrueba());
     return true;
   }
 

@@ -7,6 +7,8 @@ export const ORDEN = [
   "tipos_sesion",
   "extras",
   "clientes",
+  "sesiones_cliente",
+  "descargas",
   "reservas",
   "historial_reserva",
   "correos",

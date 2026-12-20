@@ -1501,6 +1501,18 @@
     text-decoration: underline;
     text-underline-offset: 4px;
   }
+  .beats-quien {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1rem;
+    border-bottom: 1px solid var(--color-linea);
+    padding-inline: var(--margen);
+    font-size: 0.875rem;
+  }
+  .beats-quien button {
+    min-height: 2.75rem;
+  }
   .beats-columnas {
     display: none;
   }
@@ -1517,6 +1529,24 @@
     gap: 0.75rem;
     padding: 0.625rem var(--margen);
     text-align: left;
+  }
+  /* Con descargas, el botón va a la derecha del de escuchar. En el móvil se aprieta lo demás para que quepa el título. */
+  .beats-lista[data-descargas] .beat {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .beats-lista[data-descargas] .beat-fila {
+    padding-right: 0.5rem;
+  }
+  .beat-descargar {
+    margin-right: var(--margen);
+  }
+  @media (max-width: 47.99rem) {
+    .beats-lista[data-descargas] .beat-fila {
+      grid-template-columns: 3.75rem minmax(0, 1fr) 2.75rem;
+      gap: 0.5rem;
+    }
   }
   .beat-tempo {
     display: grid;
@@ -1587,7 +1617,7 @@
     background: var(--color-rojo);
   }
   @media (hover: hover) and (pointer: fine) {
-    .beat-fila:hover {
+    .beat:has(.beat-fila:hover) {
       background: var(--color-gris);
     }
   }
@@ -1603,6 +1633,9 @@
       padding: 0.5rem var(--margen);
       color: var(--color-tenue);
       font-size: 0.8125rem;
+    }
+    .beats-columnas[data-descargas] {
+      padding-right: calc(var(--margen) + 3.25rem); /* El hueco del botón de descargar. */
     }
     .beat-fila {
       min-height: 4rem;
@@ -1668,6 +1701,77 @@
   }
   .reproductor-play:active {
     transform: scale(0.92);
+  }
+
+  /* En el móvil ocupa toda la pantalla: así el teclado no tapa lo que se escribe. */
+  html:has(.dialogo[open]) {
+    overflow: hidden;
+  }
+  .dialogo {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0;
+    background: var(--color-papel);
+    padding: 0.75rem var(--margen) 2rem;
+    color: var(--color-tinta);
+  }
+  .dialogo::backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
+  .dialogo-cabeza {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+  .dialogo-cabeza h2 {
+    padding-top: 0.6rem;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 40rem) {
+    .dialogo {
+      width: 30rem;
+      height: fit-content;
+      max-height: calc(100dvh - 3rem);
+      margin: auto;
+      border: 1px solid var(--color-linea);
+      padding: 1rem 1.5rem 1.5rem;
+    }
+  }
+
+  /* ---------- Descargas, en el panel ---------- */
+  .descargas {
+    margin-inline: calc(var(--lado) * -1);
+    border-top: 1px solid var(--color-linea);
+  }
+  .descargas li {
+    display: grid;
+    gap: 0.125rem;
+    border-bottom: 1px solid var(--color-linea);
+    padding: 0.75rem var(--lado);
+  }
+  .descargas-beat {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 1rem;
+    overflow-wrap: anywhere;
+  }
+  .descargas-quien {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1rem;
+  }
+  .descargas-quien a {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
   }
 }
 

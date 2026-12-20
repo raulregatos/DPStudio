@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { Campo, CampoCodigo } from "@/componentes/campo";
 import { Desplegable, Mensaje } from "@/componentes/formulario";
 import { Cuando } from "@/componentes/cuando";
 import { Calendario } from "@/componentes/calendario";
@@ -31,15 +32,15 @@ interface Props {
   maximo: number;
   cabecera: React.ReactNode;
   foto: { version: string; ancho: number; alto: number } | null;
-  /** Un enlace suyo, como el catálogo de beats. */
-  enlace: { texto: string; url: string; propio: boolean } | null;
+  /** Su pestaña de beats, si la tiene. */
+  beats: string | null;
 }
 const PASOS = ["hueco", "datos", "codigo"] as const;
 type Paso = (typeof PASOS)[number];
 const pasoDe = (hash: string): Paso => PASOS.find((p) => hash === `#${p}`) ?? "hueco";
 const VACIO = { nombre: "", instagram: "", email: "", descripcion: "" };
 
-export function Solicitud({ slug, tipos, extras, contacto, productor, condiciones, cancelacionH, zona, horario, minimo, maximo, cabecera, foto, enlace }: Props) {
+export function Solicitud({ slug, tipos, extras, contacto, productor, condiciones, cancelacionH, zona, horario, minimo, maximo, cabecera, foto, beats }: Props) {
   const router = useRouter();
   const [paso, setPaso] = useState<Paso>("hueco");
   const [tipo, setTipo] = useState(tipos[0]?.id ?? "");
@@ -250,9 +251,9 @@ export function Solicitud({ slug, tipos, extras, contacto, productor, condicione
                 Reservar<span className="max-sm:hidden">&nbsp;&gt;</span>
               </a>
             </div>
-            {enlace && (
-              <a className="portada-beats" href={enlace.url} {...(!enlace.propio && { target: "_blank", rel: "noreferrer" })}>
-                {enlace.texto} &gt;
+            {beats && (
+              <a className="portada-beats" href={beats}>
+                Escuchar beats &gt;
               </a>
             )}
           </div>
@@ -461,18 +462,7 @@ export function Solicitud({ slug, tipos, extras, contacto, productor, condicione
               Corregir el email
             </button>
           </p>
-          <label className="grid gap-1.5">
-            <span className="font-semibold">Código de 6 cifras</span>
-            <input
-              className="campo max-w-48 text-2xl tracking-[0.2em] tabular-nums"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              required
-              value={codigo}
-              onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ""))}
-            />
-          </label>
+          <CampoCodigo valor={codigo} poner={setCodigo} />
           <Mensaje respuesta={error ? { error } : null} />
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <button className="boton w-full sm:w-fit" disabled={enviando || codigo.length !== 6}>
@@ -486,24 +476,5 @@ export function Solicitud({ slug, tipos, extras, contacto, productor, condicione
       )}
       </main>
     </>
-  );
-}
-
-function Campo({
-  etiqueta,
-  ayuda,
-  valor,
-  poner,
-  ...resto
-}: { etiqueta: string; ayuda?: string; valor: string; poner: (v: string) => void } & Omit<
-  React.InputHTMLAttributes<HTMLInputElement>,
-  "value" | "onChange" | "className"
->) {
-  return (
-    <label className="grid gap-1.5">
-      <span className="font-semibold">{etiqueta}</span>
-      {ayuda && <span className="text-base text-tenue">{ayuda}</span>}
-      <input required className="campo" value={valor} onChange={(e) => poner(e.target.value)} {...resto} />
-    </label>
   );
 }

@@ -33,7 +33,7 @@ function formulario(sesion: Record<string, string>, extrasFilas: [id: string, no
   for (let i = 1; i <= 6; i++) d.set(`abre${i}`, "on");
   const campos = {
     desde: "11:00", hasta: "21:00", estudio: "Estudio", productor: "Manto", instagram: "@manto", direccion: "Calle Mayor, 3",
-    usa_senal: "on", instrucciones: "Bizum al 611", nota: "", condiciones: "", enlace_texto: "", enlace_url: "",
+    usa_senal: "on", instrucciones: "Bizum al 611", nota: "", condiciones: "",
   };
   for (const [k, v] of Object.entries(campos)) d.set(k, v);
   const s = { sesion_id: SESION, sesion_nombre: "Grabación", sesion_forma: "bloque", sesion_precio: "15", sesion_horas: "2", sesion_bloque: "50", ...sesion };

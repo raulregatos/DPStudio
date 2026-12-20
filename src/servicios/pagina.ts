@@ -3,10 +3,18 @@ import { SLUG } from "@/dominio/servicio";
 import { isNull } from "drizzle-orm";
 import { ajustes } from "@/db/esquema";
 import { crearBase, estudioPorSlug, leerAjustes, type Ajustes, type Base, type Ctx } from "./contexto";
+import { DatosNoValidos } from "./reservas";
 
 /** El estudio de la dirección, o nulo. */
 export async function estudioDeLaDireccion(slug: string): Promise<Ctx | null> {
   return SLUG.test(slug) ? estudioPorSlug(await crearBase(), slug) : null;
+}
+
+/** Para las acciones de su página, que son públicas como ella: el estudio es el de la dirección y no da acceso a nada más. */
+export async function estudioParaAccion(slug: unknown): Promise<Ctx> {
+  const ctx = typeof slug === "string" ? await estudioDeLaDireccion(slug) : null;
+  if (!ctx) throw new DatosNoValidos("Esta página ya no existe.");
+  return ctx;
 }
 
 /** Los estudios que se pueden ver, para el sitemap. Los suspendidos no. */

@@ -25,21 +25,16 @@ test("un error no borra lo escrito, y los cambios llegan al cliente", async ({ p
   await page.getByLabel("Sesión mínima").selectOption("3 horas");
   await page.getByRole("button", { name: "Añadir otra sesión" }).click();
   await page.getByLabel("Nombre de la sesión").last().fill("Mezcla");
-  await page.getByLabel("Enlace en la portada").fill("Mis beats");
-  await page.getByLabel("Adónde lleva").fill("ejemplo.com/beats");
   await guardar(page);
 
   await page.goto(PAGINA);
   await expect(page.getByText("3 horas", { exact: true })).toBeVisible();
   await expect(page.getByText("Mezcla", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Mis beats" })).toHaveAttribute("href", "https://ejemplo.com/beats");
 
   // Se deja todo como estaba.
   await page.goto("/panel/ajustes");
   await page.getByRole("button", { name: "Quitar Mezcla" }).click();
   await page.getByLabel("Sesión mínima").selectOption("2 horas");
-  await page.getByLabel("Enlace en la portada").fill("");
-  await page.getByLabel("Adónde lleva").fill("");
   await guardar(page);
   await page.reload();
   await expect(page.getByLabel("Nombre de la sesión")).toHaveCount(2);

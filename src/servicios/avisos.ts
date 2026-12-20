@@ -146,6 +146,8 @@ export async function guardarAviso(
 /** Gmail admite 500 al día para toda la web. Los códigos se cortan antes, para que las confirmaciones sigan saliendo. */
 export const TOPE_AVISO = 400;
 export const TOPE_CODIGOS = 450;
+/** Los de descargar beats, bastante antes: una tarde de muchas descargas no puede dejar sin reservas a toda la web. */
+export const TOPE_DESCARGAS = 300;
 const TOPE = 495;
 const DIA = 24 * HORA;
 

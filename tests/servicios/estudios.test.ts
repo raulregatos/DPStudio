@@ -216,12 +216,12 @@ it("ninguna consulta se salta el estudio", () => {
     ["ajustes.ts", "eq(codigosAcceso.id, codigo)", "el código que se acaba de comprobar en el estudio"],
     ["contexto.ts", "select({ estudio: reservas.estudioId })", "de un enlace firmado, para saber de qué estudio es"],
     ["reservas.ts", "eq(clientes.id, r.clienteId)", "el cliente de una reserva ya comprobada: la base de datos obliga a que sea del mismo"],
-    ["reservas.ts", "eq(codigosAcceso.id, codigoId)", "el código que se acaba de comprobar en el estudio"],
     ["tareas.ts", "lt(codigosAcceso.creadoEn, hace(1))", "limpieza de toda la web"],
+    ["tareas.ts", "lt(sesionesCliente.caducaEn, base.ahora)", "limpieza de toda la web"],
     ["altas.ts", "count(reservas.id)", "solo cuenta cuántas hay, para quien administra"],
     ["route.ts", "eq(portada.version", "la foto es pública y su nombre sale de su contenido"],
   ];
-  const TABLAS = "reservas|clientes|tiposSesion|extras|portada|calendarioSimulado|codigosAcceso|historialReserva";
+  const TABLAS = "reservas|clientes|tiposSesion|extras|portada|calendarioSimulado|codigosAcceso|historialReserva|descargas|sesionesCliente";
   const archivos = (carpeta: string): string[] =>
     readdirSync(carpeta, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? (f.name === "dev" ? [] : archivos(path.join(carpeta, f.name))) : [path.join(carpeta, f.name)]));
   const sueltas = archivos("src")

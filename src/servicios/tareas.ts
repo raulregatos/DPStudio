@@ -1,5 +1,5 @@
 import { and, eq, inArray, lt, notExists, or, gte, isNull, sql } from "drizzle-orm";
-import { ajustes, clientes, codigosAcceso, correos, entorno, invitaciones, reservas, sesionesProductor } from "@/db/esquema";
+import { ajustes, clientes, codigosAcceso, correos, descargas, entorno, invitaciones, reservas, sesionesCliente, sesionesProductor } from "@/db/esquema";
 import { ESTADOS_QUE_BLOQUEAN } from "@/dominio/tipos";
 import { accionAutomatica, AccionNoPermitida } from "@/dominio/transiciones";
 import { CalendarioDesconectado, CalendarioNoDisponible } from "@/integraciones/calendario";
@@ -8,6 +8,7 @@ import { buscarDesajustes, sincronizar } from "./agenda";
 import { enviarPendientes } from "./avisos";
 import { rehacerCalendario } from "./conexion";
 import { delEstudio, enEstudio, esBeta, leerAjustes, type Base, type Ctx } from "./contexto";
+import { resumirDescargas } from "./descargas";
 import { anotarFallo } from "./fallos";
 import { PLANTILLAS } from "./plantillas";
 import { ejecutar, haceMeses } from "./reservas";
@@ -65,6 +66,7 @@ export async function ejecutarTodas(base: Base) {
 export async function ejecutarTareas(ctx: Ctx) {
   await avanzarReservas(ctx);
   await revisarCalendario(ctx);
+  await resumirDescargas(ctx);
   await limpiar(ctx);
   await enviarPendientes(ctx);
 }
@@ -148,16 +150,18 @@ async function revisarCalendario(ctx: Ctx) {
 async function limpiarAccesos(base: Base) {
   const hace = (dias: number) => new Date(base.ahora.getTime() - dias * DIA);
   await base.db.delete(sesionesProductor).where(lt(sesionesProductor.caducaEn, base.ahora));
+  await base.db.delete(sesionesCliente).where(lt(sesionesCliente.caducaEn, base.ahora));
   await base.db.delete(codigosAcceso).where(lt(codigosAcceso.creadoEn, hace(1)));
   await base.db.delete(correos).where(and(isNull(correos.reservaId), lt(correos.creadoEn, hace(30))));
   await base.db.delete(invitaciones).where(and(isNull(invitaciones.usadaEn), lt(invitaciones.caducaEn, hace(30))));
 }
 
-/** Borra a los clientes sin actividad en el periodo de conservación. */
+/** Borra a los clientes sin actividad en el periodo de conservación. Descargar un beat también es actividad. */
 async function limpiar(ctx: Ctx) {
   const { reglas } = await leerAjustes(ctx);
   const limite = haceMeses(ctx.ahora, reglas.conservacionMeses);
   await ctx.db.delete(reservas).where(and(delEstudio(ctx, reservas), lt(reservas.fin, limite), lt(reservas.creadaEn, limite)));
+  await ctx.db.delete(descargas).where(and(delEstudio(ctx, descargas), lt(descargas.en, limite)));
   await ctx.db.delete(clientes).where(
     and(
       delEstudio(ctx, clientes),
@@ -168,6 +172,8 @@ async function limpiar(ctx: Ctx) {
           .from(reservas)
           .where(and(eq(reservas.clienteId, clientes.id), or(gte(reservas.fin, limite), gte(reservas.creadaEn, limite)))),
       ),
+      // Las que quedan son todas recientes.
+      notExists(ctx.db.select().from(descargas).where(and(delEstudio(ctx, descargas), eq(descargas.clienteId, clientes.id)))),
     ),
   );
 }

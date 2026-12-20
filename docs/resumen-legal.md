@@ -24,7 +24,7 @@ El reparto es correcto: el productor es **responsable** de los datos de sus arti
 - **Cookies:** solo hay técnicas, así que no hace falta banner.
 - **Lo que prometen los textos existe en la web:**
   - El productor puede descargar sus datos y cerrar el estudio desde Ajustes.
-  - Los clientes se borran solos a los 12 meses de su última sesión (`limpiar` en `tareas.ts`).
+  - Los clientes se borran solos a los 12 meses de su última sesión o descarga de un beat (`limpiar` en `tareas.ts`).
   - Las horas ocupadas no se guardan.
 
 ## Qué falta o no cuadra
@@ -60,3 +60,4 @@ El reparto es correcto: el productor es **responsable** de los datos de sus arti
 4. **Espera a Guille** (punto 9). Si entra, se cambia «productores musicales» en los 6 sitios del código donde aparece.
 5. **Publicado el 17 dic:** `VERSION_CONDICIONES` es `2026-12-17`. Solo la ven quienes se dan de alta: a los productores que ya están no se les vuelve a pedir que acepten. Por eso, como prometen las condiciones, se les avisa antes por mensaje. Si Guille obliga a cambiar los textos, se repite el aviso.
 6. El punto 5 se queda en 2.2, en enero.
+7. **Con las descargas de beats**, `VERSION_CONDICIONES` pasa a `2026-12-20`: el encargo incluye saber quién descarga cada beat. Se avisa a los productores por mensaje **antes** de publicarlo.
