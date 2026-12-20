@@ -45,8 +45,9 @@ export const ajustes = pgTable(
     condiciones: text("condiciones").notNull(),
     /** Cómo llegar, qué llevar… Va en el email de confirmación y en la página de la reserva. */
     notaConfirmacion: text("nota_confirmacion").notNull().default(""),
-    /** Ya no se usa: la portada lleva a la pestaña de beats. Se conserva por si hay que volver a la versión anterior. */
+    /** Cómo llama a su pestaña de beats: en el enlace de la portada y de título. Vacío: el nombre de siempre. */
     enlaceTexto: text("enlace_texto").notNull().default(""),
+    /** Ya no se usa: la portada lleva a la pestaña de beats. Se conserva por si hay que volver a la versión anterior. */
     enlaceUrl: text("enlace_url").notNull().default(""),
     /** Id de su carpeta pública de Google Drive con beats. Vacío: no hay pestaña de beats. */
     beatsCarpeta: text("beats_carpeta").notNull().default(""),

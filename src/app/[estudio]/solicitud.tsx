@@ -33,7 +33,7 @@ interface Props {
   cabecera: React.ReactNode;
   foto: { version: string; ancho: number; alto: number } | null;
   /** Su pestaña de beats, si la tiene. */
-  beats: string | null;
+  beats: { url: string; texto: string } | null;
 }
 const PASOS = ["hueco", "datos", "codigo"] as const;
 type Paso = (typeof PASOS)[number];
@@ -252,8 +252,8 @@ export function Solicitud({ slug, tipos, extras, contacto, productor, condicione
               </a>
             </div>
             {beats && (
-              <a className="portada-beats" href={beats}>
-                Escuchar beats &gt;
+              <a className="portada-beats" href={beats.url}>
+                {beats.texto} &gt;
               </a>
             )}
           </div>

@@ -129,6 +129,8 @@ export async function guardarAjustes(ctx: Ctx, d: FormData) {
     direccion: texto(d, "direccion", "Dirección", 200),
     notaConfirmacion: texto(d, "nota", "Email de confirmación", 1000),
     condiciones: texto(d, "condiciones", "Condiciones", 2000),
+    // Una página abierta desde antes no trae el campo, y no lo borra.
+    ...(d.has("enlace_texto") && { enlaceTexto: texto(d, "enlace_texto", "Nombre de la pestaña de beats", 40).replace(/\s+/g, " ") }),
     beatsCarpeta: await leerCarpetaDeBeats(ctx, d, a.beatsCarpeta),
     // Quien no ve la casilla (la página abierta desde antes de que existiera) no las apaga.
     ...(d.has("beats_descargas_enviado") && { beatsDescargas: d.has("beats_descargas") }),

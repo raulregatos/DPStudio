@@ -18,7 +18,7 @@ type Props = { params: Promise<{ estudio: string }>; searchParams: Promise<{ tag
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { a } = await paginaDelEstudio(params, "/beats");
-  return { title: `Beats de ${a.estudio}` };
+  return { title: a.enlaceTexto ? `${a.enlaceTexto} · ${a.estudio}` : `Beats de ${a.estudio}` };
 }
 
 /** Sus beats, para escucharlos y descargarlos sin salir de su página. Salen de su carpeta de Google Drive. */
@@ -51,7 +51,7 @@ export default async function Beats({ params, searchParams }: Props) {
       </Barra>
       <main className="beats">
         <div className="beats-cabeza">
-          <h1>Beats de {quien}</h1>
+          <h1>{a.enlaceTexto || `Beats de ${quien}`}</h1>
           <a className="boton w-full sm:w-fit" href={`/${a.slug}#reservar`}>
             Reservar una sesión
           </a>

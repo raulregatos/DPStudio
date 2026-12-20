@@ -67,7 +67,7 @@ export default async function PaginaDelEstudio({ params }: Props) {
         contacto={a.instagram ? enlaceChat(a.instagram) : null}
         productor={a.productor || a.estudio}
         foto={foto}
-        beats={beats}
+        beats={beats ? { url: beats, texto: a.enlaceTexto || "Escuchar beats" } : null}
         condiciones={condicionesVigentes(a)}
         cancelacionH={a.reglas.cancelacionGratisH}
         zona={a.reglas.zona}

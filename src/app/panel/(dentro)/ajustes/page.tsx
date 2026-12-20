@@ -159,6 +159,14 @@ export default async function Ajustes() {
             />
           )}
           {claveDrive() && (
+            <Campo
+              nombre="enlace_texto"
+              etiqueta="Nombre de la pestaña de beats (opcional)"
+              valor={a.enlaceTexto}
+              ayuda="Sale en el enlace de tu portada y de título en la pestaña. Si lo dejas vacío, el enlace dice «Escuchar beats»."
+            />
+          )}
+          {claveDrive() && (
             <div className="grid gap-1.5">
               <input type="hidden" name="beats_descargas_enviado" value="1" />
               <label className="flex min-h-11 w-fit items-center gap-2 font-semibold">

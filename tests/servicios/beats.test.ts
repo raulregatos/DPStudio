@@ -219,6 +219,22 @@ describe("en Ajustes", () => {
     expect(await descargas()).toBe(false);
   });
 
+  it("el nombre de la pestaña se cambia, se vacía, y una página sin el campo lo conserva", async () => {
+    const nombre = async () => (await leerAjustes(ctx)).enlaceTexto;
+    const con = async (texto: string | null) => {
+      const d = await formulario(CARPETA_BEATS);
+      if (texto !== null) d.set("enlace_texto", texto);
+      await guardarAjustes(ctx, d);
+    };
+    await con("  Beats   Manto ");
+    expect(await nombre()).toBe("Beats Manto");
+    await con(null);
+    expect(await nombre()).toBe("Beats Manto");
+    await expect(con("x".repeat(41))).rejects.toThrow("demasiado largo");
+    await con("");
+    expect(await nombre()).toBe("");
+  });
+
   it("explica qué pasa si el enlace no es de una carpeta o no es pública", async () => {
     await expect(guardarAjustes(ctx, await formulario("https://www.beatstars.com/manto"))).rejects.toThrow("Compartir > Copiar enlace");
     await expect(guardarAjustes(ctx, await formulario("https://drive.google.com/drive/folders/carpetaPrivadaDePrueba"))).rejects.toThrow(

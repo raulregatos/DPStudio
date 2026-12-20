@@ -88,6 +88,21 @@ test("el productor pone su carpeta de Drive y sus clientes escuchan los beats si
   await expect(page).toHaveURL(new RegExp(`${PAGINA}#reservar$`));
 });
 
+test("el productor elige cómo se llama su pestaña", async ({ page }) => {
+  await page.getByLabel("Carpeta de beats en Google Drive (opcional)").fill(CARPETA);
+  await page.getByLabel(/^Nombre de la pestaña de beats/).fill("Beats Manto");
+  await guardar(page);
+  await page.goto(PAGINA);
+  await page.getByRole("link", { name: "Beats Manto" }).click();
+  await titulo(page, "Beats Manto");
+  // Se deja como estaba.
+  await page.goto("/panel/ajustes");
+  await page.getByLabel(/^Nombre de la pestaña de beats/).fill("");
+  await guardar(page);
+  await page.goto(PAGINA);
+  await expect(page.getByRole("link", { name: "Escuchar beats" })).toBeVisible();
+});
+
 test("si Google no deja escuchar desde otra web, la web hace de puente, y solo con sus beats", async ({ page, request }) => {
   await page.getByLabel("Carpeta de beats en Google Drive (opcional)").fill(CARPETA);
   await guardar(page);

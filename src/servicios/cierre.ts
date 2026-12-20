@@ -7,8 +7,8 @@ import { DatosNoValidos } from "./reservas";
 
 /** Todo lo que hay de un estudio, para llevárselo. Sin claves ni permisos. */
 export async function datosDelEstudio(ctx: Ctx) {
-  const { googlePermiso, googleId, calendarioId, textos, enlaceTexto, enlaceUrl, ...estudio } = await leerAjustes(ctx);
-  void [googlePermiso, googleId, calendarioId, textos, enlaceTexto, enlaceUrl];
+  const { googlePermiso, googleId, calendarioId, textos, enlaceUrl, ...estudio } = await leerAjustes(ctx);
+  void [googlePermiso, googleId, calendarioId, textos, enlaceUrl];
   const [sesiones, extrasDelEstudio, gente, pedidas, historial, bajadas] = await Promise.all([
     ctx.db.select().from(tiposSesion).where(delEstudio(ctx, tiposSesion)),
     ctx.db.select().from(extras).where(delEstudio(ctx, extras)),
