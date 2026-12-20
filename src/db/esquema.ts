@@ -90,22 +90,28 @@ export const tiposSesion = pgTable(
     activo: boolean("activo").notNull().default(true),
     orden: integer("orden").notNull().default(0),
   },
-  (t) => [index("tipos_sesion_estudio").on(t.estudioId)],
+  (t) => [index("tipos_sesion_estudio").on(t.estudioId), unique("tipos_sesion_estudio_id").on(t.estudioId, t.id)],
 );
 
-/** Lo que el cliente puede añadir a su sesión al pedirla, como mezcla y máster. */
+/** Lo que el cliente puede añadir a una sesión al pedirla, como mezcla y máster. Cada sesión tiene los suyos. */
 export const extras = pgTable(
   "extras",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     estudioId: estudioId(),
+    /** De qué sesión es. Nulo solo si lo guardó la versión anterior, que no lo sabía: no se enseña. */
+    tipoSesionId: uuid("tipo_sesion_id"),
     nombre: text("nombre").notNull(),
     /** Céntimos. Nulo: a consultar. */
     precio: integer("precio"),
     activo: boolean("activo").notNull().default(true),
     orden: integer("orden").notNull().default(0),
   },
-  (t) => [index("extras_estudio").on(t.estudioId)],
+  (t) => [
+    index("extras_estudio").on(t.estudioId),
+    // Con el estudio en la clave, un extra no puede colgar de la sesión de otro.
+    foreignKey({ name: "extras_tipo_del_estudio", columns: [t.estudioId, t.tipoSesionId], foreignColumns: [tiposSesion.estudioId, tiposSesion.id] }).onDelete("cascade"),
+  ],
 );
 
 /** Cada estudio tiene los suyos: la misma persona en dos estudios son dos clientes que no se conocen. */

@@ -17,9 +17,8 @@ import { enviarCodigo, enviarSolicitud } from "./acciones";
 interface Props {
   /** Su dirección en la web. */
   slug: string;
-  tipos: ({ id: string; nombre: string } & Tarifa)[];
-  /** Lo que se puede añadir a la sesión, como mezcla y máster. */
-  extras: { id: string; nombre: string; precio: number | null }[];
+  /** Cada sesión, con lo que se le puede añadir, como mezcla y máster. */
+  tipos: ({ id: string; nombre: string; extras: { id: string; nombre: string; precio: number | null }[] } & Tarifa)[];
   /** Para escribirle por Instagram, si lo tiene. */
   contacto: string | null;
   productor: string;
@@ -40,7 +39,7 @@ type Paso = (typeof PASOS)[number];
 const pasoDe = (hash: string): Paso => PASOS.find((p) => hash === `#${p}`) ?? "hueco";
 const VACIO = { nombre: "", instagram: "", email: "", descripcion: "" };
 
-export function Solicitud({ slug, tipos, extras, contacto, productor, condiciones, cancelacionH, zona, horario, minimo, maximo, cabecera, foto, beats }: Props) {
+export function Solicitud({ slug, tipos, contacto, productor, condiciones, cancelacionH, zona, horario, minimo, maximo, cabecera, foto, beats }: Props) {
   const router = useRouter();
   const [paso, setPaso] = useState<Paso>("hueco");
   const [tipo, setTipo] = useState(tipos[0]?.id ?? "");
@@ -132,13 +131,16 @@ export function Solicitud({ slug, tipos, extras, contacto, productor, condicione
   const puesto = horas.findIndex((i) => i.iso === inicio);
   const largo = (f: string) => fechaLarga(new Date(`${f}T12:00:00Z`), "UTC");
   const minimoTipo = elegido ? minimoDeSesion(elegido, minimo) : minimo;
-  const sesion = elegido ? precioSesion(elegido, minutos) : null;
-  const precio = sesion === null ? null : dinero(sesion);
+  const extras = elegido?.extras ?? [];
   const conExtras = extras.filter((e) => anadidos.includes(e.id));
+  const nombreSesion = sesionConExtras(elegido?.nombre ?? "", conExtras);
   const total = elegido ? precioTotal(elegido, minutos, conExtras) : null;
+  // Si la sesión no tiene precio, el de lo añadido solo parecería el de todo.
+  const precio = total === null || precioSesion(elegido!, minutos) === null ? null : dinero(total);
   const aConsultar = conExtras.some((e) => e.precio === null);
   const elegirTipo = (t: Props["tipos"][number]) => {
     setTipo(t.id);
+    setAnadidos([]); // Cada sesión tiene los suyos.
     setMinutos((m) => Math.max(m, minimoDeSesion(t, minimo)));
   };
   const elegir = (f: string, iso: string | null) => {
@@ -184,13 +186,32 @@ export function Solicitud({ slug, tipos, extras, contacto, productor, condicione
     <>
       <fieldset className="tipos">
         <legend className="sr-only">Qué quieres hacer</legend>
-        {tipos.map((t) => (
-          <label key={t.id}>
-            <input type="radio" name="tipo" className="sr-only" checked={tipo === t.id} onChange={() => elegirTipo(t)} />
-            <span>{t.nombre}</span>
-            {tarifaCorta(t) && <small>{tarifaCorta(t)}</small>}
-          </label>
-        ))}
+        {tipos.map((t) => {
+          const suya = tipo === t.id;
+          const tarifa = tarifaCorta(t, suya ? conExtras : []);
+          return (
+            <div key={t.id} className="tipo">
+              <label className="tipo-sesion">
+                <input type="radio" name="tipo" className="sr-only" checked={suya} onChange={() => elegirTipo(t)} />
+                <span>{suya ? nombreSesion : t.nombre}</span>
+                {tarifa && <small>{tarifa}</small>}
+                {!suya && t.extras.length > 0 && <em>Se puede añadir {t.extras.map((e) => enFrase(e.nombre)).join(", ")}</em>}
+              </label>
+              {suya &&
+                t.extras.map((e) => (
+                  <label key={e.id} className="tipo-extra">
+                    <input
+                      type="checkbox"
+                      checked={anadidos.includes(e.id)}
+                      onChange={(ev) => setAnadidos(ev.target.checked ? [...anadidos, e.id] : anadidos.filter((x) => x !== e.id))}
+                    />
+                    <span>+ {e.nombre}</span>
+                    <small>{e.precio === null ? "a consultar" : dinero(e.precio)}</small>
+                  </label>
+                ))}
+            </div>
+          );
+        })}
       </fieldset>
       <div role="group" aria-label="Cuánto tiempo" className="duracion">
         <button type="button" className="boton-icono" aria-label="Una hora menos" disabled={minutos - 60 < minimoTipo} onClick={() => setMinutos(minutos - 60)}>
@@ -270,7 +291,7 @@ export function Solicitud({ slug, tipos, extras, contacto, productor, condicione
                   <Calendario
                     dias={dias}
                     minutos={agenda.minutos}
-                    titulo={elegido?.nombre ?? ""}
+                    titulo={nombreSesion}
                     fecha={fecha}
                     inicio={inicio}
                     elegir={elegir}
@@ -286,7 +307,7 @@ export function Solicitud({ slug, tipos, extras, contacto, productor, condicione
                 )}
                 {extras.length > 0 && contacto && (
                   <p className="fila text-tenue">
-                    {extras.length === 1 ? `¿Solo quieres ${enFrase(extras[0].nombre)}?` : "¿Solo quieres un extra, sin sesión?"}{" "}
+                    {extras.length === 1 ? `¿Solo quieres ${enFrase(extras[0].nombre)}?` : "¿Solo quieres un servicio, sin sesión?"}{" "}
                     <a className="enlace" href={contacto} target="_blank" rel="noreferrer">
                       Escribe a {productor} por Instagram
                     </a>
@@ -337,8 +358,8 @@ export function Solicitud({ slug, tipos, extras, contacto, productor, condicione
                 </button>
               </div>
               <p>
-                <span>{precio ? "Precio orientativo" : "Sesión"}</span>
-                <strong>{precio ?? elegido?.nombre}</strong>
+                <span>{!precio ? "Sesión" : aConsultar ? "Sin lo «a consultar»" : "Precio orientativo"}</span>
+                <strong>{precio ?? nombreSesion}</strong>
               </p>
               <button type="button" className="boton" disabled={!inicio} onClick={() => ir("datos")}>
                 Continuar
@@ -357,7 +378,7 @@ export function Solicitud({ slug, tipos, extras, contacto, productor, condicione
         <div className="sesion-elegida">
           {ini && fin && <Cuando inicio={ini} fin={fin} zona={zona} />}
           <p>
-            {sesionConExtras(elegido?.nombre ?? "", conExtras)}
+            {nombreSesion}
             {total !== null && <>, unos {dinero(total)}{aConsultar && " más lo que esté a consultar"}</>}
           </p>
           <button type="button" className="enlace" onClick={() => ir("hueco")}>
@@ -377,24 +398,6 @@ export function Solicitud({ slug, tipos, extras, contacto, productor, condicione
             Tus datos
           </h2>
           <p>{productor} tiene que confirmarte la hora. Te avisará por email.</p>
-          {extras.length > 0 && (
-            <fieldset className="grid gap-2">
-              <legend className="mb-1.5 font-semibold">Añadir a tu sesión</legend>
-              {extras.map((e) => (
-                <label key={e.id} className="flex min-h-11 items-center gap-3">
-                  <input
-                    type="checkbox"
-                    className="size-5 accent-[var(--color-rojo)]"
-                    checked={anadidos.includes(e.id)}
-                    onChange={(ev) => setAnadidos(ev.target.checked ? [...anadidos, e.id] : anadidos.filter((x) => x !== e.id))}
-                  />
-                  <span>
-                    {e.nombre} <span className="text-tenue">· {e.precio === null ? "a consultar" : dinero(e.precio)}</span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-          )}
           <Campo etiqueta="Nombre" valor={datos.nombre} poner={(nombre) => setDatos({ ...datos, nombre })} autoComplete="name" maxLength={80} />
           <Campo
             etiqueta="Usuario de Instagram"

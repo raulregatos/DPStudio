@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CambiarEmail, Extras, FormularioAjustes, HorarioSemanal, Senal, Sesiones } from "@/componentes/ajustes";
+import { CambiarEmail, FormularioAjustes, HorarioSemanal, Senal, Sesiones } from "@/componentes/ajustes";
 import { Foto } from "@/componentes/foto-portada";
 import { Desplegable, Formulario } from "@/componentes/formulario";
 import { OPCIONES, type Regla } from "@/dominio/tipos";
@@ -76,20 +76,16 @@ export default async function Ajustes() {
               precio: euros(s.precioHora),
               horas: String(s.horasIncluidas ?? 2),
               bloque: euros(s.precioBloque),
+              extras: extras.filter((e) => e.tipoSesionId === s.id).map((e) => ({ id: e.id, nombre: e.nombre, precio: euros(e.precio) })),
             }))}
           />
           <p className="max-w-[65ch] text-tenue">
             Por bloque: las primeras horas por un precio, y cada hora más se suma. El cliente pide al menos esas horas. Si dejas el precio vacío, el cliente no lo ve.
           </p>
-        </section>
-
-        <section id="extras" className="panel grid grid-cols-1 gap-4">
-          <h2>Extras al reservar</h2>
           <p className="max-w-[65ch] text-tenue">
-            Lo que tus artistas pueden añadir a su sesión al pedirla, como mezcla y máster. Si dejas el precio vacío, sale como
-            «a consultar».
+            Servicios: lo que el cliente puede añadir a esa sesión, como mezcla y máster. Al marcarlo, el título y el precio ya lo
+            incluyen. Sin precio, sale «a consultar». Si va siempre incluido, ponlo en el nombre y el precio de la sesión.
           </p>
-          <Extras iniciales={extras.map((e) => ({ id: e.id, nombre: e.nombre, precio: euros(e.precio) }))} />
         </section>
 
         <section id="horario" className="panel grid grid-cols-1 gap-4">

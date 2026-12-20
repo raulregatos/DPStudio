@@ -62,8 +62,10 @@ export default async function PaginaDelEstudio({ params }: Props) {
             )}
           </Barra>
         }
-        tipos={tipos.map(({ id, nombre, precioHora, horasIncluidas, precioBloque }) => ({ id, nombre, precioHora, horasIncluidas, precioBloque }))}
-        extras={extras.map(({ id, nombre, precio }) => ({ id, nombre, precio }))}
+        tipos={tipos.map(({ id, nombre, precioHora, horasIncluidas, precioBloque }) => ({
+          id, nombre, precioHora, horasIncluidas, precioBloque,
+          extras: extras.filter((e) => e.tipoSesionId === id).map((e) => ({ id: e.id, nombre: e.nombre, precio: e.precio })),
+        }))}
         contacto={a.instagram ? enlaceChat(a.instagram) : null}
         productor={a.productor || a.estudio}
         foto={foto}

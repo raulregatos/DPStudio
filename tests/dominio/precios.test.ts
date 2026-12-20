@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { minimoDeSesion, precioReserva, precioSesion, precioTotal, sesionConExtras, tarifaCorta } from "@/dominio/precios";
+import { enFrase, minimoDeSesion, precioReserva, precioSesion, precioTotal, sesionConExtras, tarifaCorta } from "@/dominio/precios";
 
 const POR_HORA = { precioHora: 2000, horasIncluidas: null, precioBloque: null };
 /** Como Manto: 50 € las 2 primeras horas y 15 € cada hora más. */
@@ -40,6 +40,13 @@ describe("precio de una sesión", () => {
 });
 
 describe("con extras", () => {
+  it("la tarifa ya los incluye: en el bloque, sumados; por hora, aparte, porque se pagan una vez", () => {
+    expect(tarifaCorta(BLOQUE, [MEZCLA]).replace(/\s/g, " ")).toBe("2 h por 100 € · +15 €/h");
+    expect(tarifaCorta(POR_HORA, [MEZCLA]).replace(/\s/g, " ")).toBe("20 €/h + 50 €");
+    expect(tarifaCorta(POR_HORA, [{ nombre: "Vídeo", precio: null }]).replace(/\s/g, " ")).toBe("20 €/h");
+    expect(tarifaCorta(SIN_PRECIO, [MEZCLA])).toBe("");
+  });
+
   it("se suman los que tienen precio; los de «a consultar», no", () => {
     expect(precioTotal(BLOQUE, 180, [MEZCLA])).toBe(11500);
     expect(precioTotal(BLOQUE, 180, [MEZCLA, { nombre: "Grabar un vídeo", precio: null }])).toBe(11500);
@@ -54,11 +61,15 @@ describe("con extras", () => {
     expect(precioReserva({ ...POR_HORA, inicio: desde, fin: hasta, extras: [] })).toBe(6000);
   });
 
+  it("dentro de una frase, solo baja la mayúscula del principio si es la única", () => {
+    expect(["Mezcla y máster", "Mix&Master", "DJ set", "vídeo"].map(enFrase)).toEqual(["mezcla y máster", "Mix&Master", "DJ set", "vídeo"]);
+  });
+
   it("el nombre de la sesión dice lo que lleva", () => {
     expect(sesionConExtras("Grabación", [])).toBe("Grabación");
-    expect(sesionConExtras("Grabación", [MEZCLA])).toBe("Grabación, con mezcla y máster");
+    expect(sesionConExtras("Grabación", [MEZCLA])).toBe("Grabación + Mezcla y máster");
     expect(sesionConExtras("Grabación", [MEZCLA, { nombre: "DJ set", precio: null }, { nombre: "Vídeo", precio: 1 }])).toBe(
-      "Grabación, con mezcla y máster, DJ set y vídeo",
+      "Grabación + Mezcla y máster + DJ set + Vídeo",
     );
   });
 });

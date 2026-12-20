@@ -35,6 +35,10 @@ Si falta algo, se retrasa.
 
 > Ya puedes poner tus precios como los cobras. En Ajustes > Sesiones y precios, elige «Por bloque» para cobrar, por ejemplo, las primeras 2 horas por 50 € y cada hora más a 15 €. En «Extras al reservar» puedes añadir mezcla y máster: el artista lo marca al pedir la sesión y te llega en el email. Las reservas que ya tienes no cambian.
 
+**Servicios de cada sesión.** Mayo avisó de que el artista no veía la mezcla y máster hasta después de elegir la hora, y de que los extras salían en todas las sesiones. Ahora cada sesión tiene los suyos, se ven al elegirla y, al marcarlos, el título y el precio los incluyen: «Sesión rec + Mix&Master». Al publicarlo, los extras de antes se copian a todas las sesiones de cada estudio. Mensaje para cada productor:
+
+> Ahora cada sesión tiene sus propios servicios, y el artista los ve desde el principio, con el precio ya sumado. Los que tenías están puestos en todas tus sesiones: entra en Ajustes > Sesiones y precios y quita los que no tocan en cada una. Las reservas que ya tienes no cambian.
+
 ## Cada día y cada semana
 
 - **Cada día:** mira `/admin`. Lo importante son las **caducadas sin respuesta**: cada una es un cliente que se ha quedado esperando.

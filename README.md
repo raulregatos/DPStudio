@@ -67,7 +67,7 @@ pnpm dev
 
 Con `pnpm prototipo` otras personas pueden entrar desde su móvil mientras dure. Antes, lee [los pasos](docs/sesion-de-prueba.md).
 
-En **Panel > Ajustes** se cambian las sesiones y sus precios (por hora, o por bloque: «las primeras 2 h por 50 €, y cada hora más 15 €»), los extras que el cliente puede añadir al reservar (como mezcla y máster), el horario, las cancelaciones, la señal, la foto, la carpeta de beats de Google Drive (y si se pueden descargar) y los datos del estudio. Los plazos que dependen de otros se calculan solos. Los emails son iguales para todos, con una nota opcional en el de confirmación.
+En **Panel > Ajustes** se cambian las sesiones y sus precios (por hora, o por bloque: «las primeras 2 h por 50 €, y cada hora más 15 €»), los servicios que el cliente puede añadir a cada una (como mezcla y máster), el horario, las cancelaciones, la señal, la foto, la carpeta de beats de Google Drive (y si se pueden descargar) y los datos del estudio. Los plazos que dependen de otros se calculan solos. Los emails son iguales para todos, con una nota opcional en el de confirmación.
 
 Los datos se guardan en `.datos/`. Para empezar de cero, usa el botón del final de `/dev`.
 
